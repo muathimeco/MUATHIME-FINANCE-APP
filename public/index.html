@@ -895,7 +895,8 @@ html.low-performance .btn:not(:disabled):hover {
   }
 }
 </style>
-<script>
+<script src="./config.js"></script>
+  <script>
 (function () {
   try {
     var nav = navigator;
@@ -1145,33 +1146,30 @@ html.low-performance .btn:not(:disabled):hover {
       document.body.classList.add("dark");
     }
 
-    function callServer(action, payload) {
-      return new Promise(function (resolve, reject) {
-        google.script.run
-          .withSuccessHandler(resolve)
-          .withFailureHandler(function (error) {
-            reject(new Error(error && error.message ? error.message : String(error)));
-          })
-          .api(state.token, action, payload || {});
+    async function muathimeRequest(body) {
+      var cfg = window.MUATHIME_CONFIG || {};
+      if (!cfg.url || !cfg.anonKey || cfg.anonKey === "PASTE_SUPABASE_ANON_KEY_HERE") {
+        throw new Error("Muathime setup is incomplete: add your Supabase project URL and anon/publishable key in public/config.js.");
+      }
+      var response = await fetch(cfg.url.replace(/\\/+$/, "") + "/functions/v1/muathime-api", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "apikey": cfg.anonKey, "Authorization": "Bearer " + cfg.anonKey },
+        body: JSON.stringify(body)
       });
+      var result = await response.json().catch(function(){ return {}; });
+      if (!response.ok || result.error) throw new Error(result.error || result.message || ("Request failed (" + response.status + ")"));
+      return result;
+    }
+
+    function callServer(action, payload) {
+      return muathimeRequest({ operation: "api", token: state.token, action: action, payload: payload || {} });
     }
 
     function callPublic(functionName, payload) {
-      return new Promise(function (resolve, reject) {
-        if (!window.google || !google.script || !google.script.run) {
-          reject(new Error("The app is not running inside its Google Apps Script deployment. Open the deployed web app URL, not the editor preview."));
-          return;
-        }
-        try {
-          google.script.run
-            .withSuccessHandler(resolve)
-            .withFailureHandler(function (error) {
-              reject(new Error(error && error.message ? error.message : String(error)));
-            })[functionName](payload);
-        } catch (error) {
-          reject(error);
-        }
-      });
+      if (functionName === "registerOrganisation") return muathimeRequest({ operation: "register", payload: payload || {} });
+      if (functionName === "loginWithCode") return muathimeRequest({ operation: "login", code: payload });
+      if (functionName === "recoverCeoCode") return muathimeRequest({ operation: "recover", payload: payload || {} });
+      return Promise.reject(new Error("Unknown public operation: " + functionName));
     }
 
     async function registerOrganisation() {
