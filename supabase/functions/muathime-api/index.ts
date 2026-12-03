@@ -133,7 +133,7 @@ async function financeStats(orgId:string){
 async function memberList(ctx:any){
  const {data,error}=await db.from("members").select("id,full_name,role,status,created_at,last_login_at").eq("organisation_id",ctx.orgId).order("created_at");
  if(error)throw error;
- return (data||[]).map((m:any)=>({id:m.id,full_name:m.full_name,role:roleOut(m.role),status:m.status,created_at:m.created_at,last_login_at:m.last_login_at||null}));
+ return (data||[]).map((m:any)=>({id:m.id,name:m.full_name,full_name:m.full_name,role:roleOut(m.role),status:m.status,createdAt:m.created_at,created_at:m.created_at,lastLoginAt:m.last_login_at||null,last_login_at:m.last_login_at||null}));
 }
 async function batchesList(ctx:any){
  const perm=permissions(ctx.role); if(!perm.manageInventory)throw new Error("You do not have permission to perform this action.");
@@ -186,7 +186,7 @@ async function recovery(payload:any){
  const {error:se}=await db.from("sessions").update({status:"REVOKED",ended_at:stamp}).eq("organisation_id",org.id).eq("member_id",ceo.id).eq("status","ACTIVE");if(se)throw se;
  await db.from("audit_logs").insert({organisation_id:org.id,member_id:ceo.id,action:"CEO_CODE_RECOVERED",details:{}});
  const {error:resetError}=await db.rpc("mf_reset_ceo_recovery",{p_code_hash:orgHash});if(resetError)throw resetError;
- return {success:true,code,message:"Your CEO access code has been reset. Save it securely."};
+ return {success:true,code,ceoCode:code,message:"Your CEO access code has been reset. Save it securely."};
 }
 
 async function appApi(ctx: any, action: string, p: any) {
