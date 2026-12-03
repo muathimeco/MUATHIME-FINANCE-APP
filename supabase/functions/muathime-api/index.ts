@@ -4,13 +4,20 @@
 // Never expose the service-role key or code pepper in the browser.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const allowedOrigins = new Set(
+  (Deno.env.get("MUATHIME_ALLOWED_ORIGINS") || "https://muathimeco.github.io")
+    .split(",").map(x => x.trim()).filter(Boolean)
+);
+function corsHeaders(origin: string) {
+  return {
+    ...(origin && allowedOrigins.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Vary": "Origin",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+}
+const json = (data: unknown, status = 200, origin = "") =>
+  new Response(JSON.stringify(data), { status, headers: { ...corsHeaders(origin), "Content-Type": "application/json" } });
 const clean = (v: unknown, max = 160) => String(v ?? "").replace(/[<>\u0000-\u001f]/g, " ").trim().slice(0, max);
 const now = () => new Date().toISOString();
 const encoder = new TextEncoder();
@@ -57,7 +64,8 @@ async function getContext(rawToken: string) {
   if (!rawToken) throw new Error("Your session has expired. Please sign in again.");
   const tokenHash = await hash(rawToken);
   const { data: s, error } = await db.from("sessions").select("*").eq("token_hash", tokenHash).eq("status", "ACTIVE").maybeSingle();
-  if (error || !s || new Date(s.expires_at).getTime() < Date.now()) throw new Error("Your session has expired. Please sign in again.");
+  const expiresAt = s ? new Date(s.expires_at).getTime() : NaN;
+  if (error || !s || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error("Your session has expired. Please sign in again.");
   const [{ data: org }, { data: member }] = await Promise.all([
     db.from("organisations").select("*").eq("id", s.organisation_id).eq("status", "ACTIVE").maybeSingle(),
     db.from("members").select("*").eq("id", s.member_id).eq("organisation_id", s.organisation_id).eq("status", "ACTIVE").maybeSingle(),
@@ -82,8 +90,13 @@ async function register(payload: any) {
 async function login(codeInput: unknown) {
   const code=clean(codeInput,100).replace(/\s+/g,"").toUpperCase();
   if(!code) throw new Error("Enter your personal CEO or employee access code.");
-  const {data: access,error}=await db.from("access_codes").select("*").eq("code_hash",await hash(code)).ilike("status","active").maybeSingle();
-  if(error || !access) throw new Error("This personal access code was not found or has been revoked.");
+  const codeHash = await hash(code);
+  const {data:allowed,error:rateError}=await db.rpc("mf_allow_login_attempt",{p_code_hash:codeHash});
+  if(rateError) throw rateError;
+  if(allowed!==true) throw new Error("Too many sign-in attempts. Wait 15 minutes and try again.");
+  const {data: access,error}=await db.from("access_codes").select("*").eq("code_hash",codeHash).ilike("status","active").maybeSingle();
+  if(error) throw error;
+  if(!access) throw new Error("This personal access code was not found or has been revoked.");
   if(access.code_kind==="ORGANISATION") throw new Error("That is your organisation code. Sign in with your personal CEO code.");
   if(access.code_kind!=="MEMBER" || !access.member_id) throw new Error("This access code is not a personal login code.");
   const [{data:org},{data:member}]=await Promise.all([
@@ -91,13 +104,26 @@ async function login(codeInput: unknown) {
     db.from("members").select("*").eq("id",access.member_id).eq("organisation_id",access.organisation_id).ilike("status","active").maybeSingle(),
   ]);
   if(!org || !member || member.password_hash!==await hash(code)) throw new Error("This employee access code is inactive.");
+  const {error:resetError}=await db.rpc("mf_reset_login_attempt",{p_code_hash:codeHash});
+  if(resetError) throw resetError;
   const session=await insertSession(org.id,member.id);
-  await db.from("members").update({last_login_at:now()}).eq("id",member.id);
+  const {error:updateError}=await db.from("members").update({last_login_at:now()}).eq("id",member.id).eq("organisation_id",org.id);
+  if(updateError) throw updateError;
   return {...session,user:{id:member.id,name:member.full_name,role:roleOut(member.role)},organisation:publicOrg(org)};
 }
 async function audit(ctx:any, action:string, details:any={}) {
   const {error}=await db.from("audit_logs").insert({organisation_id:ctx.orgId,member_id:ctx.memberId,action,details});
   if(error) throw error;
+}
+function redactFinancialDetails(value:any):any {
+  const blocked=/(amount|total|sales|profit|expenses?|balance|cost|revenue|cash|payment|price|variance|tendered|change|discount|tax)/i;
+  if(Array.isArray(value)) return value.map(redactFinancialDetails);
+  if(value && typeof value==="object") {
+    const out:any={};
+    for(const [key,val] of Object.entries(value)) if(!blocked.test(key)) out[key]=redactFinancialDetails(val);
+    return out;
+  }
+  return value;
 }
 const round2=(n:number)=>Math.round((Number(n)||0)*100)/100;
 function amount(v:any,label:string){const n=Number(v);if(!Number.isFinite(n)||n<0)throw new Error(label+" must be a valid non-negative amount.");return round2(n);}
@@ -158,8 +184,8 @@ async function dailySummary(ctx:any){
  const ids=[...new Set((shifts||[]).map((x:any)=>x.member_id).filter(Boolean))];let ms:any[]=[];
  if(ids.length){const m=await db.from("members").select("id,full_name").eq("organisation_id",ctx.orgId).in("id",ids);if(m.error)throw m.error;ms=m.data||[];}
  const names:any={};ms.forEach((m:any)=>names[m.id]=m.full_name);
- return {date:new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Nairobi"}),daily,activeShift:shift?{...shiftResult(shift),userName:ctx.member.full_name}:null,
- shifts:(shifts||[]).map((s:any)=>({...shiftResult(s),userName:names[s.member_id]||"Team member"}))};
+ return {date:new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Nairobi"}),daily,activeShift:shift?{...shiftResult(shift,owner),userName:ctx.member.full_name}:null,
+ shifts:(shifts||[]).map((s:any)=>({...shiftResult(s,owner),userName:names[s.member_id]||"Team member"}))};
 }
 async function recovery(payload:any){
  const orgCode=clean(payload.organisationCode||payload.orgCode,100).replace(/\s+/g,"").toUpperCase();
@@ -172,12 +198,9 @@ async function recovery(payload:any){
  const {data:org,error:oe}=await db.from("organisations").select("*").eq("id",access.organisation_id).ilike("status","active").maybeSingle();if(oe)throw oe;
  const {data:ceo,error:ce}=await db.from("members").select("*").eq("organisation_id",access.organisation_id).eq("role","ceo").ilike("status","active").maybeSingle();if(ce)throw ce;
  if(!org||!ceo||String(ceo.full_name||"").replace(/\s+/g," ").trim().toLowerCase()!==ceoName)throw new Error("The organisation code or CEO details do not match.");
- const code=makeCode("CEO",10),h=await hash(code),stamp=now();
- const {error:ie}=await db.from("access_codes").insert({code_hash:h,organisation_id:org.id,member_id:ceo.id,code_kind:"MEMBER",status:"ACTIVE"});if(ie)throw ie;
- const {error:me}=await db.from("members").update({member_code:h,password_hash:h}).eq("id",ceo.id).eq("organisation_id",org.id);if(me)throw me;
- const {error:re}=await db.from("access_codes").update({status:"REVOKED"}).eq("organisation_id",org.id).eq("member_id",ceo.id).eq("code_kind","MEMBER").ilike("status","active").neq("code_hash",h);if(re)throw re;
- const {error:se}=await db.from("sessions").update({status:"REVOKED",ended_at:stamp}).eq("organisation_id",org.id).eq("member_id",ceo.id).ilike("status","active");if(se)throw se;
- await db.from("audit_logs").insert({organisation_id:org.id,member_id:ceo.id,action:"CEO_CODE_RECOVERED",details:{}});
+ const code=makeCode("CEO",10),h=await hash(code);
+ const {error:rotateError}=await db.rpc("mf_rotate_member_code",{p_org_id:org.id,p_member_id:ceo.id,p_code_hash:h,p_action:"CEO_CODE_RECOVERED",p_actor_id:ceo.id});
+ if(rotateError)throw rotateError;
  const {error:resetError}=await db.rpc("mf_reset_ceo_recovery",{p_code_hash:orgHash});if(resetError)throw resetError;
  return {success:true,code,ceoCode:code,message:"Your CEO access code has been reset. Save it securely."};
 }
@@ -208,7 +231,7 @@ async function appApi(ctx: any, action: string, p: any) {
     if(perm.manageCredits){credits=await listCredits(ctx);}
     const statistics=perm.viewFinance?await financeStats(ctx.orgId):{sales:0,expenses:0,profit:0,totalDeni:0};
     let dailySummary=null;if(perm.viewFinance){const localDate=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Nairobi"});const d=await db.rpc("mf_daily_summary",{p_organisation_id:ctx.orgId,p_local_date:localDate});if(d.error)throw d.error;dailySummary=d.data;}
-    return {user:{id:ctx.memberId,name:ctx.member.full_name,role:ctx.role},organisation:publicOrg(ctx.org),permissions:perm,products,credits,activeShift:shift?shiftResult(shift):null,statistics:{...statistics,shortageCount:products.filter((x:any)=>x.qty<=x.reorderAt).length},dailySummary};
+    return {user:{id:ctx.memberId,name:ctx.member.full_name,role:ctx.role},organisation:publicOrg(ctx.org),permissions:perm,products,credits,activeShift:shift?shiftResult(shift,perm.viewFinance):null,statistics:{...statistics,shortageCount:products.filter((x:any)=>x.qty<=x.reorderAt).length},dailySummary};
   }
   if(action==="saveProduct" || action==="deleteProduct") {
     if(!perm.manageInventory) deny();
@@ -252,11 +275,11 @@ async function appApi(ctx: any, action: string, p: any) {
   }
   if(action==="openShift"){
     if(!perm.manageShifts)deny();const {data:active}=await db.from("shifts").select("id").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("status","OPEN").limit(1).maybeSingle();if(active)throw new Error("You already have an open shift.");
-    const opening=amount(p.openingCash||0,"Opening cash"),{data:s,error}=await db.from("shifts").insert({organisation_id:ctx.orgId,member_id:ctx.memberId,opening_cash:opening,cash_sales:0,cash_expenses:0,expected_cash:opening,status:"OPEN"}).select("*").single();if(error)throw error;await audit(ctx,"SHIFT_OPENED",{shiftId:s.id,openingCash:opening});return {success:true,activeShift:shiftResult(s)};
+    const opening=amount(p.openingCash||0,"Opening cash"),{data:s,error}=await db.from("shifts").insert({organisation_id:ctx.orgId,member_id:ctx.memberId,opening_cash:opening,cash_sales:0,cash_expenses:0,expected_cash:opening,status:"OPEN"}).select("*").single();if(error)throw error;await audit(ctx,"SHIFT_OPENED",{shiftId:s.id,openingCash:opening});return {success:true,activeShift:shiftResult(s,perm.viewFinance)};
   }
   if(action==="closeShift"){
     if(!perm.manageShifts)deny();const {data:s,error}=await db.from("shifts").select("*").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("status","OPEN").order("opened_at",{ascending:false}).limit(1).maybeSingle();if(error)throw error;if(!s)throw new Error("You do not have an open shift.");
-    const counted=amount(p.countedCash,"Counted cash"),variance=round2(counted-Number(s.expected_cash||0)),{data:updated,error:ue}=await db.from("shifts").update({counted_cash:counted,variance,status:"CLOSED",closed_at:now()}).eq("id",s.id).select("*").single();if(ue)throw ue;await audit(ctx,"SHIFT_CLOSED",{shiftId:s.id,variance});return {success:true,activeShift:null,closedSummary:shiftResult(updated)};
+    const counted=amount(p.countedCash,"Counted cash"),variance=round2(counted-Number(s.expected_cash||0)),{data:updated,error:ue}=await db.from("shifts").update({counted_cash:counted,variance,status:"CLOSED",closed_at:now()}).eq("id",s.id).select("*").single();if(ue)throw ue;await audit(ctx,"SHIFT_CLOSED",{shiftId:s.id,variance});return {success:true,activeShift:null,closedSummary:shiftResult(updated,perm.viewFinance)};
   }
   if(action==="sale"){
     if(!perm.makeSales)deny();if(!Array.isArray(p.items)||!p.items.length)throw new Error("Add at least one item to the sale.");
@@ -282,9 +305,9 @@ async function appApi(ctx: any, action: string, p: any) {
     if(!["ASSISTANT_CEO","MANAGER","CASHIER","STOCK"].includes(role))throw new Error("Invalid employee role.");
     const count=await db.from("members").select("id",{count:"exact",head:true}).eq("organisation_id",ctx.orgId).ilike("status","active");if(count.error)throw count.error;if((count.count||0)>=500)throw new Error("This workspace has reached its member limit.");
     const prefix=role==="ASSISTANT_CEO"?"ACE":role.slice(0,3),code=makeCode(prefix,10),h=await hash(code),id=crypto.randomUUID();
-    const {error:me}=await db.from("members").insert({id,organisation_id:ctx.orgId,full_name:name,member_code:h,password_hash:h,role:role.toLowerCase(),status:"ACTIVE",created_by:ctx.memberId});if(me)throw me;
-    const {error:ae}=await db.from("access_codes").insert({code_hash:h,organisation_id:ctx.orgId,member_id:id,code_kind:"MEMBER",status:"ACTIVE"});if(ae)throw ae;
-    await audit(ctx,"MEMBER_CREATED",{memberId:id,name,role});return {success:true,code,members:await memberList(ctx)};
+    const {error}=await db.rpc("mf_create_member",{p_org_id:ctx.orgId,p_member_id:id,p_member_name:name,p_member_role:role.toLowerCase(),p_code_hash:h,p_created_by:ctx.memberId});
+    if(error)throw error;
+    return {success:true,code,members:await memberList(ctx)};
   }
   if(action==="updateMemberRole"){
     if(!perm.manageTeam)deny();const id=clean(p.memberId||p.id,80),role=roleOut(p.role);if(!["ASSISTANT_CEO","MANAGER","CASHIER","STOCK"].includes(role))throw new Error("Invalid role.");
@@ -295,22 +318,17 @@ async function appApi(ctx: any, action: string, p: any) {
   if(action==="revokeMemberCode"){
     if(!perm.manageTeam)deny();const id=clean(p.memberId,80);if(!id||id===ctx.memberId)throw new Error("You cannot revoke your own access.");
     const {data:m,error}=await db.from("members").select("id,role,full_name").eq("id",id).eq("organisation_id",ctx.orgId).ilike("status","active").maybeSingle();if(error)throw error;if(!m||m.role==="ceo")throw new Error("Member not found or CEO account cannot be revoked here.");
-    const stamp=now();for(const [table,values] of [["members",{status:"REVOKED"}],["access_codes",{status:"REVOKED"}],["sessions",{status:"REVOKED",ended_at:stamp}]] as any){
-      let q=db.from(table).update(values).eq("organisation_id",ctx.orgId);
-      q=table==="members"?q.eq("id",id):q.eq("member_id",id);
-      if(table==="sessions")q=q.ilike("status","active");if(table==="members")values.revoked_at=stamp;const result=await q;if(result.error)throw result.error;
-    }
-    await audit(ctx,"MEMBER_REVOKED",{memberId:id,name:m.full_name});return {success:true,members:await memberList(ctx)};
+    const {error:revokeError}=await db.rpc("mf_revoke_member",{p_org_id:ctx.orgId,p_member_id:id,p_revoked_by:ctx.memberId});
+    if(revokeError)throw revokeError;
+    return {success:true,members:await memberList(ctx)};
   }
   if(action==="reissueMemberCode"){
     if(!perm.manageTeam)deny();const id=clean(p.memberId,80);if(!id||id===ctx.memberId)throw new Error("Choose another team member.");
     const {data:m,error}=await db.from("members").select("id,role,full_name").eq("id",id).eq("organisation_id",ctx.orgId).ilike("status","active").maybeSingle();if(error)throw error;if(!m||m.role==="ceo")throw new Error("Employee not found or protected account.");
-    const code=makeCode(roleOut(m.role)==="ASSISTANT_CEO"?"ACE":roleOut(m.role).slice(0,3),10),h=await hash(code),stamp=now();
-    const {error:ie}=await db.from("access_codes").insert({code_hash:h,organisation_id:ctx.orgId,member_id:id,code_kind:"MEMBER",status:"ACTIVE"});if(ie)throw ie;
-    const {error:ue}=await db.from("members").update({member_code:h,password_hash:h}).eq("id",id).eq("organisation_id",ctx.orgId);if(ue)throw ue;
-    const {error:ae}=await db.from("access_codes").update({status:"REVOKED"}).eq("organisation_id",ctx.orgId).eq("member_id",id).eq("code_kind","MEMBER").ilike("status","active").neq("code_hash",h);if(ae)throw ae;
-    const {error:se}=await db.from("sessions").update({status:"REVOKED",ended_at:stamp}).eq("organisation_id",ctx.orgId).eq("member_id",id).ilike("status","active");if(se)throw se;
-    await audit(ctx,"MEMBER_CODE_REISSUED",{memberId:id,name:m.full_name});return {success:true,code,name:m.full_name,members:await memberList(ctx)};
+    const code=makeCode(roleOut(m.role)==="ASSISTANT_CEO"?"ACE":roleOut(m.role).slice(0,3),10),h=await hash(code);
+    const {error:rotateError}=await db.rpc("mf_rotate_member_code",{p_org_id:ctx.orgId,p_member_id:id,p_code_hash:h,p_action:"MEMBER_CODE_REISSUED",p_actor_id:ctx.memberId});
+    if(rotateError)throw rotateError;
+    return {success:true,code,name:m.full_name,members:await memberList(ctx)};
   }
   if(action==="batches")return await batchesList(ctx);
   if(action==="suppliers")return await suppliersList(ctx);
@@ -348,14 +366,13 @@ async function appApi(ctx: any, action: string, p: any) {
   }
   if(action==="rotateMyCode"){
     const prefix=ctx.role==="CEO"?"CEO":ctx.role==="ASSISTANT_CEO"?"ACE":ctx.role.slice(0,3),code=makeCode(prefix,10),h=await hash(code);
-    const {error:ie}=await db.from("access_codes").insert({code_hash:h,organisation_id:ctx.orgId,member_id:ctx.memberId,code_kind:"MEMBER",status:"ACTIVE"});if(ie)throw ie;
-    const {error:me}=await db.from("members").update({member_code:h,password_hash:h}).eq("id",ctx.memberId).eq("organisation_id",ctx.orgId);if(me)throw me;
-    const {error:ae}=await db.from("access_codes").update({status:"REVOKED"}).eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("code_kind","MEMBER").ilike("status","active").neq("code_hash",h);if(ae)throw ae;
-    await audit(ctx,"PERSONAL_ACCESS_CODE_ROTATED",{});return {success:true,code};
+    const {error}=await db.rpc("mf_rotate_member_code",{p_org_id:ctx.orgId,p_member_id:ctx.memberId,p_code_hash:h,p_action:"PERSONAL_ACCESS_CODE_ROTATED",p_actor_id:ctx.memberId});
+    if(error)throw error;
+    return {success:true,code};
   }
   if(action==="myActivity"){
     const {data,error}=await db.from("audit_logs").select("action,details,created_at").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).order("created_at",{ascending:false}).limit(200);if(error)throw error;
-    return (data||[]).map((x:any)=>{const details={...(x.details||{})};if(!perm.viewFinance){["total","amount","sales","profit","expenses","balance","cost","revenue"].forEach(k=>delete details[k]);}return {action:x.action,details,at:x.created_at};});
+    return (data||[]).map((x:any)=>({action:x.action,details:perm.viewFinance?x.details:redactFinancialDetails(x.details),at:x.created_at}));
   }
   if(action==="exportBackup"){
     if(ctx.role!=="CEO")deny();
@@ -369,24 +386,36 @@ async function appApi(ctx: any, action: string, p: any) {
   throw new Error("This feature is still being migrated: "+action+". No existing data has been changed.");
 }
 function creditsResult(rows:any[]){return rows.map(c=>({id:c.id,customerName:c.customer_name,ledgerType:c.ledger_type,phone:c.phone||"",creditLimit:Number(c.credit_limit||0),balance:Number(c.balance||0)}));}
-function shiftResult(s:any){return {id:s.id,userName:"",openingCash:Number(s.opening_cash||0),cashSales:Number(s.cash_sales||0),cashExpenses:Number(s.cash_expenses||0),expectedCash:Number(s.expected_cash||0),status:s.status,openedAt:s.opened_at,closedAt:s.closed_at,countedCash:s.counted_cash,variance:s.variance};}
+function shiftResult(s:any, canViewFinance=false){
+  const base:any={id:s.id,userName:"",status:s.status,openedAt:s.opened_at,closedAt:s.closed_at};
+  if(canViewFinance) Object.assign(base,{
+    openingCash:Number(s.opening_cash||0),cashSales:Number(s.cash_sales||0),
+    cashExpenses:Number(s.cash_expenses||0),expectedCash:Number(s.expected_cash||0),
+    countedCash:s.counted_cash==null?null:Number(s.counted_cash),
+    variance:s.variance==null?null:Number(s.variance)
+  });
+  return base;
+}
 
 Deno.serve(async (req) => {
-  if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
-  if(req.method!=="POST") return json({error:"POST required."},405);
-  if(!supabaseUrl || !serviceKey) return json({error:"Server configuration is incomplete. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."},500);
-  if(!pepper) return json({error:"MUATHIME_CODE_PEPPER is not configured. Preserve the existing pepper to keep current access codes valid."},500);
+  const origin=req.headers.get("origin")||"";
+  const respond=(data:unknown,status=200)=>json(data,status,origin);
+  if(origin && !allowedOrigins.has(origin)) return respond({error:"Origin not allowed."},403);
+  if(req.method==="OPTIONS") return new Response("ok",{status:204,headers:corsHeaders(origin)});
+  if(req.method!=="POST") return respond({error:"POST required."},405);
+  if(!supabaseUrl || !serviceKey) return respond({error:"Server configuration is incomplete. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."},500);
+  if(!pepper) return respond({error:"MUATHIME_CODE_PEPPER is not configured. Preserve the existing pepper to keep current access codes valid."},500);
   try {
     const body=await req.json(), operation=clean(body.operation,30);
-    if(operation==="register") return json(await register(body.payload||{}));
-    if(operation==="recover") return json(await recovery(body.payload||{}));
-    if(operation==="login") return json(await login(body.code));
+    if(operation==="register") return respond(await register(body.payload||{}));
+    if(operation==="recover") return respond(await recovery(body.payload||{}));
+    if(operation==="login") return respond(await login(body.code));
     if(operation==="api") {
       const ctx=await getContext(clean(body.token,200));
-      return json(await appApi(ctx,clean(body.action,50),body.payload||{}));
+      return respond(await appApi(ctx,clean(body.action,50),body.payload||{}));
     }
-    return json({error:"Unknown operation."},400);
+    return respond({error:"Unknown operation."},400);
   } catch(e) {
-    return json({error:e instanceof Error?e.message:"Unexpected server error."},400);
+    return respond({error:e instanceof Error?e.message:"Unexpected server error."},400);
   }
 });
