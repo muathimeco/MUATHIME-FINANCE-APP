@@ -33,6 +33,8 @@ jobs:
             echo "::error::Potential secret-bearing file found. Remove it and rotate any exposed credential."
             exit 1
           fi
+      - name: Parse frontend JavaScript and scan public assets
+        run: node scripts/audit.mjs
       - name: Report cutover blockers
         shell: bash
         run: |
