@@ -1423,58 +1423,37 @@ html.low-performance .btn:not(:disabled):hover {
       document.body.classList.add("dark");
     }
 
-    function callServer(action, payload) {
-      return new Promise(function (resolve, reject) {
-        if (!window.google || !google.script || !google.script.run) {
-          reject(new Error("The finance API is not connected on this deployment. Open the active Muathime Apps Script web app while the Supabase API migration is being completed."));
-          return;
-        }
-        try {
-          google.script.run
-            .withSuccessHandler(resolve)
-            .withFailureHandler(function (error) {
-              reject(new Error(error && error.message ? error.message : String(error)));
-            })
-            .api(state.token, action, payload || {});
-        } catch (error) {
-          reject(error);
-        }
+    async function callServer(action, payload) {
+      const response = await fetch("https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": "sb_publishable_NpjUGtLhi7e2HoMqomnsgg_cv7iP5xH"
+        },
+        body: JSON.stringify({
+          action: "api",
+          token: state.token,
+          apiAction: action,
+          payload: payload || {}
+        })
       });
+      const result = await response.json().catch(function () { return {}; });
+      if (!response.ok) throw new Error(result.error || "The finance service could not complete this request.");
+      return result;
     }
 
-    function callPublic(functionName, payload) {
-      if (!window.google || !google.script || !google.script.run) {
-        return Promise.reject(new Error("This GitHub Pages build is not production-ready yet: the secure finance API migration is incomplete. Open the active Muathime Apps Script web app for live sign-in; this preview will not create a partial Auth session."));
-      }
-      if (functionName === "loginWithCode") {
-        return fetch("https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-auth", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "apikey": "sb_publishable_NpjUGtLhi7e2HoMqomnsgg_cv7iP5xH"
-          },
-          body: JSON.stringify({ action: "loginWithCode", code: payload })
-        }).then(async function (response) {
-          const result = await response.json().catch(function () { return {}; });
-          if (!response.ok) throw new Error(result.error || "Authentication failed.");
-          return result;
-        });
-      }
-      return new Promise(function (resolve, reject) {
-        if (!window.google || !google.script || !google.script.run) {
-          reject(new Error("This action still requires the existing Apps Script backend. The full GitHub Pages API migration is not complete yet."));
-          return;
-        }
-        try {
-          google.script.run
-            .withSuccessHandler(resolve)
-            .withFailureHandler(function (error) {
-              reject(new Error(error && error.message ? error.message : String(error)));
-            })[functionName](payload);
-        } catch (error) {
-          reject(error);
-        }
+    async function callPublic(functionName, payload) {
+      const response = await fetch("https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": "sb_publishable_NpjUGtLhi7e2HoMqomnsgg_cv7iP5xH"
+        },
+        body: JSON.stringify({ action: functionName, payload: payload })
       });
+      const result = await response.json().catch(function () { return {}; });
+      if (!response.ok) throw new Error(result.error || "The requested operation could not be completed.");
+      return result;
     }
 
     async function registerOrganisation() {
