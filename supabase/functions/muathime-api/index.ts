@@ -89,13 +89,13 @@ async function register(payload: any) {
 async function login(codeInput: unknown) {
   const code=clean(codeInput,100).replace(/\s+/g,"").toUpperCase();
   if(!code) throw new Error("Enter your personal CEO or employee access code.");
-  const {data: access,error}=await db.from("access_codes").select("*").eq("code_hash",await hash(code)).eq("status","ACTIVE").maybeSingle();
+  const {data: access,error}=await db.from("access_codes").select("*").eq("code_hash",await hash(code)).ilike("status","active").maybeSingle();
   if(error || !access) throw new Error("This personal access code was not found or has been revoked.");
   if(access.code_kind==="ORGANISATION") throw new Error("That is your organisation code. Sign in with your personal CEO code.");
   if(access.code_kind!=="MEMBER" || !access.member_id) throw new Error("This access code is not a personal login code.");
   const [{data:org},{data:member}]=await Promise.all([
-    db.from("organisations").select("*").eq("id",access.organisation_id).eq("status","ACTIVE").maybeSingle(),
-    db.from("members").select("*").eq("id",access.member_id).eq("organisation_id",access.organisation_id).eq("status","ACTIVE").maybeSingle(),
+    db.from("organisations").select("*").eq("id",access.organisation_id).ilike("status","active").maybeSingle(),
+    db.from("members").select("*").eq("id",access.member_id).eq("organisation_id",access.organisation_id).ilike("status","active").maybeSingle(),
   ]);
   if(!org || !member || member.password_hash!==await hash(code)) throw new Error("This employee access code is inactive.");
   const session=await insertSession(org.id,member.id);
@@ -116,7 +116,7 @@ function paymentRows(rows:any[],total:number,mpesaCode:string){
 }
 async function listCredits(ctx:any){
   const [{data:rows,error},{data:details,error:de}]=await Promise.all([
-    db.from("credits").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("created_at",{ascending:false}).limit(1000),
+    db.from("credits").select("*").eq("organisation_id",ctx.orgId).ilike("status","active").order("created_at",{ascending:false}).limit(1000),
     db.from("credit_sale_details").select("*").eq("organisation_id",ctx.orgId).order("created_at",{ascending:false}).limit(2000)
   ]);
   if(error)throw error;if(de)throw de;
@@ -137,7 +137,7 @@ async function memberList(ctx:any){
 }
 async function batchesList(ctx:any){
  const perm=permissions(ctx.role); if(!perm.manageInventory)throw new Error("You do not have permission to perform this action.");
- const {data,error}=await db.from("product_batches").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("expiry_date").limit(2000);if(error)throw error;
+ const {data,error}=await db.from("product_batches").select("*").eq("organisation_id",ctx.orgId).ilike("status","active").order("expiry_date").limit(2000);if(error)throw error;
  const ids=[...new Set((data||[]).map((x:any)=>x.product_id).filter(Boolean))];
  let products:any[]=[];if(ids.length){const q=await db.from("products").select("id,product_name").eq("organisation_id",ctx.orgId).in("id",ids);if(q.error)throw q.error;products=q.data||[];}
  const names:any={};products.forEach((x:any)=>names[x.id]=x.product_name);
@@ -146,7 +146,7 @@ async function batchesList(ctx:any){
 async function suppliersList(ctx:any){
  if(!permissions(ctx.role).manageInventory)throw new Error("You do not have permission to perform this action.");
  const [s,o]=await Promise.all([
-  db.from("suppliers").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("supplier_name").limit(1000),
+  db.from("suppliers").select("*").eq("organisation_id",ctx.orgId).ilike("status","active").order("supplier_name").limit(1000),
   db.from("purchase_orders").select("*").eq("organisation_id",ctx.orgId).order("created_at",{ascending:false}).limit(500)
  ]);
  if(s.error)throw s.error;if(o.error)throw o.error;
@@ -174,16 +174,16 @@ async function recovery(payload:any){
  if(!orgCode||!ceoName)throw new Error("Enter your organisation code and CEO name.");
  const orgHash=await hash(orgCode);
  const {data:allowed,error:rateError}=await db.rpc("mf_allow_ceo_recovery",{p_code_hash:orgHash});if(rateError)throw rateError;if(allowed!==true)throw new Error("Too many recovery attempts. Wait 15 minutes and try again.");
- const {data:access,error:ae}=await db.from("access_codes").select("*").eq("code_hash",orgHash).eq("code_kind","ORGANISATION").eq("status","ACTIVE").maybeSingle();
+ const {data:access,error:ae}=await db.from("access_codes").select("*").eq("code_hash",orgHash).eq("code_kind","ORGANISATION").ilike("status","active").maybeSingle();
  if(ae)throw ae;if(!access)throw new Error("The organisation code or CEO details do not match.");
- const {data:org,error:oe}=await db.from("organisations").select("*").eq("id",access.organisation_id).eq("status","ACTIVE").maybeSingle();if(oe)throw oe;
- const {data:ceo,error:ce}=await db.from("members").select("*").eq("organisation_id",access.organisation_id).eq("role","ceo").eq("status","ACTIVE").maybeSingle();if(ce)throw ce;
+ const {data:org,error:oe}=await db.from("organisations").select("*").eq("id",access.organisation_id).ilike("status","active").maybeSingle();if(oe)throw oe;
+ const {data:ceo,error:ce}=await db.from("members").select("*").eq("organisation_id",access.organisation_id).eq("role","ceo").ilike("status","active").maybeSingle();if(ce)throw ce;
  if(!org||!ceo||String(ceo.full_name||"").replace(/\s+/g," ").trim().toLowerCase()!==ceoName)throw new Error("The organisation code or CEO details do not match.");
  const code=makeCode("CEO",10),h=await hash(code),stamp=now();
  const {error:ie}=await db.from("access_codes").insert({code_hash:h,organisation_id:org.id,member_id:ceo.id,code_kind:"MEMBER",status:"ACTIVE"});if(ie)throw ie;
  const {error:me}=await db.from("members").update({member_code:h,password_hash:h}).eq("id",ceo.id).eq("organisation_id",org.id);if(me)throw me;
- const {error:re}=await db.from("access_codes").update({status:"REVOKED"}).eq("organisation_id",org.id).eq("member_id",ceo.id).eq("code_kind","MEMBER").eq("status","ACTIVE").neq("code_hash",h);if(re)throw re;
- const {error:se}=await db.from("sessions").update({status:"REVOKED",ended_at:stamp}).eq("organisation_id",org.id).eq("member_id",ceo.id).eq("status","ACTIVE");if(se)throw se;
+ const {error:re}=await db.from("access_codes").update({status:"REVOKED"}).eq("organisation_id",org.id).eq("member_id",ceo.id).eq("code_kind","MEMBER").ilike("status","active").neq("code_hash",h);if(re)throw re;
+ const {error:se}=await db.from("sessions").update({status:"REVOKED",ended_at:stamp}).eq("organisation_id",org.id).eq("member_id",ceo.id).ilike("status","active");if(se)throw se;
  await db.from("audit_logs").insert({organisation_id:org.id,member_id:ceo.id,action:"CEO_CODE_RECOVERED",details:{}});
  const {error:resetError}=await db.rpc("mf_reset_ceo_recovery",{p_code_hash:orgHash});if(resetError)throw resetError;
  return {success:true,code,ceoCode:code,message:"Your CEO access code has been reset. Save it securely."};
@@ -194,7 +194,7 @@ async function appApi(ctx: any, action: string, p: any) {
   const deny=()=>{throw new Error("You do not have permission to perform this action.");};
   if(action==="logout") { await db.from("sessions").update({status:"REVOKED",ended_at:now()}).eq("token_hash",ctx.tokenHash); return {success:true}; }
   if(action==="bootstrap") {
-    const {data:raw,error}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000); if(error) throw error;
+    const {data:raw,error}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).ilike("status","active").order("product_name").limit(5000); if(error) throw error;
     const products=(raw||[]).map((x:any)=>publicProduct(x,perm.viewFinance));
     const {data:shift}=await db.from("shifts").select("*").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("status","OPEN").order("opened_at",{ascending:false}).limit(1).maybeSingle();
     let credits:any[]=[];
@@ -217,7 +217,7 @@ async function appApi(ctx: any, action: string, p: any) {
     else {const {data,error}=await db.from("products").insert({...row,created_by:ctx.memberId}).select("*").single();if(error)throw error;result=data;}
     const {error:movementError}=await db.from("inventory_movements").insert({organisation_id:ctx.orgId,product_id:result.id,member_id:ctx.memberId,movement_type:p.id?"adjustment":"purchase",quantity_change:p.id?qty-previousQty:qty,product_name:name,quantity_after:qty,notes:p.id?"Stock quantity updated":"Opening stock"});if(movementError)throw movementError;
     await db.from("audit_logs").insert({organisation_id:ctx.orgId,member_id:ctx.memberId,action:"PRODUCT_SAVED",details:{productId:result.id,name,quantity:qty}});
-    const {data,error}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000);if(error)throw error;
+    const {data,error}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).ilike("status","active").order("product_name").limit(5000);if(error)throw error;
     return {success:true,products:(data||[]).map((x:any)=>publicProduct(x,perm.viewFinance))};
   }
   if(action==="credits"){if(!perm.manageCredits)deny();return await listCredits(ctx);}
@@ -227,7 +227,7 @@ async function appApi(ctx: any, action: string, p: any) {
   }
   if(action==="repayCredit"){
     if(!perm.manageCredits)deny();const id=clean(p.id||p.creditId,80),value=amount(p.amount,"Repayment amount"),method=clean(p.method||p.paymentMethod||"Cash",30);if(value<=0)throw new Error("Repayment must be greater than zero.");
-    const {data:c,error:ce}=await db.from("credits").select("*").eq("id",id).eq("organisation_id",ctx.orgId).eq("status","ACTIVE").maybeSingle();if(ce)throw ce;if(!c)throw new Error("Credit account not found.");
+    const {data:c,error:ce}=await db.from("credits").select("*").eq("id",id).eq("organisation_id",ctx.orgId).ilike("status","active").maybeSingle();if(ce)throw ce;if(!c)throw new Error("Credit account not found.");
     const balance=round2(Number(c.balance)-value);if(balance<-.001)throw new Error("Repayment cannot exceed the outstanding balance.");
     const {error}=await db.from("credits").update({balance:Math.max(0,balance),updated_at:now()}).eq("id",id).eq("organisation_id",ctx.orgId);if(error)throw error;
     const {error:re}=await db.from("repayments").insert({organisation_id:ctx.orgId,credit_id:id,amount:value,payment_method:method,member_id:ctx.memberId});if(re)throw re;
@@ -253,12 +253,12 @@ async function appApi(ctx: any, action: string, p: any) {
   }
   if(action==="sale"){
     if(!perm.makeSales)deny();if(!Array.isArray(p.items)||!p.items.length)throw new Error("Add at least one item to the sale.");
-    const ids=[...new Set(p.items.map((x:any)=>clean(x.id,80)))],{data:products,error}=await db.from("products").select("id,product_name,selling_price,wholesale_price,quantity").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").in("id",ids);if(error)throw error;
+    const ids=[...new Set(p.items.map((x:any)=>clean(x.id,80)))],{data:products,error}=await db.from("products").select("id,product_name,selling_price,wholesale_price,quantity").eq("organisation_id",ctx.orgId).ilike("status","active").in("id",ids);if(error)throw error;
     const byId:any={};(products||[]).forEach((x:any)=>byId[x.id]=x);const qty:any={};for(const item of p.items){const id=clean(item.id,80),q=Number(item.qty);if(!Number.isInteger(q)||q<1)throw new Error("Sale quantity must be a positive whole number.");qty[id]=(qty[id]||0)+q;}
     let total=0;const items=Object.keys(qty).map(id=>{const x=byId[id];if(!x)throw new Error("A product in this cart is no longer available.");const price=p.priceTier==="wholesale"&&Number(x.wholesale_price)>0?Number(x.wholesale_price):Number(x.selling_price);total+=price*qty[id];return {id,qty:qty[id]};});total=round2(total);
     const payments=paymentRows(p.payments,total,clean(p.mpesaCode,30)),credit=payments.filter(x=>x.method==="Credit").reduce((a,x)=>a+x.amount,0);let customerId=null;
     if(credit>0){if(!perm.createDeniSale)deny();const phone=clean(p.customerPhone,30),name=clean(p.customerName,100);if(!name||!phone)throw new Error("Enter the customer name and phone number for a Deni sale.");
-      let {data:c}=await db.from("credits").select("*").eq("organisation_id",ctx.orgId).eq("ledger_type","CUSTOMER_DENI").eq("status","ACTIVE").eq("phone",phone).limit(1).maybeSingle();
+      let {data:c}=await db.from("credits").select("*").eq("organisation_id",ctx.orgId).eq("ledger_type","CUSTOMER_DENI").ilike("status","active").eq("phone",phone).limit(1).maybeSingle();
       if(!c){const {data:newC,error:ce}=await db.from("credits").insert({organisation_id:ctx.orgId,customer_name:name,ledger_type:"CUSTOMER_DENI",phone,credit_limit:0,balance:0,status:"ACTIVE"}).select("*").single();if(ce)throw ce;c=newC;}customerId=c.id;
     }
     const cash=payments.filter(x=>x.method==="Cash").reduce((a,x)=>a+x.amount,0),tendered=cash>0?amount(p.cashTendered==null||p.cashTendered===""?cash:p.cashTendered,"Cash tendered"):0;if(tendered+0.001<cash)throw new Error("Cash tendered is less than the cash payment.");
@@ -266,14 +266,14 @@ async function appApi(ctx: any, action: string, p: any) {
     const saleRow=sale?.sale||sale;await audit(ctx,"SALE_RECORDED",{receiptNumber:saleRow?.receipt_number||"",total,itemCount:items.length});
     const receiptItems=items.map(x=>{const product=byId[x.id],price=p.priceTier==="wholesale"&&Number(product.wholesale_price)>0?Number(product.wholesale_price):Number(product.selling_price);return {id:x.id,name:product.product_name,qty:x.qty,price,lineTotal:round2(price*x.qty)};});
     if(credit>0){const receipt=String(saleRow?.receipt_number||"");const {data:prior,error:pe}=await db.from("credit_sale_details").select("id").eq("organisation_id",ctx.orgId).eq("receipt_number",receipt).maybeSingle();if(pe)throw pe;if(!prior){const {error:de}=await db.from("credit_sale_details").insert({organisation_id:ctx.orgId,credit_id:customerId,receipt_number:receipt,customer_name:clean(p.customerName,100),customer_phone:clean(p.customerPhone,30),products:receiptItems,total:credit,created_at:saleRow?.created_at||now()});if(de)throw de;}}
-    const {data:fresh,error:fe}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000);if(fe)throw fe;
+    const {data:fresh,error:fe}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).ilike("status","active").order("product_name").limit(5000);if(fe)throw fe;
     return {success:true,id:saleRow?.receipt_number,receiptNumber:saleRow?.receipt_number,total,createdAt:saleRow?.created_at||now(),organisationName:ctx.org.organisation_name,currency:ctx.org.currency||"KES",changeDue:Number(saleRow?.change_due||0),items:receiptItems,payments,customerName:clean(p.customerName,100),customerPhone:clean(p.customerPhone,30),cashierName:ctx.member.full_name,products:(fresh||[]).map((x:any)=>publicProduct(x,perm.viewFinance)),credits:perm.manageCredits?await listCredits(ctx):undefined,statistics:perm.viewFinance?await financeStats(ctx.orgId):{sales:0,expenses:0,profit:0}};
   }
   if(action==="members"){if(!perm.manageTeam)deny();return {members:await memberList(ctx)};}
   if(action==="createMember"){
     if(!perm.manageTeam)deny();const name=clean(p.name,100),role=roleOut(p.role);if(!name)throw new Error("Employee name is required.");
     if(!["ASSISTANT_CEO","MANAGER","CASHIER","STOCK"].includes(role))throw new Error("Invalid employee role.");
-    const count=await db.from("members").select("id",{count:"exact",head:true}).eq("organisation_id",ctx.orgId).eq("status","ACTIVE");if(count.error)throw count.error;if((count.count||0)>=500)throw new Error("This workspace has reached its member limit.");
+    const count=await db.from("members").select("id",{count:"exact",head:true}).eq("organisation_id",ctx.orgId).ilike("status","active");if(count.error)throw count.error;if((count.count||0)>=500)throw new Error("This workspace has reached its member limit.");
     const prefix=role==="ASSISTANT_CEO"?"ACE":role.slice(0,3),code=makeCode(prefix,10),h=await hash(code),id=crypto.randomUUID();
     const {error:me}=await db.from("members").insert({id,organisation_id:ctx.orgId,full_name:name,member_code:h,password_hash:h,role:role.toLowerCase(),status:"ACTIVE",created_by:ctx.memberId});if(me)throw me;
     const {error:ae}=await db.from("access_codes").insert({code_hash:h,organisation_id:ctx.orgId,member_id:id,code_kind:"MEMBER",status:"ACTIVE"});if(ae)throw ae;
@@ -281,28 +281,28 @@ async function appApi(ctx: any, action: string, p: any) {
   }
   if(action==="updateMemberRole"){
     if(!perm.manageTeam)deny();const id=clean(p.memberId||p.id,80),role=roleOut(p.role);if(!["ASSISTANT_CEO","MANAGER","CASHIER","STOCK"].includes(role))throw new Error("Invalid role.");
-    const {data:m,error}=await db.from("members").select("id,role").eq("id",id).eq("organisation_id",ctx.orgId).eq("status","ACTIVE").maybeSingle();if(error)throw error;if(!m||m.role==="ceo")throw new Error("Member not found or cannot be changed.");
+    const {data:m,error}=await db.from("members").select("id,role").eq("id",id).eq("organisation_id",ctx.orgId).ilike("status","active").maybeSingle();if(error)throw error;if(!m||m.role==="ceo")throw new Error("Member not found or cannot be changed.");
     const {error:ue}=await db.from("members").update({role:role.toLowerCase()}).eq("id",id).eq("organisation_id",ctx.orgId);if(ue)throw ue;
     await audit(ctx,"MEMBER_ROLE_CHANGED",{memberId:id,role});return {success:true,members:await memberList(ctx)};
   }
   if(action==="revokeMemberCode"){
     if(!perm.manageTeam)deny();const id=clean(p.memberId,80);if(!id||id===ctx.memberId)throw new Error("You cannot revoke your own access.");
-    const {data:m,error}=await db.from("members").select("id,role,full_name").eq("id",id).eq("organisation_id",ctx.orgId).eq("status","ACTIVE").maybeSingle();if(error)throw error;if(!m||m.role==="ceo")throw new Error("Member not found or CEO account cannot be revoked here.");
+    const {data:m,error}=await db.from("members").select("id,role,full_name").eq("id",id).eq("organisation_id",ctx.orgId).ilike("status","active").maybeSingle();if(error)throw error;if(!m||m.role==="ceo")throw new Error("Member not found or CEO account cannot be revoked here.");
     const stamp=now();for(const [table,values] of [["members",{status:"REVOKED"}],["access_codes",{status:"REVOKED"}],["sessions",{status:"REVOKED",ended_at:stamp}]] as any){
       let q=db.from(table).update(values).eq("organisation_id",ctx.orgId);
       q=table==="members"?q.eq("id",id):q.eq("member_id",id);
-      if(table==="sessions")q=q.eq("status","ACTIVE");if(table==="members")values.revoked_at=stamp;const result=await q;if(result.error)throw result.error;
+      if(table==="sessions")q=q.ilike("status","active");if(table==="members")values.revoked_at=stamp;const result=await q;if(result.error)throw result.error;
     }
     await audit(ctx,"MEMBER_REVOKED",{memberId:id,name:m.full_name});return {success:true,members:await memberList(ctx)};
   }
   if(action==="reissueMemberCode"){
     if(!perm.manageTeam)deny();const id=clean(p.memberId,80);if(!id||id===ctx.memberId)throw new Error("Choose another team member.");
-    const {data:m,error}=await db.from("members").select("id,role,full_name").eq("id",id).eq("organisation_id",ctx.orgId).eq("status","ACTIVE").maybeSingle();if(error)throw error;if(!m||m.role==="ceo")throw new Error("Employee not found or protected account.");
+    const {data:m,error}=await db.from("members").select("id,role,full_name").eq("id",id).eq("organisation_id",ctx.orgId).ilike("status","active").maybeSingle();if(error)throw error;if(!m||m.role==="ceo")throw new Error("Employee not found or protected account.");
     const code=makeCode(roleOut(m.role)==="ASSISTANT_CEO"?"ACE":roleOut(m.role).slice(0,3),10),h=await hash(code),stamp=now();
     const {error:ie}=await db.from("access_codes").insert({code_hash:h,organisation_id:ctx.orgId,member_id:id,code_kind:"MEMBER",status:"ACTIVE"});if(ie)throw ie;
     const {error:ue}=await db.from("members").update({member_code:h,password_hash:h}).eq("id",id).eq("organisation_id",ctx.orgId);if(ue)throw ue;
-    const {error:ae}=await db.from("access_codes").update({status:"REVOKED"}).eq("organisation_id",ctx.orgId).eq("member_id",id).eq("code_kind","MEMBER").eq("status","ACTIVE").neq("code_hash",h);if(ae)throw ae;
-    const {error:se}=await db.from("sessions").update({status:"REVOKED",ended_at:stamp}).eq("organisation_id",ctx.orgId).eq("member_id",id).eq("status","ACTIVE");if(se)throw se;
+    const {error:ae}=await db.from("access_codes").update({status:"REVOKED"}).eq("organisation_id",ctx.orgId).eq("member_id",id).eq("code_kind","MEMBER").ilike("status","active").neq("code_hash",h);if(ae)throw ae;
+    const {error:se}=await db.from("sessions").update({status:"REVOKED",ended_at:stamp}).eq("organisation_id",ctx.orgId).eq("member_id",id).ilike("status","active");if(se)throw se;
     await audit(ctx,"MEMBER_CODE_REISSUED",{memberId:id,name:m.full_name});return {success:true,code,name:m.full_name,members:await memberList(ctx)};
   }
   if(action==="batches")return await batchesList(ctx);
@@ -316,7 +316,7 @@ async function appApi(ctx: any, action: string, p: any) {
   if(action==="createPurchaseOrder"){
     if(!perm.manageInventory)deny();const supplierId=clean(p.supplierId,80),productId=clean(p.productId,80),qty=Number(p.quantity),unitCost=amount(p.unitCost,"Unit cost");
     if(!Number.isInteger(qty)||qty<1)throw new Error("Order quantity must be a positive whole number.");
-    const [s,pr]=await Promise.all([db.from("suppliers").select("id").eq("id",supplierId).eq("organisation_id",ctx.orgId).eq("status","ACTIVE").maybeSingle(),db.from("products").select("id,product_name").eq("id",productId).eq("organisation_id",ctx.orgId).eq("status","ACTIVE").maybeSingle()]);
+    const [s,pr]=await Promise.all([db.from("suppliers").select("id").eq("id",supplierId).eq("organisation_id",ctx.orgId).ilike("status","active").maybeSingle(),db.from("products").select("id,product_name").eq("id",productId).eq("organisation_id",ctx.orgId).ilike("status","active").maybeSingle()]);
     if(s.error)throw s.error;if(pr.error)throw pr.error;if(!s.data||!pr.data)throw new Error("Choose a valid supplier and product.");
     const orderNo="PO-"+crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase(),total=round2(qty*unitCost);
     const {data:o,error:oe}=await db.from("purchase_orders").insert({organisation_id:ctx.orgId,supplier_id:supplierId,order_number:orderNo,status:"ORDERED",total_amount:total,created_by:ctx.memberId,notes:clean(p.notes,250)}).select("*").single();if(oe)throw oe;
@@ -326,7 +326,7 @@ async function appApi(ctx: any, action: string, p: any) {
   if(action==="receivePurchaseOrder"){
     if(!perm.manageInventory)deny();const orderId=clean(p.orderId,80);
     const {data:result,error}=await db.rpc("mf_receive_purchase_order",{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_order_id:orderId});if(error)throw error;
-    const {data:products,error:pe}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000);if(pe)throw pe;
+    const {data:products,error:pe}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).ilike("status","active").order("product_name").limit(5000);if(pe)throw pe;
     return {success:true,...await suppliersList(ctx),products:(products||[]).map((x:any)=>publicProduct(x,perm.viewFinance))};
   }
   if(action==="salesActivity"){
@@ -345,8 +345,8 @@ async function appApi(ctx: any, action: string, p: any) {
     const code=makeCode(ctx.role==="CEO"?"CEO":ctx.role.slice(0,3),10),h=await hash(code),stamp=now();
     const {error:ie}=await db.from("access_codes").insert({code_hash:h,organisation_id:ctx.orgId,member_id:ctx.memberId,code_kind:"MEMBER",status:"ACTIVE"});if(ie)throw ie;
     const {error:me}=await db.from("members").update({member_code:h,password_hash:h}).eq("id",ctx.memberId).eq("organisation_id",ctx.orgId);if(me)throw me;
-    const {error:ae}=await db.from("access_codes").update({status:"REVOKED"}).eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("code_kind","MEMBER").eq("status","ACTIVE").neq("code_hash",h);if(ae)throw ae;
-    const {error:se}=await db.from("sessions").update({status:"REVOKED",ended_at:stamp}).eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("status","ACTIVE");if(se)throw se;
+    const {error:ae}=await db.from("access_codes").update({status:"REVOKED"}).eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("code_kind","MEMBER").ilike("status","active").neq("code_hash",h);if(ae)throw ae;
+    const {error:se}=await db.from("sessions").update({status:"REVOKED",ended_at:stamp}).eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).ilike("status","active");if(se)throw se;
     await audit(ctx,"PERSONAL_CODE_ROTATED",{});return {success:true,code};
   }
   if(action==="myActivity"){
