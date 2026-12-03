@@ -1,24 +1,52 @@
-# Muathime migration deployment
+# Muathime Finance — Supabase migration deployment
 
-## Important status
-The frontend has been switched from `google.script.run` to the Supabase Edge Function endpoint. The initial Edge Function currently implements organisation registration, personal-code login, session validation, dashboard bootstrap, product create/update/archive, and team listing. Other application actions deliberately return a migration-in-progress error. Do not switch off the old Apps Script deployment yet.
+## Safety first
+- Keep the current Google Apps Script /exec deployment online.
+- Do not change or replace MUATHIME_CODE_PEPPER; the original value preserves existing CEO and employee code hashes.
+- Do not expose a Supabase service-role key or the pepper in GitHub or browser files.
+- This branch is not live until the database compatibility SQL and Edge Function have both been deployed and tested.
 
-## 1. Configure Edge Function secrets
-In Supabase Dashboard → Project Settings → Edge Functions → Secrets, add:
-- `SUPABASE_URL` = `https://qjgspxeuzlipshmweepo.supabase.co`
-- `SUPABASE_SERVICE_ROLE_KEY` = your current service-role secret (server-side only)
-- `MUATHIME_CODE_PEPPER` = the exact existing pepper used by the Apps Script deployment. Do not rotate it during migration or old access-code hashes will stop matching.
+## 1. Apply the additive database compatibility patch
+Open the Supabase SQL Editor at:
+https://supabase.com/dashboard/project/qjgspxeuzlipshmweepo/sql/new
 
-Never put the service-role key or pepper in GitHub files, frontend config, or chat.
+Open migration/COMPATIBILITY_FIX.sql in this repository, copy the entire file, paste it into SQL Editor, and run it once. It is designed to be safe to rerun and does not delete existing business records. It adds missing supplier fields, purchase-order tables, product-batch table, credit-sale detail table, database-backed CEO recovery throttling, and atomic database functions.
 
-## 2. Deploy the function
-Deploy `supabase/functions/muathime-api/index.ts` as the function named `muathime-api`. The Supabase project is configured in `supabase/config.toml`. If using the Supabase Dashboard editor, create the function with that exact name and paste the complete TypeScript file.
+Do not run any destructive reset or drop-table script.
 
-## 3. Configure the public browser key
-Edit `public/config.js` and replace `PASTE_SUPABASE_ANON_KEY_HERE` with the project's anon/public publishable key from Supabase Project Settings → API. This key is intentionally public. Never use the service-role key here.
+## 2. Confirm Edge Function secrets
+Open Supabase Project Settings → Edge Functions → Secrets.
 
-## 4. Test before cutover
-Test registration with a disposable organisation, CEO login, dashboard loading, add/edit/archive product, and logout. Test with a non-CEO role to confirm financial figures remain hidden. Then test the remaining modules only after their backend actions are ported.
+Keep the existing MUATHIME_CODE_PEPPER exactly as it is. Supabase provides the project URL and service-role credential to Edge Functions at runtime; never paste those into frontend files.
 
-## 5. GitHub Pages
-Enable Pages for this repository/branch using GitHub Actions and the workflow at `.github/workflows/pages.yml`. Private-repository Pages availability depends on the GitHub plan. Do not make the repository public without the owner's explicit approval.
+For daily email digests, optionally add:
+- RESEND_API_KEY — secret API key from your Resend account.
+- MUATHIME_EMAIL_FROM — sender address on a domain verified with Resend.
+
+Email digest will return a clear configuration error until both email secrets are present and the organisation has a valid owner email.
+
+## 3. Deploy the Edge Function
+Deploy the complete file supabase/functions/muathime-api/index.ts as a Supabase Edge Function named exactly muathime-api. Keep verify_jwt = false as configured in supabase/config.toml; the function validates its own hashed application session token.
+
+A GitHub commit does not automatically deploy the function to Supabase. Use Supabase CLI or the Supabase Dashboard function editor. Do not report it as deployed until the dashboard shows a successful deployment.
+
+## 4. Confirm the public browser configuration
+public/config.js contains only the project URL and publishable key. Both are safe for browser use. Never put SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, or MUATHIME_CODE_PEPPER in this file.
+
+## 5. Test with a disposable organisation first
+Before any production cutover, test:
+1. Business and Company registration.
+2. CEO login, invalid code, organisation-code rejection, CEO recovery, and code rotation.
+3. Create employee, login as employee, reissue code, change role, revoke access.
+4. CEO, Assistant CEO, Manager, Cashier, and Stock permissions.
+5. Manager operational access without finance totals, credit balances, purchase costs, or audit financial data.
+6. Product create/edit/archive, stock movement, sales, receipts, split payments, M-Pesa, credit sales, repayment, expenses and shifts.
+7. Suppliers, purchase orders, receiving, batches, daily closing, audit and backup.
+8. Duplicate sale retry and simultaneous sales against low stock.
+9. Confirm existing organisations and all existing personal access codes still work.
+
+## 6. GitHub Pages
+The repository is private. Enable Pages using the committed Actions workflow only if the GitHub plan supports Pages for this private repository. Do not make the repository public without explicit permission.
+
+## Current limitation
+The source code is committed, but the Edge Function has not been deployed or exercised against the live Supabase project from this workspace. The compatibility SQL must be run and the function deployed before the migration can be considered operational. Keep Apps Script available for rollback until the full test list passes.
