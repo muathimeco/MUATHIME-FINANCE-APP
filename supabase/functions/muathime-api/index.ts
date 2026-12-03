@@ -182,6 +182,20 @@ async function recovery(payload:any){
  return {success:true,code,ceoCode:code,message:"Your CEO access code has been reset. Save it securely."};
 }
 
+async function sendDigest(ctx:any){
+ if(!permissions(ctx.role).sendDigest)throw new Error("You do not have permission to send the daily digest.");
+ const email=clean(ctx.org.owner_email,150),apiKey=Deno.env.get("RESEND_API_KEY")||"",from=Deno.env.get("MUATHIME_EMAIL_FROM")||"";
+ if(!email||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw new Error("Add a valid owner email to this organisation before sending a digest.");
+ if(!apiKey||!from)throw new Error("Email delivery is not configured yet. Add RESEND_API_KEY and MUATHIME_EMAIL_FROM as Supabase Edge Function secrets.");
+ const date=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Nairobi"});
+ const {data,error}=await db.rpc("mf_daily_summary",{p_organisation_id:ctx.orgId,p_local_date:date});if(error)throw error;
+ const d=data||{},currency=ctx.org.currency||"KES";
+ const lines=[ctx.org.organisation_name+" — Daily Finance Digest", "Date: "+date,"Sales: "+currency+" "+Number(d.salesTotal||0).toFixed(2),"Cash: "+currency+" "+Number(d.cashSales||0).toFixed(2),"M-Pesa: "+currency+" "+Number(d.mpesaSales||0).toFixed(2),"Credit sales: "+currency+" "+Number(d.creditSales||0).toFixed(2),"Expenses: "+currency+" "+Number(d.expensesTotal||0).toFixed(2),"Net: "+currency+" "+Number(d.netTotal||0).toFixed(2)];
+ const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},body:JSON.stringify({from,to:[email],subject:ctx.org.organisation_name+" — Daily Finance Digest — "+date,text:lines.join("\n")})});
+ const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error("Email provider rejected the digest: "+clean(result.message||result.name||"Unknown email error",200));
+ await audit(ctx,"DAILY_DIGEST_SENT",{sentTo:email,date});return {success:true,sentTo:email};
+}
+
 async function appApi(ctx: any, action: string, p: any) {
   const perm=permissions(ctx.role);
   const deny=()=>{throw new Error("You do not have permission to perform this action.");};
@@ -351,7 +365,7 @@ async function appApi(ctx: any, action: string, p: any) {
     for(const table of Object.keys(selections)){const {data,error}=await db.from(table).select(selections[table]).eq("organisation_id",ctx.orgId).limit(10000);if(error)throw error;backup[table]=data||[];}
     return backup;
   }
-  if(action==="sendDigestNow"){if(!perm.sendDigest)deny();return {success:false,message:"Daily digest delivery is not configured in this Supabase migration yet."};}
+  if(action==="sendDigestNow")return await sendDigest(ctx);
 
   throw new Error("This feature is still being migrated: "+action+". No existing data has been changed.");
 }
