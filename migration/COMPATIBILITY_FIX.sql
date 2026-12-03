@@ -124,6 +124,51 @@ begin
 end;
 $$;
 
+
+create or replace function public.mf_register_workspace(
+ p_org_id uuid,p_member_id uuid,p_org_name text,p_org_code text,p_category text,p_currency text,p_owner_email text,
+ p_ceo_name text,p_org_code_hash text,p_ceo_code_hash text
+) returns void language plpgsql security definer set search_path=public
+as $
+begin
+ insert into public.organisations(id,organisation_name,organisation_code,category,status,currency,owner_email)
+ values(p_org_id,p_org_name,p_org_code,lower(p_category),'ACTIVE',p_currency,nullif(p_owner_email,''));
+ insert into public.members(id,organisation_id,full_name,member_code,password_hash,role,status)
+ values(p_member_id,p_org_id,p_ceo_name,p_ceo_code_hash,p_ceo_code_hash,'ceo','ACTIVE');
+ insert into public.access_codes(code_hash,organisation_id,member_id,code_kind,status) values
+ (p_org_code_hash,p_org_id,null,'ORGANISATION','ACTIVE'),
+ (p_ceo_code_hash,p_org_id,p_member_id,'MEMBER','ACTIVE');
+ insert into public.audit_logs(organisation_id,member_id,action,details)
+ values(p_org_id,p_member_id,'ORGANISATION_CREATED',jsonb_build_object('name',p_org_name,'category',p_category));
+end;
+$;
+
+create or replace function public.mf_create_purchase_order(
+ p_organisation_id uuid,p_member_id uuid,p_supplier_id uuid,p_product_id uuid,
+ p_order_number text,p_quantity numeric,p_unit_cost numeric,p_batch_number text,p_expiry_date date,p_notes text
+) returns uuid language plpgsql security definer set search_path=public
+as $
+declare v_order_id uuid;
+begin
+ if not exists(select 1 from public.suppliers where id=p_supplier_id and organisation_id=p_organisation_id and status ilike 'active') then raise exception 'Choose a valid supplier'; end if;
+ if not exists(select 1 from public.products where id=p_product_id and organisation_id=p_organisation_id and status ilike 'active') then raise exception 'Choose a valid product'; end if;
+ if p_quantity<=0 or p_unit_cost<0 then raise exception 'Invalid purchase order quantity or unit cost'; end if;
+ insert into public.purchase_orders(organisation_id,supplier_id,order_number,status,total_amount,created_by,notes)
+ values(p_organisation_id,p_supplier_id,p_order_number,'ORDERED',round(p_quantity*p_unit_cost,2),p_member_id,left(coalesce(p_notes,''),250))
+ returning id into v_order_id;
+ insert into public.purchase_order_items(organisation_id,purchase_order_id,product_id,quantity_ordered,unit_cost,quantity_received,batch_number,expiry_date)
+ values(p_organisation_id,v_order_id,p_product_id,p_quantity,p_unit_cost,0,nullif(p_batch_number,''),p_expiry_date);
+ insert into public.audit_logs(organisation_id,member_id,action,details)
+ values(p_organisation_id,p_member_id,'PURCHASE_ORDER_CREATED',jsonb_build_object('orderId',v_order_id,'orderNumber',p_order_number,'quantity',p_quantity,'total',round(p_quantity*p_unit_cost,2)));
+ return v_order_id;
+end;
+$;
+
+revoke all on function public.mf_register_workspace(uuid,uuid,text,text,text,text,text,text,text,text) from public,anon,authenticated;
+revoke all on function public.mf_create_purchase_order(uuid,uuid,uuid,uuid,text,numeric,numeric,text,date,text) from public,anon,authenticated;
+grant execute on function public.mf_register_workspace(uuid,uuid,text,text,text,text,text,text,text,text) to service_role;
+grant execute on function public.mf_create_purchase_order(uuid,uuid,uuid,uuid,text,numeric,numeric,text,date,text) to service_role;
+
 alter table public.purchase_orders enable row level security;
 alter table public.purchase_order_items enable row level security;
 alter table public.product_batches enable row level security;
