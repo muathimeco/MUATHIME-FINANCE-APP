@@ -126,7 +126,7 @@ async function financeStats(orgId:string){
 async function memberList(ctx:any){
  const {data,error}=await db.from("members").select("id,full_name,role,status,created_at,last_login_at").eq("organisation_id",ctx.orgId).order("created_at");
  if(error)throw error;
- return (data||[]).map((m:any)=>({id:m.id,name:m.full_name,full_name:m.full_name,role:roleOut(m.role),status:m.status,createdAt:m.created_at,created_at:m.created_at,lastLoginAt:m.last_login_at||null,last_login_at:m.last_login_at||null}));
+ return (data||[]).map((m:any)=>({id:m.id,name:m.full_name,full_name:m.full_name,role:roleOut(m.role),status:String(m.status||"").toUpperCase(),createdAt:m.created_at,created_at:m.created_at,lastLoginAt:m.last_login_at||null,last_login_at:m.last_login_at||null}));
 }
 async function batchesList(ctx:any){
  const perm=permissions(ctx.role); if(!perm.manageInventory)throw new Error("You do not have permission to perform this action.");
