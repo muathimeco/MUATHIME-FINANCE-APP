@@ -1013,8 +1013,15 @@ html.low-performance .btn:not(:disabled):hover {
   <div id="receiptDecisionGate" class="receipt-gate" role="dialog" aria-modal="true" aria-labelledby="receiptGateTitle"></div>
   <div id="mfCameraOverlay" class="mf-camera-overlay hidden" role="dialog" aria-modal="true" aria-label="Barcode camera scanner"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/dist/umd/supabase.min.js"></script>
   <script>
     "use strict";
+
+    const supabaseClient = window.supabase.createClient(
+      "https://vdzxrywggbnyuhjejlvt.supabase.co",
+      "sb_publishable_NpjUGtLhi7e2HoMqomnsgg_cv7iP5xH",
+      { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
+    );
 
     const state = {
       token: "",
@@ -1157,9 +1164,23 @@ html.low-performance .btn:not(:disabled):hover {
     }
 
     function callPublic(functionName, payload) {
+      if (functionName === "loginWithCode") {
+        return fetch("https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-auth", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": "sb_publishable_NpjUGtLhi7e2HoMqomnsgg_cv7iP5xH"
+          },
+          body: JSON.stringify({ action: "loginWithCode", code: payload })
+        }).then(async function (response) {
+          const result = await response.json().catch(function () { return {}; });
+          if (!response.ok) throw new Error(result.error || "Authentication failed.");
+          return result;
+        });
+      }
       return new Promise(function (resolve, reject) {
         if (!window.google || !google.script || !google.script.run) {
-          reject(new Error("The app is not running inside its Google Apps Script deployment. Open the deployed web app URL, not the editor preview."));
+          reject(new Error("This action still requires the existing Apps Script backend. The full GitHub Pages API migration is not complete yet."));
           return;
         }
         try {
@@ -1379,6 +1400,11 @@ html.low-performance .btn:not(:disabled):hover {
         if (!result || !result.token || !result.user || !result.organisation) {
           throw new Error("The server returned an incomplete sign-in response. Refresh the page and try again.");
         }
+        if (!result.supabaseSession || !result.supabaseSession.access_token || !result.supabaseSession.refresh_token) {
+          throw new Error("Supabase Auth did not return a valid session.");
+        }
+        const authResult = await supabaseClient.auth.setSession(result.supabaseSession);
+        if (authResult.error) throw authResult.error;
         state.token = result.token;
         state.user = result.user;
         state.organisation = result.organisation;
@@ -1408,6 +1434,10 @@ html.low-performance .btn:not(:disabled):hover {
 
     async function loadApplication() {
       try {
+        const authCheck = await supabaseClient.auth.getUser();
+        if (authCheck.error || !authCheck.data.user) {
+          throw new Error("Your secure sign-in session is missing or expired. Please sign in again.");
+        }
         const result = await callServer("bootstrap");
         state.user = result.user;
         state.organisation = result.organisation;
@@ -1442,6 +1472,7 @@ html.low-performance .btn:not(:disabled):hover {
       if (state.receiptOpen) { notify("Complete the receipt decision before signing out.", true); return; }
       stopCameraScanner();
       callServer("logout").catch(function () {});
+      supabaseClient.auth.signOut().catch(function () {});
       state.token = "";
       localStorage.removeItem("mf_token");
       $("application").classList.add("hidden");
@@ -2850,7 +2881,10 @@ html.low-performance .btn:not(:disabled):hover {
     const rememberedToken = localStorage.getItem("mf_token");
     if (rememberedToken) {
       state.token = rememberedToken;
-      callServer("bootstrap")
+      supabaseClient.auth.getUser().then(function (authCheck) {
+        if (authCheck.error || !authCheck.data.user) throw new Error("No valid Supabase Auth session.");
+        return callServer("bootstrap");
+      })
         .then(function (result) {
           state.user = result.user;
           state.organisation = result.organisation;
@@ -2872,6 +2906,9 @@ html.low-performance .btn:not(:disabled):hover {
         .catch(function () {
           localStorage.removeItem("mf_token");
           state.token = "";
+          supabaseClient.auth.signOut().catch(function () {});
+          $("application").classList.add("hidden");
+          $("authentication").classList.remove("hidden");
         });
     }
   
