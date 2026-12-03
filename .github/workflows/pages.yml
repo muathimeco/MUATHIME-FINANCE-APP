@@ -41,7 +41,7 @@ jobs:
 
       - name: Check Supabase API configuration
         run: |
-          node <<'NODE'
+          node --input-type=module <<'NODE'
           const url = 'https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api';
           const response = await fetch(url);
           if (!response.ok) throw new Error('Supabase API health check failed: HTTP ' + response.status);
