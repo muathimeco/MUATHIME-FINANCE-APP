@@ -3150,7 +3150,6 @@ html.low-performance .btn:not(:disabled):hover {
         .catch(function () {
           localStorage.removeItem("mf_token");
           state.token = "";
-          supabaseClient.auth.signOut().catch(function () {});
           $("application").classList.add("hidden");
           $("authentication").classList.remove("hidden");
         });
