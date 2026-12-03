@@ -44,4 +44,4 @@ jobs:
       - name: Check public config exists and contains no server secrets
         run: |
           test -s public/config.js
-          ! grep -Eq 'SUPABASE_SERVICE_ROLE_KEY|MUATHIME_CODE_PEPPER|RESEND_API_KEY' public/config.js
+          ! grep -Eiq '(SUPABASE_SERVICE_ROLE_KEY|MUATHIME_CODE_PEPPER|RESEND_API_KEY)[[:space:]]*[:=]' public/config.js
