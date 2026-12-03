@@ -2246,8 +2246,7 @@ html.low-performance .btn:not(:disabled):hover {
       (r.payments||[]).forEach(x=>lines.push(x.method+": "+formatReceiptMoney(x.amount,r.currency)));
       if(r.changeDue>0)lines.push("Change: "+formatReceiptMoney(r.changeDue,r.currency));
       lines.push("Thank you for shopping with us.");
-      window.open("https://wa.me/"+phone+"?text="+encodeURIComponent(lines.join("
-")),"_blank","noopener");
+      window.open("https://wa.me/"+phone+"?text="+encodeURIComponent(lines.join("\n")),"_blank","noopener");
       notify("WhatsApp opened with the receipt message. Review and send it there.");
     }
 
