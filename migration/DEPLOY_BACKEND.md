@@ -10,7 +10,9 @@
 Open the Supabase SQL Editor at:
 https://supabase.com/dashboard/project/qjgspxeuzlipshmweepo/sql/new
 
-Open migration/COMPATIBILITY_FIX.sql in this repository, copy the entire file, paste it into SQL Editor, and run it once. It is designed to be safe to rerun and does not delete existing business records. It adds missing supplier fields, purchase-order tables, product-batch table, credit-sale detail table, database-backed CEO recovery throttling, and atomic database functions.
+Open migration/COMPATIBILITY_FIX.sql in this repository, copy the entire file, paste it into SQL Editor, and run it. It is designed to be safe to rerun and does not delete existing business records.
+
+Then open supabase/migrations/20261204_security_hardening.sql, copy the entire file, paste it into SQL Editor, and run it. This second additive migration creates database-backed login throttling and atomic employee creation, revocation, and access-code rotation functions. The updated Edge Function requires these functions; do not deploy the updated backend before this migration has succeeded.
 
 Do not run any destructive reset or drop-table script.
 
@@ -18,6 +20,8 @@ Do not run any destructive reset or drop-table script.
 Open Supabase Project Settings → Edge Functions → Secrets.
 
 Keep the existing MUATHIME_CODE_PEPPER exactly as it is. Supabase provides the project URL and service-role credential to Edge Functions at runtime; never paste those into frontend files.
+
+The Edge Function allows the GitHub Pages origin https://muathimeco.github.io by default. If you use a different custom domain, add MUATHIME_ALLOWED_ORIGINS as an Edge Function secret containing a comma-separated list of exact allowed origins (scheme and host, no path).
 
 For daily email digests, optionally add:
 - RESEND_API_KEY — secret API key from your Resend account.
@@ -39,7 +43,7 @@ Before any production cutover, test:
 2. CEO login, invalid code, organisation-code rejection, CEO recovery, and code rotation.
 3. Create employee, login as employee, reissue code, change role, revoke access.
 4. CEO, Assistant CEO, Manager, Cashier, and Stock permissions.
-5. Manager operational access without finance totals, credit balances, purchase costs, or audit financial data.
+5. Manager operational access without finance totals, credit balances, product cost prices, shift cash figures, purchase costs, or financial audit details.
 6. Product create/edit/archive, stock movement, sales, receipts, split payments, M-Pesa, credit sales, repayment, expenses and shifts.
 7. Suppliers, purchase orders, receiving, batches, daily closing, audit and backup.
 8. Duplicate sale retry and simultaneous sales against low stock.
