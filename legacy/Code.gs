@@ -1,0 +1,399 @@
+/**
+ * MUATHIME FINANCE — Supabase edition (Apps Script server)
+ * Build 3.0.0 | Keep this file server-side only.
+ * Required Script Properties: SUPABASE_URL, SUPABASE_SECRET_KEY
+ * Optional: MUATHIME_CODE_PEPPER (keep the existing value to preserve hashes), APP_TIME_ZONE
+ */
+'use strict';
+
+const MF = Object.freeze({NAME:'Muathime Finance',VERSION:'3.3.0',HTML_FILE:'index',TIME_ZONE:'Africa/Nairobi',SESSION_HOURS:12,MAX_MEMBERS:500,MAX_PRODUCTS:5000,MAX_ROWS:1000});
+const MF_ROLES = Object.freeze({CEO:'CEO',ASSISTANT_CEO:'ASSISTANT_CEO',MANAGER:'MANAGER',CASHIER:'CASHIER',STOCK:'STOCK'});
+
+function doGet(){return HtmlService.createHtmlOutputFromFile(MF.HTML_FILE).setTitle(MF.NAME).addMetaTag('viewport','width=device-width, initial-scale=1, viewport-fit=cover');}
+function include(filename){if(!/^[A-Za-z0-9_-]+$/.test(String(filename||'')))throw new Error('Invalid partial name.');return HtmlService.createHtmlOutputFromFile(filename).getContent();}
+
+/* Public methods called by the browser */
+function registerOrganisation(payload){
+  payload=payload||{};const name=cleanText_(payload.name,100),ceoName=cleanText_(payload.ceoName,100),category=cleanText_(payload.category,30),currency=cleanText_(payload.currency||'KES',8).toUpperCase(),ownerEmail=cleanText_(payload.ownerEmail||'',150);
+  if(!name||!ceoName)throw new Error('Organisation name and CEO name are required.');
+  if(['Business','Company'].indexOf(category)<0)throw new Error('Choose Business or Company.');
+  if(!/^[A-Z]{3,8}$/.test(currency))throw new Error('Enter a valid currency code.');
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const orgId=Utilities.getUuid(),ceoId=Utilities.getUuid(),orgCode=createUniqueCode_(category==='Business'?'BIZ':'COM',10),ceoCode=createUniqueCode_('CEO',10),now=nowIso_();
+    const org=sbInsert_('organisations',{id:orgId,organisation_name:name,organisation_code:orgCode,category:category.toLowerCase(),status:'ACTIVE',currency:currency,owner_email:ownerEmail,created_at:now,updated_at:now})[0];
+    const member=sbInsert_('members',{id:ceoId,organisation_id:orgId,full_name:ceoName,member_code:hashSecret_(ceoCode),password_hash:hashSecret_(ceoCode),role:'ceo',status:'ACTIVE',created_at:now})[0];
+    sbInsert_('access_codes',{code_hash:hashSecret_(orgCode),organisation_id:orgId,member_id:null,code_kind:'ORGANISATION',status:'ACTIVE'});
+    sbInsert_('access_codes',{code_hash:hashSecret_(ceoCode),organisation_id:orgId,member_id:ceoId,code_kind:'MEMBER',status:'ACTIVE'});
+    auditInsert_(orgId,ceoId,'ORGANISATION_CREATED',{name:name,category:category});
+    return {success:true,organisationId:org.id,organisationName:name,organisationCode:orgCode,ceoCode:ceoCode,message:'Workspace created. Save your CEO access code securely.'};
+  }finally{lock.releaseLock();}
+}
+
+function recoverCeoCode(payload){
+  payload=payload||{};
+  const orgCode=cleanText_(payload.organisationCode||payload.orgCode,100).replace(/\s+/g,'').toUpperCase();
+  const ceoName=cleanText_(payload.ceoName,100).replace(/\s+/g,' ').toLowerCase();
+  if(!orgCode||!ceoName)throw new Error('Enter your organisation code and the CEO name used during registration.');
+
+  // Slow repeated guesses for a given organisation code.
+  const cache=CacheService.getScriptCache();
+  const throttleKey='MF_CEO_RECOVERY_'+hashSecret_(orgCode).slice(0,40);
+  const attempts=Number(cache.get(throttleKey)||0);
+  if(attempts>=5)throw new Error('Too many recovery attempts. Wait 15 minutes and try again.');
+
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const orgCodeHash=hashSecret_(orgCode);
+    const access=sbOne_('access_codes','select=*&code_hash=eq.'+enc_(orgCodeHash)+'&code_kind=eq.ORGANISATION&status=eq.ACTIVE&limit=1');
+    if(!access){cache.put(throttleKey,String(attempts+1),900);throw new Error('The organisation code or CEO details do not match. Check them and try again.');}
+    const org=sbOne_('organisations','select=*&id=eq.'+access.organisation_id+'&status=eq.ACTIVE');
+    if(!org){cache.put(throttleKey,String(attempts+1),900);throw new Error('The organisation code or CEO details do not match. Check them and try again.');}
+    const ceo=sbOne_('members','select=*&organisation_id=eq.'+org.id+'&role=eq.ceo&status=eq.ACTIVE&limit=1');
+    if(!ceo||String(ceo.full_name||'').replace(/\s+/g,' ').trim().toLowerCase()!==ceoName){
+      cache.put(throttleKey,String(attempts+1),900);
+      throw new Error('The organisation code or CEO details do not match. Check them and try again.');
+    }
+
+    const newCode=createUniqueCode_('CEO',10),newHash=hashSecret_(newCode),now=nowIso_();
+    // Create the replacement first, then make it the member's only active login code.
+    sbInsert_('access_codes',{code_hash:newHash,organisation_id:org.id,member_id:ceo.id,code_kind:'MEMBER',status:'ACTIVE'});
+    sbPatch_('members','id=eq.'+ceo.id+'&organisation_id=eq.'+org.id,{member_code:newHash,password_hash:newHash});
+    sbPatch_('access_codes','organisation_id=eq.'+org.id+'&member_id=eq.'+ceo.id+'&code_kind=eq.MEMBER&status=eq.ACTIVE&code_hash=neq.'+enc_(newHash),{status:'REVOKED'});
+    sbPatch_('sessions','organisation_id=eq.'+org.id+'&member_id=eq.'+ceo.id+'&status=eq.ACTIVE',{status:'REVOKED',ended_at:now});
+    auditInsert_(org.id,ceo.id,'CEO_ACCESS_CODE_RECOVERED',{recoveredAt:now});
+    cache.remove(throttleKey);
+    return {success:true,ceoCode:newCode,message:'A new CEO access code has been generated. Save it securely; it will only be shown once.'};
+  }finally{lock.releaseLock();}
+}
+
+function loginWithCode(code){
+  // Accept pasted codes with accidental spaces or line breaks, but preserve the code's hyphen.
+  code=cleanText_(code,100).replace(/\s+/g,'').toUpperCase();
+  if(!code)throw new Error('Enter your personal CEO or employee access code.');
+  const h=hashSecret_(code);
+  const indexes=sbSelect_('access_codes','select=*&code_hash=eq.'+enc_(h)+'&status=eq.ACTIVE&limit=1');
+  const ix=indexes[0];
+  if(ix && ix.code_kind==='ORGANISATION')throw new Error('That is your organisation code. Sign in with your personal CEO code, which was generated when the organisation was registered.');
+  if(!ix||ix.code_kind!=='MEMBER'||!ix.member_id)throw new Error('This personal access code was not found or has been revoked. Check the CEO/employee code and try again.');
+  const org=sbOne_('organisations','select=*&id=eq.'+ix.organisation_id+'&status=eq.ACTIVE');if(!org)throw new Error('This organisation is inactive.');
+  const member=sbOne_('members','select=*&id=eq.'+ix.member_id+'&organisation_id=eq.'+org.id+'&status=eq.ACTIVE');
+  if(!member||member.password_hash!==h)throw new Error('This employee access code is inactive.');
+  const token=randomToken_(),expires=Date.now()+MF.SESSION_HOURS*3600000;
+  sbInsert_('sessions',{token_hash:hashSecret_(token),organisation_id:org.id,member_id:member.id,status:'ACTIVE',expires_at:new Date(expires).toISOString()});
+  sbPatch_('members','id=eq.'+member.id+'&organisation_id=eq.'+org.id,{last_login_at:nowIso_()});
+  return {token:token,expiresAt:expires,user:{id:member.id,name:member.full_name,role:roleOut_(member.role)},organisation:publicOrg_(org)};
+}
+
+function api(sessionToken,action,payload){
+  payload=payload||{};action=cleanText_(action,50);const ctx=requireSession_(sessionToken);
+  switch(action){
+    case 'bootstrap':return bootstrap_(ctx);
+    case 'logout':sbPatch_('sessions','token_hash=eq.'+enc_(ctx.tokenHash),{status:'REVOKED',ended_at:nowIso_()});return {success:true};
+    case 'saveProduct':return saveProduct_(ctx,payload);
+    case 'deleteProduct':return deleteProduct_(ctx,payload);
+    case 'sale':return recordSale_(ctx,payload);
+    case 'credits':return listCredits_(ctx);
+    case 'saveCreditAccount':return saveCreditAccount_(ctx,payload);
+    case 'repayCredit':return repayCredit_(ctx,payload);
+    case 'expense':return recordExpense_(ctx,payload);
+    case 'openShift':return openShift_(ctx,payload);
+    case 'closeShift':return closeShift_(ctx,payload);
+    case 'members':return listMembers_(ctx);
+    case 'createMember':return createMember_(ctx,payload);
+    case 'reissueMemberCode':return reissueMemberCode_(ctx,payload);
+    case 'salesActivity':return salesActivity_(ctx);
+    case 'updateMemberRole':return updateMemberRole_(ctx,payload);
+    case 'revokeMemberCode':return revokeMember_(ctx,payload);
+    case 'sendDigestNow':return sendDigest_(ctx);
+    case 'audit':return getAudit_(ctx);
+    case 'exportBackup':return exportBackup_(ctx);
+    case 'myCodes':return getMyCodes_(ctx);
+    case 'rotateMyCode':return rotateMyCode_(ctx);
+    case 'myActivity':return getMyActivity_(ctx);
+    case 'batches':return listBatches_(ctx);
+    case 'suppliers':return listSuppliers_(ctx);
+    case 'saveSupplier':return saveSupplier_(ctx,payload);
+    case 'createPurchaseOrder':return createPurchaseOrder_(ctx,payload);
+    case 'receivePurchaseOrder':return receivePurchaseOrder_(ctx,payload);
+    case 'dailyCloseSummary':return dailyCloseSummary_(ctx);
+    default:throw new Error('Unknown application action: '+action);
+  }
+}
+
+/* Authentication, tenant boundary and roles */
+function requireSession_(token){token=cleanText_(token,200);if(!token)throw new Error('Your session has expired. Please sign in again.');const tokenHash=hashSecret_(token);
+  const s=sbOne_('sessions','select=*&token_hash=eq.'+enc_(tokenHash)+'&status=eq.ACTIVE');if(!s||new Date(s.expires_at).getTime()<Date.now())throw new Error('Your session has expired. Please sign in again.');
+  const org=sbOne_('organisations','select=*&id=eq.'+s.organisation_id+'&status=eq.ACTIVE');if(!org)throw new Error('Organisation not found or inactive.');
+  const member=sbOne_('members','select=*&id=eq.'+s.member_id+'&organisation_id=eq.'+org.id+'&status=eq.ACTIVE');if(!member)throw new Error('Your employee access has been revoked.');
+  return {tokenHash:tokenHash,org:org,member:member,orgId:org.id,memberId:member.id,role:roleOut_(member.role)};
+}
+function permissionsFor_(role){const owner=role==='CEO'||role==='ASSISTANT_CEO',manager=role==='MANAGER',cashier=role==='CASHIER',stock=role==='STOCK';return {viewFinance:owner,viewSalesActivity:owner||manager,manageTeam:owner,viewAudit:owner,manageInventory:owner||manager||stock,makeSales:owner||manager||cashier,manageCredits:owner,createDeniSale:owner||cashier,manageExpenses:owner,manageShifts:owner||manager||cashier,sendDigest:owner};}
+function requirePermission_(ctx,p){if(!permissionsFor_(ctx.role)[p])throw new Error('You do not have permission to perform this action.');}
+function bootstrap_(ctx){
+  const perms=permissionsFor_(ctx.role),org=ctx.org;const raw=sbSelect_('products','select=*&organisation_id=eq.'+org.id+'&status=eq.ACTIVE&order=product_name.asc&limit=5000');
+  const products=raw.map(p=>publicProduct_(p,perms.viewFinance)),credits=perms.manageCredits?listCreditsWithPurchases_(ctx):[];
+  let stats={sales:0,expenses:0,profit:0,totalDeni:0,shortageCount:products.filter(p=>p.qty<=p.reorderAt).length},daily=null;
+  if(perms.viewFinance){stats=calculateStatistics_(org.id,products);daily=calculateDailySummary_(org.id);}
+  const shift=sbOne_('shifts','select=*&organisation_id=eq.'+org.id+'&member_id=eq.'+ctx.memberId+'&status=eq.OPEN&order=opened_at.desc&limit=1');
+  return {user:{id:ctx.memberId,name:ctx.member.full_name,role:ctx.role},organisation:publicOrg_(org),permissions:perms,products:products,credits:credits,activeShift:shift?publicShift_(shift):null,statistics:stats,dailySummary:daily};
+}
+
+/* Inventory */
+function saveProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const name=cleanText_(d.name,120),sku=cleanText_(d.sku||'',50).toUpperCase(),qty=integer_(d.qty,'Stock quantity',0,100000000),cost=moneyNumber_(d.cost,'Unit cost'),price=moneyNumber_(d.price,'Retail price'),wholesale=d.wholesalePrice==null||d.wholesalePrice===''?0:moneyNumber_(d.wholesalePrice,'Wholesale price'),reorder=integer_(d.reorderAt,'Reorder threshold',0,100000000);if(!name||price<=0)throw new Error('Product name and a selling price greater than zero are required.');
+  const id=d.id?String(d.id):Utilities.getUuid();let old=null;if(d.id)old=sbOne_('products','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId);if(d.id&&!old)throw new Error('Product not found in this organisation.');
+  if(sku){const dup=sbOne_('products','select=id&organisation_id=eq.'+ctx.orgId+'&sku=eq.'+enc_(sku)+'&id=neq.'+id+'&limit=1');if(dup)throw new Error('That SKU is already in use.');}
+  const row={organisation_id:ctx.orgId,product_name:name,sku:sku||null,category:cleanText_(d.category||'General',60),unit:cleanText_(d.unit||'unit',20),cost_price:cost,selling_price:price,wholesale_price:wholesale,quantity:qty,reorder_level:reorder,status:'ACTIVE',updated_at:nowIso_(),updated_by:ctx.memberId};
+  let saved;if(old)saved=sbPatch_('products','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,row)[0];else{row.id=id;row.created_by=ctx.memberId;saved=sbInsert_('products',row)[0];}
+  if(!old||Number(old.quantity)!==qty)sbInsert_('inventory_movements',{organisation_id:ctx.orgId,product_id:id,member_id:ctx.memberId,movement_type:old?'adjustment':'purchase',quantity_change:old?qty-Number(old.quantity):qty,product_name:name,quantity_after:qty,notes:old?'Stock quantity updated':'Opening stock'});
+  const batchNo=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
+  if(batchNo||expiryDate){
+    if(expiryDate&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDate))throw new Error('Enter a valid batch expiry date.');
+    const existingBatch=batchNo?sbOne_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&product_id=eq.'+id+'&batch_number=eq.'+enc_(batchNo)+'&status=eq.ACTIVE&limit=1'):null;
+    if(existingBatch)sbPatch_('product_batches','id=eq.'+existingBatch.id+'&organisation_id=eq.'+ctx.orgId,{expiry_date:expiryDate||null,quantity:qty,updated_at:nowIso_()});
+    else sbInsert_('product_batches',{organisation_id:ctx.orgId,product_id:id,batch_number:batchNo||null,expiry_date:expiryDate||null,quantity:qty,created_by:ctx.memberId,status:'ACTIVE'});
+  }
+  auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_SAVED',{productId:id,name:name,quantity:qty});return {success:true,products:sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000').map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
+}
+function deleteProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const id=cleanText_(d.id,80),p=sbOne_('products','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId);if(!p)throw new Error('Product not found.');sbPatch_('products','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{status:'ARCHIVED',updated_at:nowIso_()});auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_ARCHIVED',{productId:id,name:p.product_name});return {success:true,products:sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000').map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};}
+
+/* Sales — Apps Script lock serialises checkout requests; every query is tenant-scoped. */
+function recordSale_(ctx,d){
+  requirePermission_(ctx,'makeSales');
+  if(!Array.isArray(d.items)||!d.items.length)throw new Error('Add at least one item to the sale.');
+  if(!Array.isArray(d.payments)||!d.payments.length)throw new Error('Payment details are required.');
+  const clientTxId=cleanText_(d.clientTxId||'',100),customerName=cleanText_(d.customerName||'',100),customerPhone=cleanText_(d.customerPhone||'',30);
+  let total=0;const ids=[...new Set(d.items.map(x=>String(x.id)))];
+  const rows=sbSelect_('products','select=id,product_name,selling_price,wholesale_price,quantity&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&id=in.('+ids.join(',')+')');
+  const byId={};rows.forEach(p=>byId[p.id]=p);const qtyMap={};
+  d.items.forEach(x=>{const id=String(x.id);qtyMap[id]=(qtyMap[id]||0)+integer_(x.qty,'Sale quantity',1,1000000);});
+  const saleItems=[];Object.keys(qtyMap).forEach(id=>{const p=byId[id];if(!p)throw new Error('A product in this cart is no longer available.');const price=d.priceTier==='wholesale'&&Number(p.wholesale_price)>0?Number(p.wholesale_price):Number(p.selling_price);total+=price*qtyMap[id];saleItems.push({id:id,qty:qtyMap[id]});});
+  total=roundMoney_(total);const checked=normalizePayments_(d.payments,total,d.mpesaCode),creditAmount=sumMethod_(checked,'Credit');let creditCustomer=null;
+  if(creditAmount>0){
+    requirePermission_(ctx,'createDeniSale');
+    if(!customerName)throw new Error('Enter the customer name for a Deni sale.');
+    if(!customerPhone)throw new Error('Enter the customer phone number for a Deni sale.');
+    creditCustomer=sbOne_('credits','select=*&organisation_id=eq.'+ctx.orgId+'&ledger_type=eq.CUSTOMER_DENI&status=eq.ACTIVE&phone=eq.'+enc_(customerPhone)+'&limit=1');
+    if(!creditCustomer){creditCustomer=sbInsert_('credits',{organisation_id:ctx.orgId,customer_name:customerName,ledger_type:'CUSTOMER_DENI',phone:customerPhone,credit_limit:0,balance:0,status:'ACTIVE'})[0];}
+    else if(String(creditCustomer.customer_name||'').toLowerCase()!==customerName.toLowerCase()){
+      sbPatch_('credits','id=eq.'+creditCustomer.id+'&organisation_id=eq.'+ctx.orgId,{customer_name:customerName,updated_at:nowIso_()});creditCustomer.customer_name=customerName;
+    }
+  }
+  const cash=sumMethod_(checked,'Cash'),tendered=cash>0?moneyNumber_(d.cashTendered==null||d.cashTendered===''?cash:d.cashTendered,'Cash tendered'):0;
+  if(tendered+0.001<cash)throw new Error('Cash tendered is less than the cash payment.');
+  const result=sbRpc_('mf_record_sale',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_member_name:ctx.member.full_name,p_items:saleItems,p_payments:checked,p_cash_tendered:tendered,p_memo:cleanText_(d.memo||'',250),p_price_tier:d.priceTier==='wholesale'?'wholesale':'retail',p_client_tx_id:clientTxId||null,p_credit_customer_id:creditAmount>0?String(creditCustomer.id):null,p_mpesa_code:cleanText_(d.mpesaCode||'',30),p_local_date:localDate_()});
+  const sale=result.sale||result; auditInsert_(ctx.orgId,ctx.memberId,'SALE_RECORDED',{receiptNumber:sale.receipt_number||'',total:total,itemCount:saleItems.length}); const freshProducts=sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000').map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
+  const receiptItems=saleItems.map(x=>{const p=byId[x.id],price=d.priceTier==='wholesale'&&Number(p.wholesale_price)>0?Number(p.wholesale_price):Number(p.selling_price);return {id:x.id,name:p.product_name,qty:x.qty,price:price,lineTotal:roundMoney_(price*x.qty)};});
+  if(creditAmount>0){
+    const receiptNo=String(sale.receipt_number||'');
+    const prior=sbOne_('credit_sale_details','select=id&organisation_id=eq.'+ctx.orgId+'&receipt_number=eq.'+enc_(receiptNo)+'&limit=1');
+    if(!prior)sbInsert_('credit_sale_details',{organisation_id:ctx.orgId,credit_id:creditCustomer.id,receipt_number:receiptNo,customer_name:customerName,customer_phone:customerPhone,products:receiptItems,total:creditAmount,created_at:sale.created_at||nowIso_()});
+  }
+  const credits=creditAmount>0&&permissionsFor_(ctx.role).manageCredits?listCreditsWithPurchases_(ctx):undefined;
+  return {success:true,id:sale.receipt_number,receiptNumber:sale.receipt_number,total:total,createdAt:sale.created_at||nowIso_(),organisationName:ctx.org.organisation_name,currency:ctx.org.currency||'KES',changeDue:Number(sale.change_due||0),items:receiptItems,payments:checked,customerName:customerName,customerPhone:customerPhone,cashierName:ctx.member.full_name,products:freshProducts,credits:credits,statistics:permissionsFor_(ctx.role).viewFinance?calculateStatistics_(ctx.orgId,freshProducts):{sales:0,expenses:0,profit:0}};
+}
+function saleResponse_(sale,ctx){const products=sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&limit=5000').map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));return {success:true,id:sale.receipt_number,changeDue:Number(sale.change_due||0),products:products,statistics:permissionsFor_(ctx.role).viewFinance?calculateStatistics_(ctx.orgId,products):{sales:0,expenses:0,profit:0}};}
+
+/* Credit accounts and repayments */
+function listCredits_(ctx){requirePermission_(ctx,'manageCredits');return listCreditsWithPurchases_(ctx);}
+function listCreditsWithPurchases_(ctx){const rows=sbSelect_('credits','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=created_at.desc&limit=500');const details=sbSelect_('credit_sale_details','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=2000');const byCredit={};details.forEach(x=>{(byCredit[x.credit_id]||(byCredit[x.credit_id]=[])).push({receiptNumber:x.receipt_number,customerName:x.customer_name,phone:x.customer_phone,total:Number(x.total||0),createdAt:x.created_at,products:Array.isArray(x.products)?x.products:[]});});return rows.map(c=>{const out=publicCredit_(c);out.purchases=byCredit[c.id]||[];return out;});}
+function saveCreditAccount_(ctx,d){requirePermission_(ctx,'manageCredits');const name=cleanText_(d.customerName||d.name,100);if(!name)throw new Error('Customer name is required.');const row={organisation_id:ctx.orgId,customer_name:name,ledger_type:d.ledgerType==='SUPPLIER_DUE'?'SUPPLIER_DUE':'CUSTOMER_DENI',phone:cleanText_(d.phone||'',30),credit_limit:moneyNumber_(d.creditLimit||0,'Credit limit'),balance:moneyNumber_(d.balance||0,'Opening balance'),status:'ACTIVE'};const saved=sbInsert_('credits',row)[0];auditInsert_(ctx.orgId,ctx.memberId,'CREDIT_ACCOUNT_CREATED',{creditId:saved.id,name:name});return {success:true,credits:listCreditsWithPurchases_(ctx)};}
+function repayCredit_(ctx,d){requirePermission_(ctx,'manageCredits');const id=String(d.id||d.creditId||''),amount=moneyNumber_(d.amount,'Repayment amount'),method=cleanText_(d.method||d.paymentMethod||'Cash',30);if(amount<=0)throw new Error('Repayment must be greater than zero.');const c=sbOne_('credits','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE');if(!c)throw new Error('Credit account not found.');const balance=roundMoney_(Number(c.balance)-amount);if(balance<-.001)throw new Error('Repayment cannot exceed the outstanding balance.');sbPatch_('credits','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{balance:Math.max(0,balance),updated_at:nowIso_()});sbInsert_('repayments',{organisation_id:ctx.orgId,credit_id:id,amount:amount,payment_method:method,member_id:ctx.memberId});sbInsert_('transactions',{organisation_id:ctx.orgId,transaction_type:'CREDIT_REPAYMENT',amount:amount,payment_method:method,actor_id:ctx.memberId,actor_name:ctx.member.full_name,reference_id:id});auditInsert_(ctx.orgId,ctx.memberId,'CREDIT_REPAYMENT',{creditId:id,amount:amount});return {success:true,credits:listCreditsWithPurchases_(ctx),statistics:calculateStatistics_(ctx.orgId)};}
+
+/* Expenses */
+function recordExpense_(ctx,d){requirePermission_(ctx,'manageExpenses');const amount=moneyNumber_(d.amount,'Expense amount');if(amount<=0)throw new Error('Expense amount must be greater than zero.');const payments=normalizePayments_(d.payments||[{method:d.method||'Cash',amount:amount}],amount,d.mpesaCode);if(payments.some(p=>p.method==='Credit'))throw new Error('Expenses cannot be paid using customer credit.');const now=nowIso_(),memo=cleanText_(d.memo||'',250),method=payments.map(p=>p.method).join(' + ');const expense=sbInsert_('expenses',{organisation_id:ctx.orgId,recorded_by:ctx.memberId,actor_name:ctx.member.full_name,expense_name:memo||'Expense',category:cleanText_(d.category||'General',60),amount:amount,payment_method:method,payments:payments,memo:memo,notes:memo,expense_date:localDate_(),created_at:now})[0];sbInsert_('transactions',{organisation_id:ctx.orgId,transaction_type:'EXPENSE',amount:amount,payment_method:method,actor_id:ctx.memberId,actor_name:ctx.member.full_name,reference_id:expense.id});const shift=sbOne_('shifts','select=*&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&status=eq.OPEN&limit=1'),cash=sumMethod_(payments,'Cash');if(shift&&cash>0)sbPatch_('shifts','id=eq.'+shift.id+'&organisation_id=eq.'+ctx.orgId,{cash_expenses:Number(shift.cash_expenses||0)+cash,expected_cash:Number(shift.expected_cash||0)-cash});auditInsert_(ctx.orgId,ctx.memberId,'EXPENSE_RECORDED',{expenseId:expense.id,amount:amount});const result={success:true,expense:expense};if(permissionsFor_(ctx.role).viewFinance)result.statistics=calculateStatistics_(ctx.orgId);return result;}
+
+/* Cash shifts */
+function openShift_(ctx,d){requirePermission_(ctx,'manageShifts');const active=sbOne_('shifts','select=id&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&status=eq.OPEN&limit=1');if(active)throw new Error('You already have an open shift.');const opening=moneyNumber_(d.openingCash||0,'Opening cash'),s=sbInsert_('shifts',{organisation_id:ctx.orgId,member_id:ctx.memberId,opening_cash:opening,cash_sales:0,cash_expenses:0,expected_cash:opening,status:'OPEN'})[0];auditInsert_(ctx.orgId,ctx.memberId,'SHIFT_OPENED',{shiftId:s.id,openingCash:opening});return {success:true,activeShift:publicShift_(s)};}
+function closeShift_(ctx,d){requirePermission_(ctx,'manageShifts');const s=sbOne_('shifts','select=*&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&status=eq.OPEN&order=opened_at.desc&limit=1');if(!s)throw new Error('You do not have an open shift.');const counted=moneyNumber_(d.countedCash,'Counted cash'),variance=roundMoney_(counted-Number(s.expected_cash||0)),updated=sbPatch_('shifts','id=eq.'+s.id+'&organisation_id=eq.'+ctx.orgId,{counted_cash:counted,variance:variance,status:'CLOSED',closed_at:nowIso_()})[0];auditInsert_(ctx.orgId,ctx.memberId,'SHIFT_CLOSED',{shiftId:s.id,variance:variance});return {success:true,activeShift:null,closedSummary:publicShift_(updated)};}
+
+/* Team */
+function listMembers_(ctx){requirePermission_(ctx,'manageTeam');return sbSelect_('members','select=id,full_name,role,status,created_at,last_login_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc&limit=500').map(m=>({id:m.id,name:m.full_name,role:roleOut_(m.role),code:'Hidden after issue',status:m.status,createdAt:m.created_at,lastLoginAt:m.last_login_at||null}));}
+function createMember_(ctx,d){requirePermission_(ctx,'manageTeam');const name=cleanText_(d.name,100),role=String(d.role||'').toUpperCase();if(!name)throw new Error('Employee name is required.');if(['ASSISTANT_CEO','MANAGER','CASHIER','STOCK'].indexOf(role)<0)throw new Error('Invalid employee role.');const count=sbSelect_('members','select=id&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&limit=501').length;if(count>=MF.MAX_MEMBERS)throw new Error('This workspace has reached its member limit.');const code=createUniqueCode_(role==='ASSISTANT_CEO'?'ACE':role.slice(0,3),10),id=Utilities.getUuid(),h=hashSecret_(code);sbInsert_('members',{id:id,organisation_id:ctx.orgId,full_name:name,member_code:h,password_hash:h,role:role.toLowerCase(),status:'ACTIVE',created_by:ctx.memberId});sbInsert_('access_codes',{code_hash:h,organisation_id:ctx.orgId,member_id:id,code_kind:'MEMBER',status:'ACTIVE'});auditInsert_(ctx.orgId,ctx.memberId,'MEMBER_CREATED',{memberId:id,name:name,role:role});return {success:true,code:code,members:listMembers_(ctx)};}
+function updateMemberRole_(ctx,d){requirePermission_(ctx,'manageTeam');const id=String(d.memberId||d.id||''),role=String(d.role||'').toUpperCase();if(['ASSISTANT_CEO','MANAGER','CASHIER','STOCK'].indexOf(role)<0)throw new Error('Invalid role.');const m=sbOne_('members','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE');if(!m||m.role==='ceo')throw new Error('Member not found or cannot be changed.');sbPatch_('members','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{role:role.toLowerCase()});auditInsert_(ctx.orgId,ctx.memberId,'MEMBER_ROLE_CHANGED',{memberId:id,role:role});return {success:true,members:listMembers_(ctx)};}
+function revokeMember_(ctx,d){requirePermission_(ctx,'manageTeam');const id=String(d.memberId||'');if(!id||id===ctx.memberId)throw new Error('You cannot revoke your own access.');const m=sbOne_('members','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE');if(!m||m.role==='ceo')throw new Error('Member not found or CEO account cannot be revoked here.');sbPatch_('members','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{status:'REVOKED',revoked_at:nowIso_()});sbPatch_('access_codes','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+id,{status:'REVOKED'});sbPatch_('sessions','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+id+'&status=eq.ACTIVE',{status:'REVOKED',ended_at:nowIso_()});auditInsert_(ctx.orgId,ctx.memberId,'MEMBER_REVOKED',{memberId:id,name:m.full_name});return {success:true,members:listMembers_(ctx)};}
+
+
+
+/* Manager-safe sales activity: operational metadata only, never totals or amounts. */
+function salesActivity_(ctx){
+  requirePermission_(ctx,'viewSalesActivity');
+  const rows=sbSelect_('audit_logs','select=member_id,action,details,created_at&organisation_id=eq.'+ctx.orgId+'&action=eq.SALE_RECORDED&order=created_at.desc&limit=300');
+  const ids=[...new Set(rows.map(r=>r.member_id).filter(Boolean))];
+  const members=ids.length?sbSelect_('members','select=id,full_name&organisation_id=eq.'+ctx.orgId+'&id=in.('+ids.join(',')+')'):[];
+  const names={};members.forEach(m=>names[m.id]=m.full_name||'Team member');
+  return rows.map(r=>({id:(r.details||{}).receiptNumber||'Sale',type:'Sale',method:'Not recorded in activity view',actor:names[r.member_id]||'Team member',at:r.created_at||''}));
+}
+
+/* Employer can issue a replacement employee code; the previous code and sessions are revoked. */
+function reissueMemberCode_(ctx,d){
+  requirePermission_(ctx,'manageTeam');
+  const id=String(d.memberId||'');
+  if(!id||id===ctx.memberId)throw new Error('Choose another team member.');
+  const m=sbOne_('members','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE');
+  if(!m||String(m.role||'').toLowerCase()==='ceo')throw new Error('Employee not found or protected account.');
+  const role=String(m.role||'cashier').toUpperCase();
+  const prefix=role==='ASSISTANT_CEO'?'ACE':role.slice(0,3);
+  const code=createUniqueCode_(prefix,10),h=hashSecret_(code),now=nowIso_();
+  sbInsert_('access_codes',{code_hash:h,organisation_id:ctx.orgId,member_id:id,code_kind:'MEMBER',status:'ACTIVE'});
+  sbPatch_('members','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{member_code:h,password_hash:h,updated_at:now});
+  sbPatch_('access_codes','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+id+'&code_kind=eq.MEMBER&status=eq.ACTIVE&code_hash=neq.'+enc_(h),{status:'REVOKED'});
+  sbPatch_('sessions','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+id+'&status=eq.ACTIVE',{status:'REVOKED',ended_at:now});
+  auditInsert_(ctx.orgId,ctx.memberId,'MEMBER_CODE_REISSUED',{memberId:id,name:m.full_name});
+  return {success:true,code:code,name:m.full_name,members:listMembers_(ctx)};
+}
+
+/* My access code: the current code is never stored in readable form.
+   An authenticated member can rotate their own code and receive it once. */
+function getMyCodes_(ctx){
+  const org=sbOne_('organisations','select=id,organisation_name,organisation_code,category&id=eq.'+ctx.orgId);
+  return {organisationCode:ctx.role==='CEO'&&org?org.organisation_code:'',organisationName:org?org.organisation_name:ctx.org.organisation_name,role:ctx.role,codeStatus:'For security, your current personal code is hidden. You can generate a replacement.'};
+}
+function rotateMyCode_(ctx){
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const code=createUniqueCode_(ctx.role==='CEO'?'CEO':ctx.role==='ASSISTANT_CEO'?'ACE':ctx.role.slice(0,3),10),h=hashSecret_(code),now=nowIso_();
+    sbInsert_('access_codes',{code_hash:h,organisation_id:ctx.orgId,member_id:ctx.memberId,code_kind:'MEMBER',status:'ACTIVE'});
+    sbPatch_('members','id=eq.'+ctx.memberId+'&organisation_id=eq.'+ctx.orgId,{member_code:h,password_hash:h,updated_at:now});
+    sbPatch_('access_codes','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&code_kind=eq.MEMBER&status=eq.ACTIVE&code_hash=neq.'+enc_(h),{status:'REVOKED'});
+    auditInsert_(ctx.orgId,ctx.memberId,'PERSONAL_ACCESS_CODE_ROTATED',{at:now});
+    return {success:true,code:code,message:'Your new personal access code is shown once. Copy it and store it safely.'};
+  }finally{lock.releaseLock();}
+}
+function getMyActivity_(ctx){
+  const rows=sbSelect_('audit_logs','select=action,details,created_at&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&order=created_at.desc&limit=200');
+  return rows.map(a=>{
+    const details=Object.assign({},a.details||{});
+    if(!permissionsFor_(ctx.role).viewFinance){
+      ['total','amount','sales','profit','expenses','balance','cost','revenue'].forEach(k=>{delete details[k];});
+    }
+    return {action:a.action||'Activity',details:details,at:a.created_at||''};
+  });
+}
+
+/* Expiry batches */
+function listBatches_(ctx){
+  requirePermission_(ctx,'manageInventory');
+  const rows=sbSelect_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=expiry_date.asc&limit=2000');
+  const names={};(stateProductsForOrg_(ctx.orgId)).forEach(p=>names[p.id]=p.product_name);
+  return rows.map(b=>({id:b.id,productId:b.product_id,productName:names[b.product_id]||'Product',batchNumber:b.batch_number||'',expiryDate:b.expiry_date||'',quantity:Number(b.quantity||0),status:b.status}));
+}
+function stateProductsForOrg_(orgId){return sbSelect_('products','select=id,product_name&organisation_id=eq.'+orgId+'&status=eq.ACTIVE&limit=5000');}
+
+/* Suppliers and purchase orders */
+function listSuppliers_(ctx){
+  requirePermission_(ctx,'manageInventory');
+  const suppliers=sbSelect_('suppliers','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=supplier_name.asc&limit=1000');
+  const orders=sbSelect_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=500');
+  return {suppliers:suppliers.map(s=>({id:s.id,name:s.supplier_name,phone:s.phone||'',email:s.email||'',notes:s.notes||''})),orders:orders.map(o=>({id:o.id,number:o.order_number,status:o.status,total:Number(o.total_amount||0),createdAt:o.created_at,supplierId:o.supplier_id}))};
+}
+function saveSupplier_(ctx,d){
+  requirePermission_(ctx,'manageInventory');
+  const name=cleanText_(d.name,120);if(!name)throw new Error('Supplier name is required.');
+  const row={organisation_id:ctx.orgId,supplier_name:name,phone:cleanText_(d.phone||'',30),email:cleanText_(d.email||'',150),notes:cleanText_(d.notes||'',300),status:'ACTIVE',created_by:ctx.memberId,updated_at:nowIso_()};
+  const saved=sbInsert_('suppliers',row)[0];auditInsert_(ctx.orgId,ctx.memberId,'SUPPLIER_CREATED',{supplierId:saved.id,name:name});return listSuppliers_(ctx);
+}
+function createPurchaseOrder_(ctx,d){
+  requirePermission_(ctx,'manageInventory');
+  const supplierId=cleanText_(d.supplierId,80),productId=cleanText_(d.productId,80),qty=integer_(d.quantity,'Order quantity',1,10000000),unitCost=moneyNumber_(d.unitCost,'Unit cost');
+  const supplier=sbOne_('suppliers','select=id&organisation_id=eq.'+ctx.orgId+'&id=eq.'+supplierId+'&status=eq.ACTIVE');
+  const product=sbOne_('products','select=id,product_name&organisation_id=eq.'+ctx.orgId+'&id=eq.'+productId+'&status=eq.ACTIVE');
+  if(!supplier||!product)throw new Error('Choose a valid supplier and product.');
+  const orderNo='PO-'+Utilities.getUuid().replace(/-/g,'').slice(0,10).toUpperCase(),total=roundMoney_(qty*unitCost);
+  const order=sbInsert_('purchase_orders',{organisation_id:ctx.orgId,supplier_id:supplierId,order_number:orderNo,status:'ORDERED',total_amount:total,created_by:ctx.memberId,notes:cleanText_(d.notes||'',250)})[0];
+  const batchNumber=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
+  if(expiryDate&&!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate))throw new Error('Enter a valid batch expiry date.');
+  sbInsert_('purchase_order_items',{organisation_id:ctx.orgId,purchase_order_id:order.id,product_id:productId,quantity_ordered:qty,unit_cost:unitCost,quantity_received:0,batch_number:batchNumber||null,expiry_date:expiryDate||null});
+  auditInsert_(ctx.orgId,ctx.memberId,'PURCHASE_ORDER_CREATED',{orderId:order.id,orderNumber:orderNo,product:product.product_name,quantity:qty,total:total});
+  return listSuppliers_(ctx);
+}
+function receivePurchaseOrder_(ctx,d){
+  requirePermission_(ctx,'manageInventory');
+  const orderId=cleanText_(d.orderId,80),order=sbOne_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&id=eq.'+orderId);
+  if(!order||order.status==='RECEIVED'||order.status==='CANCELLED')throw new Error('This purchase order cannot be received.');
+  const item=sbOne_('purchase_order_items','select=*&organisation_id=eq.'+ctx.orgId+'&purchase_order_id=eq.'+orderId);
+  if(!item)throw new Error('Purchase order item not found.');
+  const product=sbOne_('products','select=*&organisation_id=eq.'+ctx.orgId+'&id=eq.'+item.product_id);
+  if(!product)throw new Error('The ordered product no longer exists.');
+  const qty=Number(item.quantity_ordered),newQty=Number(product.quantity||0)+qty;
+  sbPatch_('products','id=eq.'+product.id+'&organisation_id=eq.'+ctx.orgId,{quantity:newQty,cost_price:Number(item.unit_cost),updated_at:nowIso_(),updated_by:ctx.memberId});
+  sbPatch_('purchase_order_items','id=eq.'+item.id+'&organisation_id=eq.'+ctx.orgId,{quantity_received:qty});
+  sbPatch_('purchase_orders','id=eq.'+order.id+'&organisation_id=eq.'+ctx.orgId,{status:'RECEIVED',received_at:nowIso_(),received_by:ctx.memberId});
+  if(item.batch_number||item.expiry_date)sbInsert_('product_batches',{organisation_id:ctx.orgId,product_id:product.id,batch_number:item.batch_number||null,expiry_date:item.expiry_date||null,quantity:qty,created_by:ctx.memberId,status:'ACTIVE'});
+  sbInsert_('inventory_movements',{organisation_id:ctx.orgId,product_id:product.id,member_id:ctx.memberId,movement_type:'purchase',quantity_change:qty,product_name:product.product_name,quantity_after:newQty,notes:'Received '+order.order_number});
+  auditInsert_(ctx.orgId,ctx.memberId,'PURCHASE_ORDER_RECEIVED',{orderId:order.id,orderNumber:order.order_number,quantity:qty});
+  return {success:true,...listSuppliers_(ctx),products:sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000').map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
+}
+
+/* Daily cash close summary. Shift cash counting remains per employee. */
+function dailyCloseSummary_(ctx){
+  requirePermission_(ctx,'manageShifts');
+  const daily=(ctx.role==='CEO'||ctx.role==='ASSISTANT_CEO')?(calculateDailySummary_(ctx.orgId)||{}):{sales:0,expenses:0,profit:0,totalDeni:0};
+  const shift=sbOne_('shifts','select=*&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&status=eq.OPEN&order=opened_at.desc&limit=1');
+  let shifts=sbSelect_('shifts','select=*&organisation_id=eq.'+ctx.orgId+'&order=opened_at.desc&limit=250');
+  if(ctx.role!=='CEO'&&ctx.role!=='ASSISTANT_CEO')shifts=shifts.filter(s=>s.member_id===ctx.memberId);
+  const ids=[...new Set(shifts.map(s=>s.member_id).filter(Boolean))],members=ids.length?sbSelect_('members','select=id,full_name&organisation_id=eq.'+ctx.orgId+'&id=in.('+ids.join(',')+')'):[];
+  const names={};members.forEach(m=>names[m.id]=m.full_name);
+  return {date:localDate_(),daily:daily,activeShift:shift?publicShift_(shift):null,shifts:shifts.map(s=>Object.assign(publicShift_(s),{userName:names[s.member_id]||'Team member'}))};
+}
+
+/* Reports */
+function getAudit_(ctx){
+  requirePermission_(ctx,'viewAudit');
+  const rows=sbSelect_('transactions','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=500');
+  let activity=[];
+  try {
+    activity=sbSelect_('audit_logs','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=250').map(a=>({action:a.action||'Activity',details:a.details||{},at:a.created_at||'',memberId:a.member_id||''}));
+  } catch(e) { activity=[]; }
+  return {transactions:rows.map(t=>({id:t.reference_id||t.id,type:t.transaction_type,amount:Number(t.amount||0),method:t.payment_method||'',actor:t.actor_name||'',at:t.created_at})),activity:activity};
+}
+function exportBackup_(ctx){
+  if(ctx.role!=='CEO')throw new Error('Only the CEO can create a full workspace backup.');
+  const org=publicOrg_(ctx.org);
+  const products=sbSelect_('products','select=id,product_name,sku,category,unit,cost_price,selling_price,wholesale_price,quantity,reorder_level,status,created_at,updated_at&organisation_id=eq.'+ctx.orgId+'&limit=10000');
+  const transactions=sbSelect_('transactions','select=id,transaction_type,amount,payment_method,actor_name,reference_id,created_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');
+  const expenses=sbSelect_('expenses','select=id,expense_name,category,amount,payment_method,memo,expense_date,created_at,actor_name&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');
+  const credits=sbSelect_('credits','select=id,customer_name,ledger_type,phone,credit_limit,balance,status,created_at&organisation_id=eq.'+ctx.orgId+'&limit=10000');
+  const members=sbSelect_('members','select=id,full_name,role,status,created_at,last_login_at&organisation_id=eq.'+ctx.orgId+'&limit=1000');
+  let activity=[];try{activity=sbSelect_('audit_logs','select=member_id,action,details,created_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');}catch(e){}
+  let suppliers=[],purchaseOrders=[],batches=[];try{suppliers=sbSelect_('suppliers','select=*&organisation_id=eq.'+ctx.orgId+'&limit=5000');}catch(e){}try{purchaseOrders=sbSelect_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&limit=5000');}catch(e){}try{batches=sbSelect_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&limit=10000');}catch(e){}
+  auditInsert_(ctx.orgId,ctx.memberId,'WORKSPACE_BACKUP_EXPORTED',{createdAt:nowIso_()});
+  return {success:true,backupVersion:2,exportedAt:nowIso_(),organisation:org,products:products,transactions:transactions,expenses:expenses,credits:credits,members:members,suppliers:suppliers,purchaseOrders:purchaseOrders,batches:batches,auditLogs:activity};
+}
+function calculateStatistics_(orgId,products){return sbRpc_('mf_financial_summary',{p_organisation_id:orgId});}
+function calculateDailySummary_(orgId){return sbRpc_('mf_daily_summary',{p_organisation_id:orgId,p_local_date:localDate_()});}
+function sendDigest_(ctx){requirePermission_(ctx,'sendDigest');const d=calculateDailySummary_(ctx.orgId),email=ctx.org.owner_email;if(!email||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw new Error('A valid owner email is required for email digests.');MailApp.sendEmail(email,ctx.org.organisation_name+' — Daily Finance Digest — '+d.date,['MUATHIME FINANCE — DAILY DIGEST','Organisation: '+ctx.org.organisation_name,'Date: '+d.date,'Sales: '+d.salesTotal,'Cash: '+d.cashSales,'M-Pesa: '+d.mpesaSales,'Expenses: '+d.expensesTotal,'Net: '+d.netTotal].join('\n'));return {success:true,sentTo:email};}
+
+/* Serialisation / field adapters */
+function publicOrg_(o){return {id:o.id,code:o.organisation_code,name:o.organisation_name,category:String(o.category||'business').toLowerCase()==='company'?'Company':'Business',currency:o.currency||'KES'};}
+function publicProduct_(p,allowCost){return {id:p.id,name:p.product_name,sku:p.sku||'',qty:Number(p.quantity||0),reorderAt:Number(p.reorder_level||0),cost:allowCost===false?0:Number(p.cost_price||0),price:Number(p.selling_price||0),wholesalePrice:Number(p.wholesale_price||0),category:p.category||'General',unit:p.unit||'unit'};}
+function publicCredit_(c){return {id:c.id,customerName:c.customer_name,ledgerType:c.ledger_type,phone:c.phone||'',creditLimit:Number(c.credit_limit||0),balance:Number(c.balance||0)};}
+function publicShift_(s){return {id:s.id,userName:'',openingCash:Number(s.opening_cash||0),cashSales:Number(s.cash_sales||0),cashExpenses:Number(s.cash_expenses||0),expectedCash:Number(s.expected_cash||0),status:s.status,openedAt:s.opened_at,closedAt:s.closed_at,countedCash:s.counted_cash,variance:s.variance};}
+function roleOut_(r){return String(r||'').toUpperCase();}
+function normalizePayments_(payments,total,mpesaCode){if(!Array.isArray(payments)||!payments.length)throw new Error('Payment details are required.');let sum=0;const out=payments.map(p=>{const method=cleanText_(p.method,30);if(['Cash','M-Pesa','Airtel Money','Card','Credit'].indexOf(method)<0)throw new Error('Unsupported payment method.');const amount=moneyNumber_(p.amount,'Payment amount');if(amount<0)throw new Error('Payment cannot be negative.');if(method==='M-Pesa'&&!cleanText_(mpesaCode||'',30))throw new Error('Enter the M-Pesa confirmation code.');sum+=amount;return {method:method,amount:amount};});if(Math.abs(roundMoney_(sum)-roundMoney_(total))>.01)throw new Error('Payment amounts must add up to the sale total.');return out;}
+function sumMethod_(rows,method){return roundMoney_(rows.filter(x=>x.method===method).reduce((a,x)=>a+Number(x.amount||0),0));}
+function auditInsert_(orgId,memberId,action,details){sbInsert_('audit_logs',{organisation_id:orgId,member_id:memberId,action:action,details:details||{}});}
+
+/* Supabase REST */
+function sbConfig_(){const p=PropertiesService.getScriptProperties(),url=String(p.getProperty('SUPABASE_URL')||'').trim().replace(/\/+$/,''),key=String(p.getProperty('SUPABASE_SECRET_KEY')||'').trim();if(!url||!key)throw new Error('Supabase is not configured. Add SUPABASE_URL and SUPABASE_SECRET_KEY in Apps Script Project Settings → Script Properties.');if(!/^https:\/\//.test(url))throw new Error('SUPABASE_URL must start with https://.');return {url:url,key:key};}
+function sbRequest_(method,path,body){const c=sbConfig_(),opt={method:method,headers:{apikey:c.key,Prefer:'return=representation'},contentType:'application/json',muteHttpExceptions:true};if(body!==undefined)opt.payload=JSON.stringify(body);const res=UrlFetchApp.fetch(c.url+'/rest/v1/'+path,opt),status=res.getResponseCode(),txt=res.getContentText();if(status<200||status>=300){let msg=txt;try{const j=JSON.parse(txt);msg=j.message||j.details||j.hint||txt;}catch(e){}throw new Error('Database request failed ('+status+'): '+String(msg).slice(0,350));}return txt?JSON.parse(txt):[];}
+function sbSelect_(table,query){return sbRequest_('get',table+'?'+query);}
+function sbRpc_(name,args){const c=sbConfig_(),opt={method:'post',headers:{apikey:c.key,Prefer:'return=representation'},contentType:'application/json',payload:JSON.stringify(args),muteHttpExceptions:true};const res=UrlFetchApp.fetch(c.url+'/rest/v1/rpc/'+name,opt),status=res.getResponseCode(),txt=res.getContentText();if(status<200||status>=300)throw new Error('Database operation failed ('+status+'): '+txt.slice(0,350));return txt?JSON.parse(txt):{};}
+function sbOne_(table,query){const a=sbSelect_(table,query);return a.length?a[0]:null;}
+function sbInsert_(table,row){return sbRequest_('post',table,row);}
+function sbPatch_(table,query,row){return sbRequest_('patch',table+'?'+query,row);}
+function enc_(v){return encodeURIComponent(String(v));}
+
+/* Utilities */
+function hashSecret_(v){const pepper=PropertiesService.getScriptProperties().getProperty('MUATHIME_CODE_PEPPER')||'';const b=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,pepper+'|'+String(v),Utilities.Charset.UTF_8);return b.map(x=>('0'+((x<0?x+256:x).toString(16))).slice(-2)).join('');}
+function randomToken_(){return Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,'');}
+function createUniqueCode_(prefix,length){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';for(let attempt=0;attempt<30;attempt++){const entropy=Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,'');let out=prefix+'-';for(let i=0;i<length;i++)out+=chars[parseInt(entropy.substr(i*2,2),16)%32];const exists=sbOne_('access_codes','select=code_hash&code_hash=eq.'+enc_(hashSecret_(out))+'&limit=1');if(!exists)return out;}throw new Error('Could not generate a unique access code. Please try again.');}
+function cleanText_(v,max){return String(v==null?'':v).replace(/[<>\u0000-\u001f]/g,' ').trim().slice(0,max||500);}
+function moneyNumber_(v,label){const n=Number(v);if(!Number.isFinite(n)||n<0)throw new Error((label||'Amount')+' must be a valid non-negative number.');return roundMoney_(n);}
+function integer_(v,label,min,max){const n=Number(v);if(!Number.isInteger(n)||n<min||n>max)throw new Error((label||'Value')+' must be a whole number between '+min+' and '+max+'.');return n;}
+function roundMoney_(n){return Math.round((Number(n)||0)*100)/100;}
+function nowIso_(){return new Date().toISOString();}
+function localDate_(){return Utilities.formatDate(new Date(),PropertiesService.getScriptProperties().getProperty('APP_TIME_ZONE')||MF.TIME_ZONE,'yyyy-MM-dd');}
+function getSetupStatus(){try{const c=sbConfig_();return {configured:true,url:c.url,version:MF.VERSION};}catch(e){return {configured:false,message:e.message,version:MF.VERSION};}}
+function getServerStatus(){return {app:MF.NAME,version:MF.VERSION,storage:'Supabase',time:nowIso_()};}
+function testSupabaseConnection(){const c=sbConfig_();sbSelect_('organisations','select=id&limit=1');return {success:true,message:'Supabase connection successful.',url:c.url};}
