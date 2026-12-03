@@ -128,7 +128,7 @@ async function financeStats(orgId:string){
 async function memberList(ctx:any){
  const {data,error}=await db.from("members").select("id,full_name,role,status,created_at,last_login_at").eq("organisation_id",ctx.orgId).order("created_at");
  if(error)throw error;
- return (data||[]).map((m:any)=>({id:m.id,name:m.full_name,role:roleOut(m.role),status:m.status,createdAt:m.created_at,lastLoginAt:m.last_login_at||null,code:"Hidden after issue"}));
+ return (data||[]).map((m:any)=>({id:m.id,full_name:m.full_name,role:roleOut(m.role),status:m.status,created_at:m.created_at,last_login_at:m.last_login_at||null}));
 }
 async function batchesList(ctx:any){
  const perm=permissions(ctx.role); if(!perm.manageInventory)throw new Error("You do not have permission to perform this action.");
@@ -151,8 +151,8 @@ async function suppliersList(ctx:any){
 async function dailySummary(ctx:any){
  if(!permissions(ctx.role).manageShifts)throw new Error("You do not have permission to perform this action.");
  const owner=permissions(ctx.role).viewFinance;
- let daily:any={sales:0,expenses:0,profit:0,totalDeni:0};
- if(owner){const {data,error}=await db.rpc("mf_financial_summary",{p_organisation_id:ctx.orgId});if(error)throw error;daily=data||daily;}
+ let daily:any={salesTotal:0,cashSales:0,mpesaSales:0,creditSales:0,expensesTotal:0,netTotal:0};
+ if(owner){const localDate=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Nairobi"});const {data,error}=await db.rpc("mf_daily_summary",{p_organisation_id:ctx.orgId,p_local_date:localDate});if(error)throw error;daily=data||daily;}
  const {data:shift,error:se}=await db.from("shifts").select("*").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("status","OPEN").order("opened_at",{ascending:false}).limit(1).maybeSingle();if(se)throw se;
  let q=db.from("shifts").select("*").eq("organisation_id",ctx.orgId).order("opened_at",{ascending:false}).limit(250);
  if(!owner)q=q.eq("member_id",ctx.memberId);
@@ -168,6 +168,7 @@ async function recovery(payload:any){
  const ceoName=clean(payload.ceoName,100).replace(/\s+/g," ").toLowerCase();
  if(!orgCode||!ceoName)throw new Error("Enter your organisation code and CEO name.");
  const orgHash=await hash(orgCode);
+ const {data:allowed,error:rateError}=await db.rpc("mf_allow_ceo_recovery",{p_code_hash:orgHash});if(rateError)throw rateError;if(allowed!==true)throw new Error("Too many recovery attempts. Wait 15 minutes and try again.");
  const {data:access,error:ae}=await db.from("access_codes").select("*").eq("code_hash",orgHash).eq("code_kind","ORGANISATION").eq("status","ACTIVE").maybeSingle();
  if(ae)throw ae;if(!access)throw new Error("The organisation code or CEO details do not match.");
  const {data:org,error:oe}=await db.from("organisations").select("*").eq("id",access.organisation_id).eq("status","ACTIVE").maybeSingle();if(oe)throw oe;
@@ -179,6 +180,7 @@ async function recovery(payload:any){
  const {error:re}=await db.from("access_codes").update({status:"REVOKED"}).eq("organisation_id",org.id).eq("member_id",ceo.id).eq("code_kind","MEMBER").eq("status","ACTIVE").neq("code_hash",h);if(re)throw re;
  const {error:se}=await db.from("sessions").update({status:"REVOKED",ended_at:stamp}).eq("organisation_id",org.id).eq("member_id",ceo.id).eq("status","ACTIVE");if(se)throw se;
  await db.from("audit_logs").insert({organisation_id:org.id,member_id:ceo.id,action:"CEO_CODE_RECOVERED",details:{}});
+ const {error:resetError}=await db.rpc("mf_reset_ceo_recovery",{p_code_hash:orgHash});if(resetError)throw resetError;
  return {success:true,code,message:"Your CEO access code has been reset. Save it securely."};
 }
 
@@ -201,12 +203,13 @@ async function appApi(ctx: any, action: string, p: any) {
       const id=clean(p.id,80); const {data,error}=await db.from("products").update({status:"ARCHIVED",updated_at:now()}).eq("id",id).eq("organisation_id",ctx.orgId).select("*").maybeSingle();if(error)throw error;if(!data)throw new Error("Product not found.");return {success:true};
     }
     const name=clean(p.name,120),qty=Number(p.qty),cost=Number(p.cost),price=Number(p.price),wholesale=Number(p.wholesalePrice||0),reorder=Number(p.reorderAt||0);
+    let previousQty=0;if(p.id){const old=await db.from("products").select("quantity").eq("id",p.id).eq("organisation_id",ctx.orgId).maybeSingle();if(old.error)throw old.error;if(!old.data)throw new Error("Product not found.");previousQty=Number(old.data.quantity||0);}
     if(!name || !Number.isInteger(qty)||qty<0||!Number.isFinite(price)||price<=0||![cost,wholesale,reorder].every(Number.isFinite)||cost<0||wholesale<0||reorder<0)throw new Error("Check the product name, quantity and prices.");
     const row={organisation_id:ctx.orgId,product_name:name,sku:clean(p.sku,50).toUpperCase()||null,category:clean(p.category||"General",60),unit:clean(p.unit||"unit",20),cost_price:cost,selling_price:price,wholesale_price:wholesale,quantity:qty,reorder_level:reorder,status:"ACTIVE",updated_at:now(),updated_by:ctx.memberId};
     let result:any;
     if(p.id){const {data,error}=await db.from("products").update(row).eq("id",p.id).eq("organisation_id",ctx.orgId).select("*").maybeSingle();if(error)throw error;if(!data)throw new Error("Product not found.");result=data;}
     else {const {data,error}=await db.from("products").insert({...row,created_by:ctx.memberId}).select("*").single();if(error)throw error;result=data;}
-    await db.from("inventory_movements").insert({organisation_id:ctx.orgId,product_id:result.id,member_id:ctx.memberId,movement_type:p.id?"adjustment":"purchase",quantity_change:p.id?qty:Number(result.quantity):qty,product_name:name,quantity_after:qty,notes:p.id?"Stock quantity updated":"Opening stock"});
+    const {error:movementError}=await db.from("inventory_movements").insert({organisation_id:ctx.orgId,product_id:result.id,member_id:ctx.memberId,movement_type:p.id?"adjustment":"purchase",quantity_change:p.id?qty-previousQty:qty,product_name:name,quantity_after:qty,notes:p.id?"Stock quantity updated":"Opening stock"});if(movementError)throw movementError;
     await db.from("audit_logs").insert({organisation_id:ctx.orgId,member_id:ctx.memberId,action:"PRODUCT_SAVED",details:{productId:result.id,name,quantity:qty}});
     const {data,error}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000);if(error)throw error;
     return {success:true,products:(data||[]).map((x:any)=>publicProduct(x,perm.viewFinance))};
@@ -315,17 +318,8 @@ async function appApi(ctx: any, action: string, p: any) {
   }
   if(action==="receivePurchaseOrder"){
     if(!perm.manageInventory)deny();const orderId=clean(p.orderId,80);
-    const {data:o,error:oe}=await db.from("purchase_orders").select("*").eq("id",orderId).eq("organisation_id",ctx.orgId).maybeSingle();if(oe)throw oe;if(!o||["RECEIVED","CANCELLED"].includes(o.status))throw new Error("This purchase order cannot be received.");
-    const {data:items,error:ie}=await db.from("purchase_order_items").select("*").eq("purchase_order_id",orderId).eq("organisation_id",ctx.orgId).limit(2);if(ie)throw ie;if(!items?.length)throw new Error("Purchase order item not found.");if(items.length>1)throw new Error("This order has multiple items; receiving it requires the multi-item receiving workflow.");
-    const it=items[0],{data:pr,error:pe}=await db.from("products").select("*").eq("id",it.product_id).eq("organisation_id",ctx.orgId).maybeSingle();if(pe)throw pe;if(!pr)throw new Error("The ordered product no longer exists.");
-    const qty=Number(it.quantity_ordered),newQty=Number(pr.quantity||0)+qty;
-    const {error:pu}=await db.from("products").update({quantity:newQty,cost_price:Number(it.unit_cost),updated_at:now(),updated_by:ctx.memberId}).eq("id",pr.id).eq("organisation_id",ctx.orgId);if(pu)throw pu;
-    const {error:iu}=await db.from("purchase_order_items").update({quantity_received:qty}).eq("id",it.id).eq("organisation_id",ctx.orgId);if(iu)throw iu;
-    const {error:ou}=await db.from("purchase_orders").update({status:"RECEIVED",received_at:now(),received_by:ctx.memberId}).eq("id",o.id).eq("organisation_id",ctx.orgId);if(ou)throw ou;
-    if(it.batch_number||it.expiry_date){const {error:be}=await db.from("product_batches").insert({organisation_id:ctx.orgId,product_id:pr.id,batch_number:it.batch_number||null,expiry_date:it.expiry_date||null,quantity:qty,created_by:ctx.memberId,status:"ACTIVE"});if(be)throw be;}
-    const {error:me}=await db.from("inventory_movements").insert({organisation_id:ctx.orgId,product_id:pr.id,member_id:ctx.memberId,movement_type:"purchase",quantity_change:qty,notes:"Received "+o.order_number});if(me)throw me;
-    await audit(ctx,"PURCHASE_ORDER_RECEIVED",{orderId:o.id,orderNumber:o.order_number,quantity:qty});
-    const {data:products,error:xe}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000);if(xe)throw xe;
+    const {data:result,error}=await db.rpc("mf_receive_purchase_order",{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_order_id:orderId});if(error)throw error;
+    const {data:products,error:pe}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000);if(pe)throw pe;
     return {success:true,...await suppliersList(ctx),products:(products||[]).map((x:any)=>publicProduct(x,perm.viewFinance))};
   }
   if(action==="salesActivity"){
@@ -338,8 +332,7 @@ async function appApi(ctx: any, action: string, p: any) {
     if(t.error)throw t.error;if(a.error)throw a.error;return {transactions:(t.data||[]).map((x:any)=>({id:x.reference_id||x.id,type:x.transaction_type,amount:Number(x.amount||0),method:x.payment_method||"",actor:x.actor_name||"",at:x.created_at})),activity:(a.data||[]).map((x:any)=>({action:x.action||"Activity",details:x.details||{},at:x.created_at||"",memberId:x.member_id||""}))};
   }
   if(action==="myCodes"){
-    const {data:codes,error}=await db.from("access_codes").select("code_kind,status,created_at").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).order("created_at",{ascending:false});if(error)throw error;
-    return {codes:(codes||[]).map((x:any)=>({type:x.code_kind,status:x.status,createdAt:x.created_at,code:"Hidden for security"}))};
+    return {organisationCode:ctx.role==="CEO"?ctx.org.organisation_code:"",organisationName:ctx.org.organisation_name,role:ctx.role,codeStatus:"For security, your current personal code is hidden. You can generate a replacement."};
   }
   if(action==="rotateMyCode"){
     const code=makeCode(ctx.role==="CEO"?"CEO":ctx.role.slice(0,3),10),h=await hash(code),stamp=now();
@@ -351,12 +344,13 @@ async function appApi(ctx: any, action: string, p: any) {
   }
   if(action==="myActivity"){
     const {data,error}=await db.from("audit_logs").select("action,details,created_at").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).order("created_at",{ascending:false}).limit(200);if(error)throw error;
-    return (data||[]).map((x:any)=>({action:x.action,details:x.details||{},at:x.created_at}));
+    return (data||[]).map((x:any)=>{const details={...(x.details||{})};if(!perm.viewFinance){["total","amount","sales","profit","expenses","balance","cost","revenue"].forEach(k=>delete details[k]);}return {action:x.action,details,at:x.created_at};});
   }
   if(action==="exportBackup"){
-    if(ctx.role!=="CEO")deny();const tables=["products","transactions","expenses","credits","members","suppliers","purchase_orders","product_batches","audit_logs","sales","sale_items"];
+    if(ctx.role!=="CEO")deny();
+    const selections:any={products:"id,product_name,sku,category,unit,cost_price,selling_price,wholesale_price,quantity,reorder_level,status,created_at,updated_at",transactions:"id,transaction_type,amount,payment_method,actor_name,reference_id,created_at,details",expenses:"id,expense_name,category,amount,payment_method,memo,expense_date,created_at,actor_name,payments",credits:"id,customer_name,ledger_type,phone,credit_limit,balance,status,created_at",members:"id,full_name,role,status,created_at,last_login_at",suppliers:"*",purchase_orders:"*",purchase_order_items:"*",product_batches:"*",audit_logs:"id,member_id,action,details,created_at",sales:"*",sale_items:"*"};
     const backup:any={success:true,backupVersion:2,exportedAt:now(),organisation:publicOrg(ctx.org)};
-    for(const table of tables){const {data,error}=await db.from(table).select("*").eq("organisation_id",ctx.orgId).limit(10000);if(error)throw error;backup[table]=data||[];}
+    for(const table of Object.keys(selections)){const {data,error}=await db.from(table).select(selections[table]).eq("organisation_id",ctx.orgId).limit(10000);if(error)throw error;backup[table]=data||[];}
     return backup;
   }
   if(action==="sendDigestNow"){if(!perm.sendDigest)deny();return {success:false,message:"Daily digest delivery is not configured in this Supabase migration yet."};}
