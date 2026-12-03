@@ -347,12 +347,11 @@ async function appApi(ctx: any, action: string, p: any) {
     return {organisationCode:ctx.role==="CEO"?ctx.org.organisation_code:"",organisationName:ctx.org.organisation_name,role:ctx.role,codeStatus:"For security, your current personal code is hidden. You can generate a replacement."};
   }
   if(action==="rotateMyCode"){
-    const code=makeCode(ctx.role==="CEO"?"CEO":ctx.role.slice(0,3),10),h=await hash(code),stamp=now();
+    const prefix=ctx.role==="CEO"?"CEO":ctx.role==="ASSISTANT_CEO"?"ACE":ctx.role.slice(0,3),code=makeCode(prefix,10),h=await hash(code);
     const {error:ie}=await db.from("access_codes").insert({code_hash:h,organisation_id:ctx.orgId,member_id:ctx.memberId,code_kind:"MEMBER",status:"ACTIVE"});if(ie)throw ie;
     const {error:me}=await db.from("members").update({member_code:h,password_hash:h}).eq("id",ctx.memberId).eq("organisation_id",ctx.orgId);if(me)throw me;
     const {error:ae}=await db.from("access_codes").update({status:"REVOKED"}).eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("code_kind","MEMBER").ilike("status","active").neq("code_hash",h);if(ae)throw ae;
-    const {error:se}=await db.from("sessions").update({status:"REVOKED",ended_at:stamp}).eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).ilike("status","active");if(se)throw se;
-    await audit(ctx,"PERSONAL_CODE_ROTATED",{});return {success:true,code};
+    await audit(ctx,"PERSONAL_ACCESS_CODE_ROTATED",{});return {success:true,code};
   }
   if(action==="myActivity"){
     const {data,error}=await db.from("audit_logs").select("action,details,created_at").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).order("created_at",{ascending:false}).limit(200);if(error)throw error;
