@@ -74,7 +74,7 @@ async function getContext(rawToken: string) {
   return { tokenHash, org, member, orgId: org.id, memberId: member.id, role: roleOut(member.role) };
 }
 function publicOrg(o: any) { return { id:o.id, code:o.organisation_code, name:o.organisation_name, category:String(o.category||"business").toLowerCase()==="company"?"Company":"Business", currency:o.currency||"KES" }; }
-function publicProduct(p: any, finance: boolean) { return { id:p.id, name:p.product_name, sku:p.sku||"", qty:Number(p.quantity||0), reorderAt:Number(p.reorder_level||0), cost:finance?Number(p.cost_price||0):0, price:Number(p.selling_price||0), wholesalePrice:Number(p.wholesale_price||0), category:p.category||"General", unit:p.unit||"unit" }; }
+function publicProduct(p: any, finance: boolean) { return { id:p.id, name:p.product_name, sku:p.sku||"", qty:Number(p.quantity||0), reorderAt:Number(p.reorder_level||0), cost:finance?Number(p.cost_price||0):0, price:Number(p.selling_price||0), wholesalePrice:finance?Number(p.wholesale_price||0):0, category:p.category||"General", unit:p.unit||"unit" }; }
 
 async function register(payload: any) {
   const name=clean(payload.name,100),ceoName=clean(payload.ceoName,100),category=clean(payload.category,30),currency=clean(payload.currency||"KES",8).toUpperCase(),ownerEmail=clean(payload.ownerEmail,150);
@@ -222,7 +222,7 @@ async function sendDigest(ctx:any){
 async function appApi(ctx: any, action: string, p: any) {
   const perm=permissions(ctx.role);
   const deny=()=>{throw new Error("You do not have permission to perform this action.");};
-  if(action==="logout") { await db.from("sessions").update({status:"REVOKED",ended_at:now()}).eq("token_hash",ctx.tokenHash); return {success:true}; }
+  if(action==="logout") { const {error}=await db.from("sessions").update({status:"REVOKED",ended_at:now()}).eq("token_hash",ctx.tokenHash); if(error)throw error; return {success:true}; }
   if(action==="bootstrap") {
     const {data:raw,error}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).ilike("status","active").order("product_name").limit(5000); if(error) throw error;
     const products=(raw||[]).map((x:any)=>publicProduct(x,perm.viewFinance));
@@ -246,7 +246,7 @@ async function appApi(ctx: any, action: string, p: any) {
     if(p.id){const {data,error}=await db.from("products").update(row).eq("id",p.id).eq("organisation_id",ctx.orgId).select("*").maybeSingle();if(error)throw error;if(!data)throw new Error("Product not found.");result=data;}
     else {const {data,error}=await db.from("products").insert({...row,created_by:ctx.memberId}).select("*").single();if(error)throw error;result=data;}
     const {error:movementError}=await db.from("inventory_movements").insert({organisation_id:ctx.orgId,product_id:result.id,member_id:ctx.memberId,movement_type:p.id?"adjustment":"purchase",quantity_change:p.id?qty-previousQty:qty,product_name:name,quantity_after:qty,notes:p.id?"Stock quantity updated":"Opening stock"});if(movementError)throw movementError;
-    await db.from("audit_logs").insert({organisation_id:ctx.orgId,member_id:ctx.memberId,action:"PRODUCT_SAVED",details:{productId:result.id,name,quantity:qty}});
+    const {error:auditError}=await db.from("audit_logs").insert({organisation_id:ctx.orgId,member_id:ctx.memberId,action:"PRODUCT_SAVED",details:{productId:result.id,name,quantity:qty}});if(auditError)throw auditError;
     const {data,error}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).ilike("status","active").order("product_name").limit(5000);if(error)throw error;
     return {success:true,products:(data||[]).map((x:any)=>publicProduct(x,perm.viewFinance))};
   }
