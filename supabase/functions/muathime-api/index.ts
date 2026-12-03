@@ -439,12 +439,24 @@ function getSetupStatus(){try{const c=sbConfig_();return {configured:true,url:c.
 function getServerStatus(){return {app:MF.NAME,version:MF.VERSION,storage:'Supabase',time:nowIso_()};}
 async function testSupabaseConnection(){const c=sbConfig_();await sbSelect_('organisations','select=id&limit=1');return {success:true,message:'Supabase connection successful.',url:c.url};}
 
-const API_ORIGINS=new Set(["https://muathimeco.github.io","http://localhost:5173","http://127.0.0.1:5500"]);
-function apiResponse(body,status,origin){const allowed=origin&&API_ORIGINS.has(origin)?origin:"https://muathimeco.github.io";return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":allowed,"Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Vary":"Origin"}});}
+// This API uses explicit access-code/session authentication, not browser cookies.
+// CORS is not an authorization boundary; allowing HTTPS origins prevents GitHub Pages
+// custom-domain, preview, and origin variations from being reported as opaque fetch failures.
+function apiResponse(body,status,origin){
+ const allowed=origin && (origin.startsWith("https://") || origin==="http://localhost:5173" || origin==="http://127.0.0.1:5500") ? origin : "*";
+ return new Response(JSON.stringify(body),{status,headers:{
+  "Content-Type":"application/json",
+  "Cache-Control":"no-store",
+  "Access-Control-Allow-Origin":allowed,
+  "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
+  "Access-Control-Max-Age":"86400",
+  "Vary":"Origin"
+ }});
+}
 Deno.serve(async req=>{
  const origin=req.headers.get("Origin");
  if(req.method==="OPTIONS")return apiResponse({ok:true},200,origin);
- if(origin&&!API_ORIGINS.has(origin))return apiResponse({error:"Origin not allowed."},403,origin);
  if(req.method==="GET")return apiResponse({ok:true,service:"muathime-api",version:MF.VERSION,configured:Boolean(APP_URL&&APP_KEY&&APP_PEPPER),missing:[!APP_URL?"SUPABASE_URL":null,!APP_KEY?"SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)":null,!APP_PEPPER?"MUATHIME_CODE_PEPPER":null].filter(Boolean)},200,origin);
  if(req.method!=="POST")return apiResponse({error:"Method not allowed."},405,origin);
  if(!APP_URL||!APP_KEY||!APP_PEPPER)return apiResponse({error:"Finance API is not configured. Add the missing Edge Function secrets shown by the health check."},503,origin);
