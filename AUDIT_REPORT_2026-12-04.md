@@ -49,3 +49,17 @@ API actions: bootstrap, logout, saveProduct, deleteProduct, sale, credits, saveC
 ## Current disposition
 
 Do not enable GitHub Pages as the production URL yet. The branch is a safe audit/release-gate branch; it does not claim the app has been migrated or repaired. Supabase dashboard credentials and project secrets are not accessible through the connected GitHub integration.
+
+## Follow-up code-side work
+
+- Added `scripts/audit.mjs` to parse the inline browser JavaScript, validate the backend inventory JSON, scan public assets for obvious server-side Supabase credentials, and report migration cutover blockers.
+- Wired the static audit into `.github/workflows/muathime-audit.yml`.
+- Scoped the public-schema lockdown migration to known Muathime application tables and made optional tables/sequences conditional, avoiding a hard failure solely because an optional sequence is absent.
+- Added an explicit warning in the migration plan: do not run the lockdown migration before the replacement Edge Function is deployed and verified.
+
+## Verification status
+
+- GitHub branch comparison confirms these changes are committed on `repair/full-audit-2026-12-04`.
+- No GitHub Actions run was returned for the latest commit, so the new CI check is **not yet verified as executed**.
+- No live Supabase schema, secrets, Edge Function deployment, or production data were accessible during this audit.
+- The frontend still uses `google.script.run`; the Edge Function is still missing. The GitHub Pages replacement is therefore **not ready for production**.
