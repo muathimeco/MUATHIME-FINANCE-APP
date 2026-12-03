@@ -366,7 +366,7 @@ async function appApi(ctx: any, action: string, p: any) {
   }
   if(action==="rotateMyCode"){
     const prefix=ctx.role==="CEO"?"CEO":ctx.role==="ASSISTANT_CEO"?"ACE":ctx.role.slice(0,3),code=makeCode(prefix,10),h=await hash(code);
-    const {error}=await db.rpc("mf_rotate_member_code",{p_org_id:ctx.orgId,p_member_id:ctx.memberId,p_code_hash:h,p_action:"PERSONAL_ACCESS_CODE_ROTATED",p_actor_id:ctx.memberId});
+    const {error}=await db.rpc("mf_rotate_member_code",{p_org_id:ctx.orgId,p_member_id:ctx.memberId,p_code_hash:h,p_action:"PERSONAL_ACCESS_CODE_ROTATED",p_actor_id:ctx.memberId,p_revoke_sessions:false});
     if(error)throw error;
     return {success:true,code};
   }
