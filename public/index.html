@@ -1203,8 +1203,9 @@ html.low-performance .btn:not(:disabled):hover {
           <h2>Welcome to your portal</h2>
           <p class="muted">Use the personal access code assigned to you.</p>
           <label for="loginCode">Access code</label>
-          <input id="loginCode" placeholder="Enter your personal CEO or employee code"
-                 autocomplete="off" onkeydown="if(event.key==='Enter') signIn()">
+          <input id="loginCode" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" autocorrect="off" placeholder="Enter your personal CEO or employee code"
+                 autocomplete="current-password" aria-describedby="loginCodeHelp" onkeydown="if(event.key==='Enter') signIn()">
+          <p id="loginCodeHelp" class="tiny">Use the personal access code assigned to your account. Organisation codes cannot sign in.</p>
           <label><input id="rememberMe" type="checkbox" style="width:auto"> Remember me on this device</label>
           <button id="loginButton" class="btn full" type="button" onclick="window.signIn()">Open dashboard →</button>
           <button class="btn secondary full" type="button" onclick="showCeoRecovery()">Forgot CEO code?</button>
