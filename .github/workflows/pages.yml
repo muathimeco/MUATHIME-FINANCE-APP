@@ -1,0 +1,63 @@
+name: Deploy Muathime Finance to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/**"
+      - "supabase/functions/muathime-api/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify frontend wiring
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('public/index.html', 'utf8');
+          if (!html.includes('/functions/v1/muathime-api')) throw new Error('Supabase API endpoint is missing.');
+          if (html.includes('google.script.run')) throw new Error('Legacy Apps Script bridge is still present.');
+          if (!html.includes('sb_publishable_')) throw new Error('Supabase publishable key is missing.');
+          console.log('Frontend wiring check passed.');
+          NODE
+
+      - name: Check Supabase API configuration
+        run: |
+          node <<'NODE'
+          const url = 'https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api';
+          const response = await fetch(url);
+          if (!response.ok) throw new Error('Supabase API health check failed: HTTP ' + response.status);
+          const health = await response.json();
+          if (!health.configured) throw new Error('Supabase API is missing required secrets: ' + (health.missing || []).join(', '));
+          console.log('Supabase API health check passed.');
+          NODE
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
