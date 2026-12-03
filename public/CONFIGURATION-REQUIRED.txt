@@ -1,3 +1,17 @@
-This folder is not ready for GitHub Pages production deployment.
-The current index.html still uses google.script.run.
-Before publishing, replace that transport with fetch() calls to the Supabase Edge Function and complete backend/permission tests.
+Muathime Finance has been migrated to the Supabase API transport.
+
+Frontend: public/index.html
+API: https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api
+Edge Function source: supabase/functions/muathime-api/index.ts
+
+The frontend no longer calls google.script.run. GitHub Pages deployment is prepared in .github/workflows/pages.yml.
+
+Before enabling/switching production traffic:
+1. Confirm the muathime-api GET health response reports configured: true.
+2. Confirm the exact original MUATHIME_CODE_PEPPER is configured as an Edge Function secret. Never replace it casually; existing code hashes depend on it.
+3. Configure GitHub Pages to use GitHub Actions once.
+4. Run the staging acceptance tests in README.md before migrating real users.
+
+Optional: set RESEND_API_KEY and EMAIL_FROM for email digests.
+
+Do not publish Supabase secret/service-role keys or MUATHIME_CODE_PEPPER. The browser only contains the Supabase publishable key.
