@@ -28,7 +28,7 @@ Email digest will return a clear configuration error until both email secrets ar
 ## 3. Deploy the Edge Function
 Deploy the complete file supabase/functions/muathime-api/index.ts as a Supabase Edge Function named exactly muathime-api. Keep verify_jwt = false as configured in supabase/config.toml; the function validates its own hashed application session token.
 
-A GitHub commit does not automatically deploy the function to Supabase. Use Supabase CLI or the Supabase Dashboard function editor. Do not report it as deployed until the dashboard shows a successful deployment.
+The repository now includes an automated deployment workflow. To authorize it, create a Supabase Personal Access Token in your Supabase account settings, then add it to GitHub as an Actions repository secret named SUPABASE_ACCESS_TOKEN (Repository → Settings → Secrets and variables → Actions → New repository secret). Do not paste the token into chat or any code file. Then open Actions → Deploy Muathime Supabase Edge Function and rerun the failed run. The workflow deploys only the Edge Function source.
 
 ## 4. Confirm the public browser configuration
 public/config.js contains only the project URL and publishable key. Both are safe for browser use. Never put SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, or MUATHIME_CODE_PEPPER in this file.
@@ -46,7 +46,7 @@ Before any production cutover, test:
 9. Confirm existing organisations and all existing personal access codes still work.
 
 ## 6. GitHub Pages
-The repository is private. Enable Pages using the committed Actions workflow only if the GitHub plan supports Pages for this private repository. Do not make the repository public without explicit permission.
+The repository is private. The workflow cannot create the Pages site through the connected GitHub integration. In the repository, open Settings → Pages and set the build source to GitHub Actions. This requires Pages support for a private repository on your GitHub plan. Then rerun Deploy Muathime to GitHub Pages in the Actions tab. Do not make the repository public without explicit permission.
 
 ## Current limitation
 The source code is committed, but the Edge Function has not been deployed or exercised against the live Supabase project from this workspace. The compatibility SQL must be run and the function deployed before the migration can be considered operational. Keep Apps Script available for rollback until the full test list passes.
