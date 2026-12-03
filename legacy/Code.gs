@@ -148,7 +148,7 @@ function saveProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const nam
   if(!old||Number(old.quantity)!==qty)sbInsert_('inventory_movements',{organisation_id:ctx.orgId,product_id:id,member_id:ctx.memberId,movement_type:old?'adjustment':'purchase',quantity_change:old?qty-Number(old.quantity):qty,product_name:name,quantity_after:qty,notes:old?'Stock quantity updated':'Opening stock'});
   const batchNo=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
   if(batchNo||expiryDate){
-    if(expiryDate&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(expiryDate))throw new Error('Enter a valid batch expiry date.');
+    if(expiryDate&&!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate))throw new Error('Enter a valid batch expiry date.');
     const existingBatch=batchNo?sbOne_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&product_id=eq.'+id+'&batch_number=eq.'+enc_(batchNo)+'&status=eq.ACTIVE&limit=1'):null;
     if(existingBatch)sbPatch_('product_batches','id=eq.'+existingBatch.id+'&organisation_id=eq.'+ctx.orgId,{expiry_date:expiryDate||null,quantity:qty,updated_at:nowIso_()});
     else sbInsert_('product_batches',{organisation_id:ctx.orgId,product_id:id,batch_number:batchNo||null,expiry_date:expiryDate||null,quantity:qty,created_by:ctx.memberId,status:'ACTIVE'});
