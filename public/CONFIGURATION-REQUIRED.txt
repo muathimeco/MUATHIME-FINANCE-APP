@@ -1,0 +1,3 @@
+This folder is not ready for GitHub Pages production deployment.
+The current index.html still uses google.script.run.
+Before publishing, replace that transport with fetch() calls to the Supabase Edge Function and complete backend/permission tests.
