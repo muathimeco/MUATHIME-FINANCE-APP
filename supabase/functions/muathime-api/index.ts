@@ -102,6 +102,28 @@ async function login(codeInput: unknown) {
   await db.from("members").update({last_login_at:now()}).eq("id",member.id);
   return {...session,user:{id:member.id,name:member.full_name,role:roleOut(member.role)},organisation:publicOrg(org)};
 }
+async function audit(ctx:any, action:string, details:any={}) {
+  const {error}=await db.from("audit_logs").insert({organisation_id:ctx.orgId,member_id:ctx.memberId,action,details});
+  if(error) throw error;
+}
+const round2=(n:number)=>Math.round((Number(n)||0)*100)/100;
+function amount(v:any,label:string){const n=Number(v);if(!Number.isFinite(n)||n<0)throw new Error(label+" must be a valid non-negative amount.");return round2(n);}
+function paymentRows(rows:any[],total:number,mpesaCode:string){
+  if(!Array.isArray(rows)||!rows.length)throw new Error("Payment details are required.");
+  let sum=0;const valid=["Cash","M-Pesa","Airtel Money","Card","Credit"];
+  const out=rows.map(p=>{const method=clean(p.method,30),value=amount(p.amount,"Payment amount");if(!valid.includes(method))throw new Error("Unsupported payment method.");if(method==="M-Pesa"&&!clean(mpesaCode,30))throw new Error("Enter the M-Pesa confirmation code.");sum+=value;return {method,amount:value};});
+  if(Math.abs(round2(sum)-round2(total))>.01)throw new Error("Payment amounts must add up to the sale total.");return out;
+}
+async function listCredits(ctx:any){
+  const {data,error}=await db.from("credits").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("created_at",{ascending:false}).limit(1000);
+  if(error)throw error;return creditsResult(data||[]);
+}
+async function financeStats(orgId:string){
+  const {data,error}=await db.rpc("mf_financial_summary",{p_organisation_id:orgId});
+  if(error) return {sales:0,expenses:0,profit:0,totalDeni:0};
+  return data||{sales:0,expenses:0,profit:0,totalDeni:0};
+}
+
 async function appApi(ctx: any, action: string, p: any) {
   const perm=permissions(ctx.role);
   const deny=()=>{throw new Error("You do not have permission to perform this action.");};
@@ -129,6 +151,54 @@ async function appApi(ctx: any, action: string, p: any) {
     await db.from("audit_logs").insert({organisation_id:ctx.orgId,member_id:ctx.memberId,action:"PRODUCT_SAVED",details:{productId:result.id,name,quantity:qty}});
     const {data,error}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000);if(error)throw error;
     return {success:true,products:(data||[]).map((x:any)=>publicProduct(x,perm.viewFinance))};
+  }
+  if(action==="credits"){if(!perm.manageCredits)deny();return await listCredits(ctx);}
+  if(action==="saveCreditAccount"){
+    if(!perm.manageCredits)deny();const name=clean(p.customerName||p.name,100);if(!name)throw new Error("Customer name is required.");
+    const {data,error}=await db.from("credits").insert({organisation_id:ctx.orgId,customer_name:name,ledger_type:p.ledgerType==="SUPPLIER_DUE"?"SUPPLIER_DUE":"CUSTOMER_DENI",phone:clean(p.phone,30)||null,credit_limit:amount(p.creditLimit||0,"Credit limit"),balance:amount(p.balance||0,"Opening balance"),status:"ACTIVE"}).select("*").single();if(error)throw error;await audit(ctx,"CREDIT_ACCOUNT_CREATED",{creditId:data.id,name});return {success:true,credits:await listCredits(ctx)};
+  }
+  if(action==="repayCredit"){
+    if(!perm.manageCredits)deny();const id=clean(p.id||p.creditId,80),value=amount(p.amount,"Repayment amount"),method=clean(p.method||p.paymentMethod||"Cash",30);if(value<=0)throw new Error("Repayment must be greater than zero.");
+    const {data:c,error:ce}=await db.from("credits").select("*").eq("id",id).eq("organisation_id",ctx.orgId).eq("status","ACTIVE").maybeSingle();if(ce)throw ce;if(!c)throw new Error("Credit account not found.");
+    const balance=round2(Number(c.balance)-value);if(balance<-.001)throw new Error("Repayment cannot exceed the outstanding balance.");
+    const {error}=await db.from("credits").update({balance:Math.max(0,balance),updated_at:now()}).eq("id",id).eq("organisation_id",ctx.orgId);if(error)throw error;
+    const {error:re}=await db.from("repayments").insert({organisation_id:ctx.orgId,credit_id:id,amount:value,payment_method:method,member_id:ctx.memberId});if(re)throw re;
+    await db.from("transactions").insert({organisation_id:ctx.orgId,transaction_type:"CREDIT_REPAYMENT",amount:value,payment_method:method,actor_id:ctx.memberId,actor_name:ctx.member.full_name,reference_id:id});
+    await audit(ctx,"CREDIT_REPAYMENT",{creditId:id,amount:value});return {success:true,credits:await listCredits(ctx),statistics:await financeStats(ctx.orgId)};
+  }
+  if(action==="expense"){
+    if(!perm.manageExpenses)deny();const value=amount(p.amount,"Expense amount");if(value<=0)throw new Error("Expense amount must be greater than zero.");
+    const payments=paymentRows(p.payments||[{method:p.method||"Cash",amount:value}],value,clean(p.mpesaCode,30));if(payments.some(x=>x.method==="Credit"))throw new Error("Expenses cannot be paid using customer credit.");
+    const method=payments.map(x=>x.method).join(" + "),memo=clean(p.memo,250),{data:expense,error}=await db.from("expenses").insert({organisation_id:ctx.orgId,recorded_by:ctx.memberId,actor_name:ctx.member.full_name,expense_name:memo||"Expense",category:clean(p.category||"General",60),amount:value,payment_method:method,payments,memo,notes:memo,expense_date:new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Nairobi"})}).select("*").single();if(error)throw error;
+    const {error:te}=await db.from("transactions").insert({organisation_id:ctx.orgId,transaction_type:"EXPENSE",amount:value,payment_method:method,actor_id:ctx.memberId,actor_name:ctx.member.full_name,reference_id:expense.id});if(te)throw te;
+    const {data:shift}=await db.from("shifts").select("*").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("status","OPEN").limit(1).maybeSingle();const cash=payments.filter(x=>x.method==="Cash").reduce((a,x)=>a+x.amount,0);
+    if(shift&&cash>0)await db.from("shifts").update({cash_expenses:Number(shift.cash_expenses||0)+cash,expected_cash:Number(shift.expected_cash||0)-cash}).eq("id",shift.id);
+    await audit(ctx,"EXPENSE_RECORDED",{expenseId:expense.id,amount:value});return {success:true,expense,statistics:perm.viewFinance?await financeStats(ctx.orgId):undefined};
+  }
+  if(action==="openShift"){
+    if(!perm.manageShifts)deny();const {data:active}=await db.from("shifts").select("id").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("status","OPEN").limit(1).maybeSingle();if(active)throw new Error("You already have an open shift.");
+    const opening=amount(p.openingCash||0,"Opening cash"),{data:s,error}=await db.from("shifts").insert({organisation_id:ctx.orgId,member_id:ctx.memberId,opening_cash:opening,cash_sales:0,cash_expenses:0,expected_cash:opening,status:"OPEN"}).select("*").single();if(error)throw error;await audit(ctx,"SHIFT_OPENED",{shiftId:s.id,openingCash:opening});return {success:true,activeShift:shiftResult(s)};
+  }
+  if(action==="closeShift"){
+    if(!perm.manageShifts)deny();const {data:s,error}=await db.from("shifts").select("*").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("status","OPEN").order("opened_at",{ascending:false}).limit(1).maybeSingle();if(error)throw error;if(!s)throw new Error("You do not have an open shift.");
+    const counted=amount(p.countedCash,"Counted cash"),variance=round2(counted-Number(s.expected_cash||0)),{data:updated,error:ue}=await db.from("shifts").update({counted_cash:counted,variance,status:"CLOSED",closed_at:now()}).eq("id",s.id).select("*").single();if(ue)throw ue;await audit(ctx,"SHIFT_CLOSED",{shiftId:s.id,variance});return {success:true,activeShift:null,closedSummary:shiftResult(updated)};
+  }
+  if(action==="sale"){
+    if(!perm.makeSales)deny();if(!Array.isArray(p.items)||!p.items.length)throw new Error("Add at least one item to the sale.");
+    const ids=[...new Set(p.items.map((x:any)=>clean(x.id,80)))],{data:products,error}=await db.from("products").select("id,product_name,selling_price,wholesale_price,quantity").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").in("id",ids);if(error)throw error;
+    const byId:any={};(products||[]).forEach((x:any)=>byId[x.id]=x);const qty:any={};for(const item of p.items){const id=clean(item.id,80),q=Number(item.qty);if(!Number.isInteger(q)||q<1)throw new Error("Sale quantity must be a positive whole number.");qty[id]=(qty[id]||0)+q;}
+    let total=0;const items=Object.keys(qty).map(id=>{const x=byId[id];if(!x)throw new Error("A product in this cart is no longer available.");const price=p.priceTier==="wholesale"&&Number(x.wholesale_price)>0?Number(x.wholesale_price):Number(x.selling_price);total+=price*qty[id];return {id,qty:qty[id]};});total=round2(total);
+    const payments=paymentRows(p.payments,total,clean(p.mpesaCode,30)),credit=payments.filter(x=>x.method==="Credit").reduce((a,x)=>a+x.amount,0);let customerId=null;
+    if(credit>0){if(!perm.createDeniSale)deny();const phone=clean(p.customerPhone,30),name=clean(p.customerName,100);if(!name||!phone)throw new Error("Enter the customer name and phone number for a Deni sale.");
+      let {data:c}=await db.from("credits").select("*").eq("organisation_id",ctx.orgId).eq("ledger_type","CUSTOMER_DENI").eq("status","ACTIVE").eq("phone",phone).limit(1).maybeSingle();
+      if(!c){const {data:newC,error:ce}=await db.from("credits").insert({organisation_id:ctx.orgId,customer_name:name,ledger_type:"CUSTOMER_DENI",phone,credit_limit:0,balance:0,status:"ACTIVE"}).select("*").single();if(ce)throw ce;c=newC;}customerId=c.id;
+    }
+    const cash=payments.filter(x=>x.method==="Cash").reduce((a,x)=>a+x.amount,0),tendered=cash>0?amount(p.cashTendered==null||p.cashTendered===""?cash:p.cashTendered,"Cash tendered"):0;if(tendered+0.001<cash)throw new Error("Cash tendered is less than the cash payment.");
+    const {data:sale,error:se}=await db.rpc("mf_record_sale",{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_member_name:ctx.member.full_name,p_items:items,p_payments:payments,p_cash_tendered:tendered,p_memo:clean(p.memo,250),p_price_tier:p.priceTier==="wholesale"?"wholesale":"retail",p_client_tx_id:clean(p.clientTxId,100)||null,p_credit_customer_id:customerId,p_mpesa_code:clean(p.mpesaCode,30),p_local_date:new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Nairobi"})});if(se)throw se;
+    const saleRow=sale?.sale||sale;await audit(ctx,"SALE_RECORDED",{receiptNumber:saleRow?.receipt_number||"",total,itemCount:items.length});
+    const receiptItems=items.map(x=>{const product=byId[x.id],price=p.priceTier==="wholesale"&&Number(product.wholesale_price)>0?Number(product.wholesale_price):Number(product.selling_price);return {id:x.id,name:product.product_name,qty:x.qty,price,lineTotal:round2(price*x.qty)};});
+    const {data:fresh,error:fe}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000);if(fe)throw fe;
+    return {success:true,id:saleRow?.receipt_number,receiptNumber:saleRow?.receipt_number,total,createdAt:saleRow?.created_at||now(),organisationName:ctx.org.organisation_name,currency:ctx.org.currency||"KES",changeDue:Number(saleRow?.change_due||0),items:receiptItems,payments,customerName:clean(p.customerName,100),customerPhone:clean(p.customerPhone,30),cashierName:ctx.member.full_name,products:(fresh||[]).map((x:any)=>publicProduct(x,perm.viewFinance)),credits:perm.manageCredits?await listCredits(ctx):undefined,statistics:perm.viewFinance?await financeStats(ctx.orgId):{sales:0,expenses:0,profit:0}};
   }
   if(action==="members"){
     if(!perm.manageTeam)deny(); const {data,error}=await db.from("members").select("id,full_name,role,status,created_at,last_login_at").eq("organisation_id",ctx.orgId).order("created_at");if(error)throw error;return {members:data||[]};
