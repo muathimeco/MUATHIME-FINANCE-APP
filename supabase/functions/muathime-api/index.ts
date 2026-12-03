@@ -238,7 +238,7 @@ async function appApi(ctx: any, action: string, p: any) {
     if(action==="deleteProduct"){
       const id=clean(p.id,80); const {data,error}=await db.from("products").update({status:"ARCHIVED",updated_at:now()}).eq("id",id).eq("organisation_id",ctx.orgId).select("*").maybeSingle();if(error)throw error;if(!data)throw new Error("Product not found.");return {success:true};
     }
-    const name=clean(p.name,120),qty=Number(p.qty),cost=Number(p.cost),price=Number(p.price),wholesale=Number(p.wholesalePrice||0),reorder=Number(p.reorderAt||0);
+    const name=clean(p.name,120),qty=Number(p.qty),cost=perm.viewFinance?Number(p.cost||0):0,price=Number(p.price),wholesale=Number(p.wholesalePrice||0),reorder=Number(p.reorderAt||0);
     let previousQty=0,previousCost=0;if(p.id){const old=await db.from("products").select("quantity,cost_price").eq("id",p.id).eq("organisation_id",ctx.orgId).maybeSingle();if(old.error)throw old.error;if(!old.data)throw new Error("Product not found.");previousQty=Number(old.data.quantity||0);previousCost=Number(old.data.cost_price||0);}
     if(!name || !Number.isInteger(qty)||qty<0||!Number.isFinite(price)||price<=0||![cost,wholesale,reorder].every(Number.isFinite)||cost<0||wholesale<0||reorder<0)throw new Error("Check the product name, quantity and prices.");
     const row={organisation_id:ctx.orgId,product_name:name,sku:clean(p.sku,50).toUpperCase()||null,category:clean(p.category||"General",60),unit:clean(p.unit||"unit",20),cost_price:perm.viewFinance?cost:previousCost,selling_price:price,wholesale_price:wholesale,quantity:qty,reorder_level:reorder,status:"ACTIVE",updated_at:now(),updated_by:ctx.memberId};
