@@ -35,4 +35,4 @@ jobs:
       - name: Deploy muathime-api
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase functions deploy muathime-api --project-ref qjgspxeuzlipshmweepo
+        run: supabase functions deploy muathime-api --project-ref qjgspxeuzlipshmweepo --yes
