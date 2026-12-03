@@ -36,6 +36,10 @@ Port Apps Script runtime services deliberately:
 - `CacheService` → database-backed throttling or a managed rate limiter; do not rely on per-instance memory.
 - `MailApp` → a transactional email provider or omit the digest email feature until configured.
 
+## Database lockdown warning
+
+`supabase/migrations/20261205_public_schema_lockdown.sql` is a cutover migration, not a setup migration. Do not run it while the GitHub Pages frontend still depends on Apps Script or before the replacement Edge Function is deployed and verified. It enables RLS and revokes direct `anon`/`authenticated` table access for the known application tables. The Edge Function must use a server-side secret key and must never send that key to the browser. The migration has been made conditional for optional tables/sequences, but it still requires a verified database backup and a staging test before production use.
+
 ## Phase 3 — Frontend API bridge
 
 Replace the current `callPublic()` and `callServer()` implementations with a shared `fetch()` client. It should:
