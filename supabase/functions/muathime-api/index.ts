@@ -97,24 +97,35 @@ async function recoverCeoCode(payload){
   }finally{lock.releaseLock();}
 }
 
-async function loginWithCode(code){
-  // Accept pasted codes with accidental spaces or line breaks, but preserve the code's hyphen.
-  code=cleanText_(code,100).replace(/\s+/g,'').toUpperCase();
-  if(!code)throw new Error('Enter your personal CEO or employee access code.');
-  const h=hashSecret_(code);
-  const indexes=await sbSelect_('access_codes','select=*&code_hash=eq.'+enc_(h)+'&status=eq.ACTIVE&limit=1');
-  const ix=indexes[0];
-  if(ix && ix.code_kind==='ORGANISATION')throw new Error('That is your organisation code. Sign in with your personal CEO code, which was generated when the organisation was registered.');
-  if(!ix||ix.code_kind!=='MEMBER'||!ix.member_id)throw new Error('This personal access code was not found or has been revoked. Check the CEO/employee code and try again.');
-  const org=await sbOne_('organisations','select=*&id=eq.'+ix.organisation_id+'&status=eq.ACTIVE');if(!org)throw new Error('This organisation is inactive.');
-  const member=await sbOne_('members','select=*&id=eq.'+ix.member_id+'&organisation_id=eq.'+org.id+'&status=eq.ACTIVE');
-  if(!member||member.password_hash!==h)throw new Error('This employee access code is inactive.');
-  const token=randomToken_(),expires=Date.now()+MF.SESSION_HOURS*3600000;
-  await sbInsert_('sessions',{token_hash:hashSecret_(token),organisation_id:org.id,member_id:member.id,status:'ACTIVE',expires_at:new Date(expires).toISOString()});
-  await sbPatch_('members','id=eq.'+member.id+'&organisation_id=eq.'+org.id,{last_login_at:nowIso_()});
-  return {token:token,expiresAt:expires,user:{id:member.id,name:member.full_name,role:roleOut_(member.role)},organisation:publicOrg_(org)};
+async function loginWithCode(code, clientIp){
+  const cache=CacheService.getScriptCache();
+  const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
+  const throttleKey='MF_LOGIN_IP_'+hashSecret_(ip).slice(0,40);
+  const attempts=Number(await cache.get(throttleKey)||0);
+  if(attempts>=30)throw new Error('Too many sign-in attempts from this network. Wait 15 minutes and try again.');
+  try{
+    // Accept pasted codes with accidental spaces or line breaks, but preserve the code's hyphen.
+    code=cleanText_(code,100).replace(/\s+/g,'').toUpperCase();
+    if(!code)throw new Error('Enter your personal CEO or employee access code.');
+    const h=hashSecret_(code);
+    const indexes=await sbSelect_('access_codes','select=*&code_hash=eq.'+enc_(h)+'&status=eq.ACTIVE&limit=1');
+    const ix=indexes[0];
+    if(ix && ix.code_kind==='ORGANISATION')throw new Error('That is your organisation code. Sign in with your personal CEO code, which was generated when the organisation was registered.');
+    if(!ix||ix.code_kind!=='MEMBER'||!ix.member_id)throw new Error('This personal access code was not found or has been revoked. Check the CEO/employee code and try again.');
+    const org=await sbOne_('organisations','select=*&id=eq.'+ix.organisation_id+'&status=eq.ACTIVE');
+    if(!org)throw new Error('This organisation is inactive.');
+    const member=await sbOne_('members','select=*&id=eq.'+ix.member_id+'&organisation_id=eq.'+org.id+'&status=eq.ACTIVE');
+    if(!member||member.password_hash!==h)throw new Error('This employee access code is inactive.');
+    const token=randomToken_(),expires=Date.now()+MF.SESSION_HOURS*3600000;
+    await sbInsert_('sessions',{token_hash:hashSecret_(token),organisation_id:org.id,member_id:member.id,status:'ACTIVE',expires_at:new Date(expires).toISOString()});
+    await sbPatch_('members','id=eq.'+member.id+'&organisation_id=eq.'+org.id,{last_login_at:nowIso_()});
+    await cache.remove(throttleKey);
+    return {token:token,expiresAt:expires,user:{id:member.id,name:member.full_name,role:roleOut_(member.role)},organisation:publicOrg_(org)};
+  }catch(error){
+    await cache.put(throttleKey,String(attempts+1),900);
+    throw error;
+  }
 }
-
 async function api(sessionToken,action,payload){
   payload=payload||{};action=cleanText_(action,50);const ctx=await requireSession_(sessionToken);
   switch(action){
