@@ -1,0 +1,4 @@
+project_id = "qjgspxeuzlipshmweepo"
+
+[functions.muathime-api]
+verify_jwt = false
