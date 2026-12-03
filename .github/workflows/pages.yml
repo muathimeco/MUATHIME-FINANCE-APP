@@ -34,7 +34,8 @@ jobs:
           const html = fs.readFileSync('public/index.html', 'utf8');
           if (!html.includes('/functions/v1/muathime-api')) throw new Error('Supabase API endpoint is missing.');
           if (html.includes('google.script.run')) throw new Error('Legacy Apps Script bridge is still present.');
-          if (!html.includes('sb_publishable_')) throw new Error('Supabase publishable key is missing.');
+          if (!html.includes('text/plain;charset=UTF-8')) throw new Error('CORS-safe API request mode is missing.');
+          if (html.includes('"apikey": "sb_publishable_')) throw new Error('A browser API key header should not be required by this public access-code endpoint.');
           const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]).filter(Boolean);
           for (const [index, script] of scripts.entries()) { try { new Function(script); } catch (error) { throw new Error('Inline script ' + index + ' failed syntax validation: ' + error.message); } }
           console.log('Frontend wiring and ' + scripts.length + ' inline script syntax checks passed.');
@@ -44,7 +45,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const url = 'https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api';
-          const response = await fetch(url, { headers: { apikey: 'sb_publishable_NpjUGtLhi7e2HoMqomnsgg_cv7iP5xH' } });
+          const response = await fetch(url, { method: 'GET', cache: 'no-store' });
           if (!response.ok) throw new Error('Supabase API health check failed: HTTP ' + response.status);
           const health = await response.json();
           if (!health.configured) throw new Error('Supabase API is missing required secrets: ' + (health.missing || []).join(', '));
