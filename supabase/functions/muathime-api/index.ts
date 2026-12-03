@@ -1,0 +1,159 @@
+// Muathime Finance — Supabase Edge Function
+// Deploy as: supabase/functions/muathime-api/index.ts
+// Required Edge Function secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, MUATHIME_CODE_PEPPER
+// Never expose the service-role key or code pepper in the browser.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const clean = (v: unknown, max = 160) => String(v ?? "").replace(/[<>\u0000-\u001f]/g, " ").trim().slice(0, max);
+const now = () => new Date().toISOString();
+const encoder = new TextEncoder();
+const pepper = Deno.env.get("MUATHIME_CODE_PEPPER") ?? "";
+const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+async function hash(value: string) {
+  const bytes = await crypto.subtle.digest("SHA-256", encoder.encode(pepper + "|" + value));
+  return [...new Uint8Array(bytes)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function token() {
+  const bytes = crypto.getRandomValues(new Uint8Array(48));
+  return [...bytes].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function makeCode(prefix: string, length = 10) {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return prefix + "-" + [...bytes].map(x => alphabet[x % alphabet.length]).join("");
+}
+function roleOut(role: string) { return String(role || "").toUpperCase(); }
+function permissions(role: string) {
+  const r = roleOut(role), owner = r === "CEO" || r === "ASSISTANT_CEO", manager = r === "MANAGER", cashier = r === "CASHIER", stock = r === "STOCK";
+  return { viewFinance: owner, viewSalesActivity: owner || manager, manageTeam: owner, viewAudit: owner, manageInventory: owner || manager || stock, makeSales: owner || manager || cashier, manageCredits: owner, createDeniSale: owner || cashier, manageExpenses: owner, manageShifts: owner || manager || cashier, sendDigest: owner };
+}
+async function uniqueCode(prefix: string) {
+  for (let i = 0; i < 20; i++) {
+    const code = makeCode(prefix);
+    const h = await hash(code);
+    const { data, error } = await db.from("access_codes").select("code_hash").eq("code_hash", h).limit(1);
+    if (error) throw error;
+    if (!data?.length) return { code, hash: h };
+  }
+  throw new Error("Could not generate a unique access code.");
+}
+async function insertSession(orgId: string, memberId: string) {
+  const raw = token(), expires = new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+  const { error } = await db.from("sessions").insert({ token_hash: await hash(raw), organisation_id: orgId, member_id: memberId, status: "ACTIVE", expires_at: expires });
+  if (error) throw error;
+  return { token: raw, expiresAt: new Date(expires).getTime() };
+}
+async function getContext(rawToken: string) {
+  if (!rawToken) throw new Error("Your session has expired. Please sign in again.");
+  const tokenHash = await hash(rawToken);
+  const { data: s, error } = await db.from("sessions").select("*").eq("token_hash", tokenHash).eq("status", "ACTIVE").maybeSingle();
+  if (error || !s || new Date(s.expires_at).getTime() < Date.now()) throw new Error("Your session has expired. Please sign in again.");
+  const [{ data: org }, { data: member }] = await Promise.all([
+    db.from("organisations").select("*").eq("id", s.organisation_id).eq("status", "ACTIVE").maybeSingle(),
+    db.from("members").select("*").eq("id", s.member_id).eq("organisation_id", s.organisation_id).eq("status", "ACTIVE").maybeSingle(),
+  ]);
+  if (!org || !member) throw new Error("Your organisation or employee access is inactive.");
+  return { tokenHash, org, member, orgId: org.id, memberId: member.id, role: roleOut(member.role) };
+}
+function publicOrg(o: any) { return { id:o.id, code:o.organisation_code, name:o.organisation_name, category:String(o.category||"business").toLowerCase()==="company"?"Company":"Business", currency:o.currency||"KES" }; }
+function publicProduct(p: any, finance: boolean) { return { id:p.id, name:p.product_name, sku:p.sku||"", qty:Number(p.quantity||0), reorderAt:Number(p.reorder_level||0), cost:finance?Number(p.cost_price||0):0, price:Number(p.selling_price||0), wholesalePrice:Number(p.wholesale_price||0), category:p.category||"General", unit:p.unit||"unit" }; }
+
+async function register(payload: any) {
+  const name=clean(payload.name,100), ceoName=clean(payload.ceoName,100), category=clean(payload.category,30), currency=clean(payload.currency||"KES",8).toUpperCase();
+  if (!name || !ceoName) throw new Error("Organisation name and CEO name are required.");
+  if (!["Business","Company"].includes(category)) throw new Error("Choose Business or Company.");
+  if (!/^[A-Z]{3,8}$/.test(currency)) throw new Error("Enter a valid currency code.");
+  const orgCode=await uniqueCode(category==="Business"?"BIZ":"COM"), ceoCode=await uniqueCode("CEO"), orgId=crypto.randomUUID(), memberId=crypto.randomUUID();
+  const { error: oe }=await db.from("organisations").insert({id:orgId,organisation_name:name,organisation_code:orgCode.code,category:category.toLowerCase(),status:"ACTIVE",currency,owner_email:clean(payload.ownerEmail,150)||null});
+  if(oe) throw oe;
+  const { error: me }=await db.from("members").insert({id:memberId,organisation_id:orgId,full_name:ceoName,member_code:ceoCode.hash,password_hash:ceoCode.hash,role:"ceo",status:"ACTIVE"});
+  if(me) { await db.from("organisations").delete().eq("id",orgId); throw me; }
+  const { error: ae }=await db.from("access_codes").insert([
+    {code_hash:orgCode.hash,organisation_id:orgId,member_id:null,code_kind:"ORGANISATION",status:"ACTIVE"},
+    {code_hash:ceoCode.hash,organisation_id:orgId,member_id:memberId,code_kind:"MEMBER",status:"ACTIVE"},
+  ]);
+  if(ae) throw ae;
+  await db.from("audit_logs").insert({organisation_id:orgId,member_id:memberId,action:"ORGANISATION_CREATED",details:{name,category}});
+  return {success:true,organisationId:orgId,organisationName:name,organisationCode:orgCode.code,ceoCode:ceoCode.code,message:"Workspace created. Save your CEO access code securely."};
+}
+async function login(codeInput: unknown) {
+  const code=clean(codeInput,100).replace(/\s+/g,"").toUpperCase();
+  if(!code) throw new Error("Enter your personal CEO or employee access code.");
+  const {data: access,error}=await db.from("access_codes").select("*").eq("code_hash",await hash(code)).eq("status","ACTIVE").maybeSingle();
+  if(error || !access) throw new Error("This personal access code was not found or has been revoked.");
+  if(access.code_kind==="ORGANISATION") throw new Error("That is your organisation code. Sign in with your personal CEO code.");
+  if(access.code_kind!=="MEMBER" || !access.member_id) throw new Error("This access code is not a personal login code.");
+  const [{data:org},{data:member}]=await Promise.all([
+    db.from("organisations").select("*").eq("id",access.organisation_id).eq("status","ACTIVE").maybeSingle(),
+    db.from("members").select("*").eq("id",access.member_id).eq("organisation_id",access.organisation_id).eq("status","ACTIVE").maybeSingle(),
+  ]);
+  if(!org || !member || member.password_hash!==await hash(code)) throw new Error("This employee access code is inactive.");
+  const session=await insertSession(org.id,member.id);
+  await db.from("members").update({last_login_at:now()}).eq("id",member.id);
+  return {...session,user:{id:member.id,name:member.full_name,role:roleOut(member.role)},organisation:publicOrg(org)};
+}
+async function appApi(ctx: any, action: string, p: any) {
+  const perm=permissions(ctx.role);
+  const deny=()=>{throw new Error("You do not have permission to perform this action.");};
+  if(action==="logout") { await db.from("sessions").update({status:"REVOKED",ended_at:now()}).eq("token_hash",ctx.tokenHash); return {success:true}; }
+  if(action==="bootstrap") {
+    const {data:raw,error}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000); if(error) throw error;
+    const products=(raw||[]).map((x:any)=>publicProduct(x,perm.viewFinance));
+    const {data:shift}=await db.from("shifts").select("*").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("status","OPEN").order("opened_at",{ascending:false}).limit(1).maybeSingle();
+    let credits:any[]=[];
+    if(perm.manageCredits){const {data,error:e}=await db.from("credits").select("*").eq("organisation_id",ctx.orgId).order("created_at",{ascending:false}).limit(1000);if(e)throw e;credits=creditsResult(data||[]);}
+    return {user:{id:ctx.memberId,name:ctx.member.full_name,role:ctx.role},organisation:publicOrg(ctx.org),permissions:perm,products,credits,activeShift:shift?shiftResult(shift):null,statistics:{sales:0,expenses:0,profit:0,totalDeni:0,shortageCount:products.filter((x:any)=>x.qty<=x.reorderAt).length},dailySummary:null};
+  }
+  if(action==="saveProduct" || action==="deleteProduct") {
+    if(!perm.manageInventory) deny();
+    if(action==="deleteProduct"){
+      const id=clean(p.id,80); const {data,error}=await db.from("products").update({status:"ARCHIVED",updated_at:now()}).eq("id",id).eq("organisation_id",ctx.orgId).select("*").maybeSingle();if(error)throw error;if(!data)throw new Error("Product not found.");return {success:true};
+    }
+    const name=clean(p.name,120),qty=Number(p.qty),cost=Number(p.cost),price=Number(p.price),wholesale=Number(p.wholesalePrice||0),reorder=Number(p.reorderAt||0);
+    if(!name || !Number.isInteger(qty)||qty<0||!Number.isFinite(price)||price<=0||![cost,wholesale,reorder].every(Number.isFinite)||cost<0||wholesale<0||reorder<0)throw new Error("Check the product name, quantity and prices.");
+    const row={organisation_id:ctx.orgId,product_name:name,sku:clean(p.sku,50).toUpperCase()||null,category:clean(p.category||"General",60),unit:clean(p.unit||"unit",20),cost_price:cost,selling_price:price,wholesale_price:wholesale,quantity:qty,reorder_level:reorder,status:"ACTIVE",updated_at:now(),updated_by:ctx.memberId};
+    let result:any;
+    if(p.id){const {data,error}=await db.from("products").update(row).eq("id",p.id).eq("organisation_id",ctx.orgId).select("*").maybeSingle();if(error)throw error;if(!data)throw new Error("Product not found.");result=data;}
+    else {const {data,error}=await db.from("products").insert({...row,created_by:ctx.memberId}).select("*").single();if(error)throw error;result=data;}
+    await db.from("inventory_movements").insert({organisation_id:ctx.orgId,product_id:result.id,member_id:ctx.memberId,movement_type:p.id?"adjustment":"purchase",quantity_change:p.id?qty:Number(result.quantity):qty,product_name:name,quantity_after:qty,notes:p.id?"Stock quantity updated":"Opening stock"});
+    await db.from("audit_logs").insert({organisation_id:ctx.orgId,member_id:ctx.memberId,action:"PRODUCT_SAVED",details:{productId:result.id,name,quantity:qty}});
+    const {data,error}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000);if(error)throw error;
+    return {success:true,products:(data||[]).map((x:any)=>publicProduct(x,perm.viewFinance))};
+  }
+  if(action==="members"){
+    if(!perm.manageTeam)deny(); const {data,error}=await db.from("members").select("id,full_name,role,status,created_at,last_login_at").eq("organisation_id",ctx.orgId).order("created_at");if(error)throw error;return {members:data||[]};
+  }
+  throw new Error("This feature is still being migrated: "+action+". No existing data has been changed.");
+}
+function creditsResult(rows:any[]){return rows.map(c=>({id:c.id,customerName:c.customer_name,ledgerType:c.ledger_type,phone:c.phone||"",creditLimit:Number(c.credit_limit||0),balance:Number(c.balance||0)}));}
+function shiftResult(s:any){return {id:s.id,userName:"",openingCash:Number(s.opening_cash||0),cashSales:Number(s.cash_sales||0),cashExpenses:Number(s.cash_expenses||0),expectedCash:Number(s.expected_cash||0),status:s.status,openedAt:s.opened_at,closedAt:s.closed_at,countedCash:s.counted_cash,variance:s.variance};}
+
+Deno.serve(async (req) => {
+  if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
+  if(req.method!=="POST") return json({error:"POST required."},405);
+  if(!supabaseUrl || !serviceKey) return json({error:"Server configuration is incomplete. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."},500);
+  if(!pepper) return json({error:"MUATHIME_CODE_PEPPER is not configured. Preserve the existing pepper to keep current access codes valid."},500);
+  try {
+    const body=await req.json(), operation=clean(body.operation,30);
+    if(operation==="register") return json(await register(body.payload||{}));
+    if(operation==="recover") return json({error:"CEO code recovery is not enabled on this migration build. Keep the old app available until recovery is ported."},501);
+    if(operation==="login") return json(await login(body.code));
+    if(operation==="api") {
+      const ctx=await getContext(clean(body.token,200));
+      return json(await appApi(ctx,clean(body.action,50),body.payload||{}));
+    }
+    return json({error:"Unknown operation."},400);
+  } catch(e) {
+    return json({error:e instanceof Error?e.message:"Unexpected server error."},400);
+  }
+});
