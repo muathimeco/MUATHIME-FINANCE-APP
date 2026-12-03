@@ -1,0 +1,40 @@
+{
+  "source_snapshot": {
+    "frontend": "public/index.html (latest supplied 2026-12-03 snapshot)",
+    "backend_reference": "legacy/Code.gs (latest supplied 2026-12-03 snapshot)",
+    "current_frontend_transport": "google.script.run",
+    "current_backend_storage": "Supabase REST via Apps Script server-side secret"
+  },
+  "public_operations": [
+    "registerOrganisation", "recoverCeoCode", "loginWithCode", "api",
+    "getSetupStatus", "getServerStatus", "testSupabaseConnection"
+  ],
+  "api_actions": [
+    "bootstrap", "logout", "saveProduct", "deleteProduct", "sale", "credits",
+    "saveCreditAccount", "repayCredit", "expense", "openShift", "closeShift",
+    "members", "createMember", "reissueMemberCode", "salesActivity",
+    "updateMemberRole", "revokeMemberCode", "sendDigestNow", "audit",
+    "exportBackup", "myCodes", "rotateMyCode", "myActivity", "batches",
+    "suppliers", "saveSupplier", "createPurchaseOrder", "receivePurchaseOrder",
+    "dailyCloseSummary"
+  ],
+  "database_tables_seen_in_backend": [
+    "organisations", "members", "access_codes", "sessions", "products",
+    "inventory_movements", "transactions", "expenses", "credits",
+    "credit_sale_details", "repayments", "shifts", "audit_logs",
+    "product_batches", "suppliers", "purchase_orders", "purchase_order_items"
+  ],
+  "database_rpc_dependencies_seen": ["mf_record_sale", "mf_daily_summary"],
+  "runtime_dependencies_to_port": [
+    "LockService", "CacheService", "Utilities", "PropertiesService",
+    "UrlFetchApp", "MailApp"
+  ],
+  "security_invariants": [
+    "Never expose the Supabase secret key in browser code.",
+    "Preserve the existing MUATHIME_CODE_PEPPER value to keep current code hashes valid.",
+    "Keep organisation_id tenant scoping on every data access.",
+    "Enforce permissions on the server, not only by hiding UI controls.",
+    "Managers may see sales activity but must not receive finance totals or revenue figures."
+  ],
+  "status": "Inventory only. The Edge Function and frontend fetch bridge are not yet implemented; do not deploy this snapshot as a working GitHub Pages app."
+}
