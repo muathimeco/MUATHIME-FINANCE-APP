@@ -1,0 +1,48 @@
+name: Muathime migration safety gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "repair/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify required migration artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f public/index.html
+          test -f legacy/Code.gs
+          test -f migration/backend-inventory.json
+          test -f migration/MIGRATION_PLAN.md
+          test -f supabase/migrations/20261203_feature_tables.sql
+          echo "Migration reference artifacts are present."
+      - name: Block accidental secret files
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find . -type f \( -name '.env' -o -name '.env.*' -o -name '*service-role*' -o -name '*secret*key*' \) -not -path './.git/*' | grep -q .; then
+            echo "::error::Potential secret-bearing file found. Remove it and rotate any exposed credential."
+            exit 1
+          fi
+      - name: Report cutover blockers
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -q 'google\.script\.run' public/index.html; then
+            echo "::warning::Legacy Apps Script bridge remains. GitHub Pages cutover is blocked."
+          fi
+          if [ ! -f supabase/functions/muathime-api/index.ts ]; then
+            echo "::warning::Supabase Edge Function is missing. Backend migration is incomplete."
+          fi
+          if [ ! -f public/config.js ]; then
+            echo "::warning::Public Supabase URL/publishable-key configuration is missing."
+          fi
