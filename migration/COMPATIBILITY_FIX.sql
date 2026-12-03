@@ -147,8 +147,7 @@ create or replace function public.mf_create_purchase_order(
  p_organisation_id uuid,p_member_id uuid,p_supplier_id uuid,p_product_id uuid,
  p_order_number text,p_quantity numeric,p_unit_cost numeric,p_batch_number text,p_expiry_date date,p_notes text
 ) returns uuid language plpgsql security definer set search_path=public
-as $
-declare v_order_id uuid;
+as $1declare v_order_id uuid;
 begin
  if not exists(select 1 from public.suppliers where id=p_supplier_id and organisation_id=p_organisation_id and status ilike 'active') then raise exception 'Choose a valid supplier'; end if;
  if not exists(select 1 from public.products where id=p_product_id and organisation_id=p_organisation_id and status ilike 'active') then raise exception 'Choose a valid product'; end if;
