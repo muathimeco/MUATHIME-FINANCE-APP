@@ -1151,7 +1151,7 @@ html.low-performance .btn:not(:disabled):hover {
       if (!cfg.url || !cfg.anonKey || cfg.anonKey === "PASTE_SUPABASE_ANON_KEY_HERE") {
         throw new Error("Muathime setup is incomplete: add your Supabase project URL and anon/publishable key in public/config.js.");
       }
-      var response = await fetch(cfg.url.replace(/\\/+$/, "") + "/functions/v1/muathime-api", {
+      var response = await fetch(cfg.url.replace(/\/+$/, "") + "/functions/v1/muathime-api", {
         method: "POST",
         headers: { "Content-Type": "application/json", "apikey": cfg.anonKey, "Authorization": "Bearer " + cfg.anonKey },
         body: JSON.stringify(body)
