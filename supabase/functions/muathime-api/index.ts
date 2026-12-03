@@ -115,8 +115,13 @@ function paymentRows(rows:any[],total:number,mpesaCode:string){
   if(Math.abs(round2(sum)-round2(total))>.01)throw new Error("Payment amounts must add up to the sale total.");return out;
 }
 async function listCredits(ctx:any){
-  const {data,error}=await db.from("credits").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("created_at",{ascending:false}).limit(1000);
-  if(error)throw error;return creditsResult(data||[]);
+  const [{data:rows,error},{data:details,error:de}]=await Promise.all([
+    db.from("credits").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("created_at",{ascending:false}).limit(1000),
+    db.from("credit_sale_details").select("*").eq("organisation_id",ctx.orgId).order("created_at",{ascending:false}).limit(2000)
+  ]);
+  if(error)throw error;if(de)throw de;
+  const byCredit:any={};(details||[]).forEach((x:any)=>{(byCredit[x.credit_id]||(byCredit[x.credit_id]=[])).push({receiptNumber:x.receipt_number,customerName:x.customer_name,phone:x.customer_phone,total:Number(x.total||0),createdAt:x.created_at,products:Array.isArray(x.products)?x.products:[]});});
+  return (rows||[]).map((x:any)=>({...creditsResult([x])[0],purchases:byCredit[x.id]||[]}));
 }
 async function financeStats(orgId:string){
   const {data,error}=await db.rpc("mf_financial_summary",{p_organisation_id:orgId});
@@ -193,9 +198,10 @@ async function appApi(ctx: any, action: string, p: any) {
     const products=(raw||[]).map((x:any)=>publicProduct(x,perm.viewFinance));
     const {data:shift}=await db.from("shifts").select("*").eq("organisation_id",ctx.orgId).eq("member_id",ctx.memberId).eq("status","OPEN").order("opened_at",{ascending:false}).limit(1).maybeSingle();
     let credits:any[]=[];
-    if(perm.manageCredits){const {data,error:e}=await db.from("credits").select("*").eq("organisation_id",ctx.orgId).order("created_at",{ascending:false}).limit(1000);if(e)throw e;credits=creditsResult(data||[]);}
+    if(perm.manageCredits){credits=await listCredits(ctx);}
     const statistics=perm.viewFinance?await financeStats(ctx.orgId):{sales:0,expenses:0,profit:0,totalDeni:0};
-    return {user:{id:ctx.memberId,name:ctx.member.full_name,role:ctx.role},organisation:publicOrg(ctx.org),permissions:perm,products,credits,activeShift:shift?shiftResult(shift):null,statistics:{...statistics,shortageCount:products.filter((x:any)=>x.qty<=x.reorderAt).length},dailySummary:null};
+    let dailySummary=null;if(perm.viewFinance){const localDate=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Nairobi"});const d=await db.rpc("mf_daily_summary",{p_organisation_id:ctx.orgId,p_local_date:localDate});if(d.error)throw d.error;dailySummary=d.data;}
+    return {user:{id:ctx.memberId,name:ctx.member.full_name,role:ctx.role},organisation:publicOrg(ctx.org),permissions:perm,products,credits,activeShift:shift?shiftResult(shift):null,statistics:{...statistics,shortageCount:products.filter((x:any)=>x.qty<=x.reorderAt).length},dailySummary};
   }
   if(action==="saveProduct" || action==="deleteProduct") {
     if(!perm.manageInventory) deny();
@@ -259,6 +265,7 @@ async function appApi(ctx: any, action: string, p: any) {
     const {data:sale,error:se}=await db.rpc("mf_record_sale",{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_member_name:ctx.member.full_name,p_items:items,p_payments:payments,p_cash_tendered:tendered,p_memo:clean(p.memo,250),p_price_tier:p.priceTier==="wholesale"?"wholesale":"retail",p_client_tx_id:clean(p.clientTxId,100)||null,p_credit_customer_id:customerId,p_mpesa_code:clean(p.mpesaCode,30),p_local_date:new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Nairobi"})});if(se)throw se;
     const saleRow=sale?.sale||sale;await audit(ctx,"SALE_RECORDED",{receiptNumber:saleRow?.receipt_number||"",total,itemCount:items.length});
     const receiptItems=items.map(x=>{const product=byId[x.id],price=p.priceTier==="wholesale"&&Number(product.wholesale_price)>0?Number(product.wholesale_price):Number(product.selling_price);return {id:x.id,name:product.product_name,qty:x.qty,price,lineTotal:round2(price*x.qty)};});
+    if(credit>0){const receipt=String(saleRow?.receipt_number||"");const {data:prior,error:pe}=await db.from("credit_sale_details").select("id").eq("organisation_id",ctx.orgId).eq("receipt_number",receipt).maybeSingle();if(pe)throw pe;if(!prior){const {error:de}=await db.from("credit_sale_details").insert({organisation_id:ctx.orgId,credit_id:customerId,receipt_number:receipt,customer_name:clean(p.customerName,100),customer_phone:clean(p.customerPhone,30),products:receiptItems,total:credit,created_at:saleRow?.created_at||now()});if(de)throw de;}}
     const {data:fresh,error:fe}=await db.from("products").select("*").eq("organisation_id",ctx.orgId).eq("status","ACTIVE").order("product_name").limit(5000);if(fe)throw fe;
     return {success:true,id:saleRow?.receipt_number,receiptNumber:saleRow?.receipt_number,total,createdAt:saleRow?.created_at||now(),organisationName:ctx.org.organisation_name,currency:ctx.org.currency||"KES",changeDue:Number(saleRow?.change_due||0),items:receiptItems,payments,customerName:clean(p.customerName,100),customerPhone:clean(p.customerPhone,30),cashierName:ctx.member.full_name,products:(fresh||[]).map((x:any)=>publicProduct(x,perm.viewFinance)),credits:perm.manageCredits?await listCredits(ctx):undefined,statistics:perm.viewFinance?await financeStats(ctx.orgId):{sales:0,expenses:0,profit:0}};
   }
@@ -284,7 +291,7 @@ async function appApi(ctx: any, action: string, p: any) {
     const stamp=now();for(const [table,values] of [["members",{status:"REVOKED"}],["access_codes",{status:"REVOKED"}],["sessions",{status:"REVOKED",ended_at:stamp}]] as any){
       let q=db.from(table).update(values).eq("organisation_id",ctx.orgId);
       q=table==="members"?q.eq("id",id):q.eq("member_id",id);
-      if(table==="sessions")q=q.eq("status","ACTIVE");const result=await q;if(result.error)throw result.error;
+      if(table==="sessions")q=q.eq("status","ACTIVE");if(table==="members")values.revoked_at=stamp;const result=await q;if(result.error)throw result.error;
     }
     await audit(ctx,"MEMBER_REVOKED",{memberId:id,name:m.full_name});return {success:true,members:await memberList(ctx)};
   }
