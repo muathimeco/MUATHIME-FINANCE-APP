@@ -129,7 +129,7 @@ create or replace function public.mf_register_workspace(
  p_org_id uuid,p_member_id uuid,p_org_name text,p_org_code text,p_category text,p_currency text,p_owner_email text,
  p_ceo_name text,p_org_code_hash text,p_ceo_code_hash text
 ) returns void language plpgsql security definer set search_path=public
-as $
+as $$
 begin
  insert into public.organisations(id,organisation_name,organisation_code,category,status,currency,owner_email)
  values(p_org_id,p_org_name,p_org_code,lower(p_category),'ACTIVE',p_currency,nullif(p_owner_email,''));
@@ -141,7 +141,7 @@ begin
  insert into public.audit_logs(organisation_id,member_id,action,details)
  values(p_org_id,p_member_id,'ORGANISATION_CREATED',jsonb_build_object('name',p_org_name,'category',p_category));
 end;
-$;
+$$;
 
 create or replace function public.mf_create_purchase_order(
  p_organisation_id uuid,p_member_id uuid,p_supplier_id uuid,p_product_id uuid,
@@ -162,7 +162,7 @@ begin
  values(p_organisation_id,p_member_id,'PURCHASE_ORDER_CREATED',jsonb_build_object('orderId',v_order_id,'orderNumber',p_order_number,'quantity',p_quantity,'total',round(p_quantity*p_unit_cost,2)));
  return v_order_id;
 end;
-$;
+$$;
 
 revoke all on function public.mf_register_workspace(uuid,uuid,text,text,text,text,text,text,text,text) from public,anon,authenticated;
 revoke all on function public.mf_create_purchase_order(uuid,uuid,uuid,uuid,text,numeric,numeric,text,date,text) from public,anon,authenticated;
