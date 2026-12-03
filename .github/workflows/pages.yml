@@ -44,7 +44,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const url = 'https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api';
-          const response = await fetch(url);
+          const response = await fetch(url, { headers: { apikey: 'sb_publishable_NpjUGtLhi7e2HoMqomnsgg_cv7iP5xH' } });
           if (!response.ok) throw new Error('Supabase API health check failed: HTTP ' + response.status);
           const health = await response.json();
           if (!health.configured) throw new Error('Supabase API is missing required secrets: ' + (health.missing || []).join(', '));
