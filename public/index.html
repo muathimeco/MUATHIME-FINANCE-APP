@@ -1442,6 +1442,9 @@ html.low-performance .btn:not(:disabled):hover {
     }
 
     function callPublic(functionName, payload) {
+      if (!window.google || !google.script || !google.script.run) {
+        return Promise.reject(new Error("This GitHub Pages build is not production-ready yet: the secure finance API migration is incomplete. Open the active Muathime Apps Script web app for live sign-in; this preview will not create a partial Auth session."));
+      }
       if (functionName === "loginWithCode") {
         return fetch("https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-auth", {
           method: "POST",
