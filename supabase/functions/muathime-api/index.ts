@@ -69,21 +69,14 @@ function publicOrg(o: any) { return { id:o.id, code:o.organisation_code, name:o.
 function publicProduct(p: any, finance: boolean) { return { id:p.id, name:p.product_name, sku:p.sku||"", qty:Number(p.quantity||0), reorderAt:Number(p.reorder_level||0), cost:finance?Number(p.cost_price||0):0, price:Number(p.selling_price||0), wholesalePrice:Number(p.wholesale_price||0), category:p.category||"General", unit:p.unit||"unit" }; }
 
 async function register(payload: any) {
-  const name=clean(payload.name,100), ceoName=clean(payload.ceoName,100), category=clean(payload.category,30), currency=clean(payload.currency||"KES",8).toUpperCase();
-  if (!name || !ceoName) throw new Error("Organisation name and CEO name are required.");
-  if (!["Business","Company"].includes(category)) throw new Error("Choose Business or Company.");
-  if (!/^[A-Z]{3,8}$/.test(currency)) throw new Error("Enter a valid currency code.");
-  const orgCode=await uniqueCode(category==="Business"?"BIZ":"COM"), ceoCode=await uniqueCode("CEO"), orgId=crypto.randomUUID(), memberId=crypto.randomUUID();
-  const { error: oe }=await db.from("organisations").insert({id:orgId,organisation_name:name,organisation_code:orgCode.code,category:category.toLowerCase(),status:"ACTIVE",currency,owner_email:clean(payload.ownerEmail,150)||null});
-  if(oe) throw oe;
-  const { error: me }=await db.from("members").insert({id:memberId,organisation_id:orgId,full_name:ceoName,member_code:ceoCode.hash,password_hash:ceoCode.hash,role:"ceo",status:"ACTIVE"});
-  if(me) { await db.from("organisations").delete().eq("id",orgId); throw me; }
-  const { error: ae }=await db.from("access_codes").insert([
-    {code_hash:orgCode.hash,organisation_id:orgId,member_id:null,code_kind:"ORGANISATION",status:"ACTIVE"},
-    {code_hash:ceoCode.hash,organisation_id:orgId,member_id:memberId,code_kind:"MEMBER",status:"ACTIVE"},
-  ]);
-  if(ae) throw ae;
-  await db.from("audit_logs").insert({organisation_id:orgId,member_id:memberId,action:"ORGANISATION_CREATED",details:{name,category}});
+  const name=clean(payload.name,100),ceoName=clean(payload.ceoName,100),category=clean(payload.category,30),currency=clean(payload.currency||"KES",8).toUpperCase(),ownerEmail=clean(payload.ownerEmail,150);
+  if(!name||!ceoName)throw new Error("Organisation name and CEO name are required.");
+  if(!["Business","Company"].includes(category))throw new Error("Choose Business or Company.");
+  if(!/^[A-Z]{3,8}$/.test(currency))throw new Error("Enter a valid currency code.");
+  if(ownerEmail&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ownerEmail))throw new Error("Enter a valid owner email address.");
+  const orgCode=await uniqueCode(category==="Business"?"BIZ":"COM"),ceoCode=await uniqueCode("CEO"),orgId=crypto.randomUUID(),memberId=crypto.randomUUID();
+  const {error}=await db.rpc("mf_register_workspace",{p_org_id:orgId,p_member_id:memberId,p_org_name:name,p_org_code:orgCode.code,p_category:category,p_currency:currency,p_owner_email:ownerEmail,p_ceo_name:ceoName,p_org_code_hash:orgCode.hash,p_ceo_code_hash:ceoCode.hash});
+  if(error)throw error;
   return {success:true,organisationId:orgId,organisationName:name,organisationCode:orgCode.code,ceoCode:ceoCode.code,message:"Workspace created. Save your CEO access code securely."};
 }
 async function login(codeInput: unknown) {
@@ -316,12 +309,10 @@ async function appApi(ctx: any, action: string, p: any) {
   if(action==="createPurchaseOrder"){
     if(!perm.manageInventory)deny();const supplierId=clean(p.supplierId,80),productId=clean(p.productId,80),qty=Number(p.quantity),unitCost=amount(p.unitCost,"Unit cost");
     if(!Number.isInteger(qty)||qty<1)throw new Error("Order quantity must be a positive whole number.");
-    const [s,pr]=await Promise.all([db.from("suppliers").select("id").eq("id",supplierId).eq("organisation_id",ctx.orgId).ilike("status","active").maybeSingle(),db.from("products").select("id,product_name").eq("id",productId).eq("organisation_id",ctx.orgId).ilike("status","active").maybeSingle()]);
-    if(s.error)throw s.error;if(pr.error)throw pr.error;if(!s.data||!pr.data)throw new Error("Choose a valid supplier and product.");
-    const orderNo="PO-"+crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase(),total=round2(qty*unitCost);
-    const {data:o,error:oe}=await db.from("purchase_orders").insert({organisation_id:ctx.orgId,supplier_id:supplierId,order_number:orderNo,status:"ORDERED",total_amount:total,created_by:ctx.memberId,notes:clean(p.notes,250)}).select("*").single();if(oe)throw oe;
-    const {error:ie}=await db.from("purchase_order_items").insert({organisation_id:ctx.orgId,purchase_order_id:o.id,product_id:productId,quantity_ordered:qty,unit_cost:unitCost,quantity_received:0,batch_number:clean(p.batchNumber,80)||null,expiry_date:clean(p.expiryDate,20)||null});if(ie)throw ie;
-    await audit(ctx,"PURCHASE_ORDER_CREATED",{orderId:o.id,orderNumber:orderNo,product:pr.data.product_name,quantity:qty,total});return await suppliersList(ctx);
+    const expiry=clean(p.expiryDate,20);if(expiry&&!/^\d{4}-\d{2}-\d{2}$/.test(expiry))throw new Error("Enter a valid batch expiry date.");
+    const orderNo="PO-"+crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase();
+    const {error}=await db.rpc("mf_create_purchase_order",{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_supplier_id:supplierId,p_product_id:productId,p_order_number:orderNo,p_quantity:qty,p_unit_cost:unitCost,p_batch_number:clean(p.batchNumber,80),p_expiry_date:expiry||null,p_notes:clean(p.notes,250)});
+    if(error)throw error;return await suppliersList(ctx);
   }
   if(action==="receivePurchaseOrder"){
     if(!perm.manageInventory)deny();const orderId=clean(p.orderId,80);
