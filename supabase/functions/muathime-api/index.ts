@@ -198,10 +198,10 @@ async function recovery(payload:any){
  const {data:org,error:oe}=await db.from("organisations").select("*").eq("id",access.organisation_id).ilike("status","active").maybeSingle();if(oe)throw oe;
  const {data:ceo,error:ce}=await db.from("members").select("*").eq("organisation_id",access.organisation_id).eq("role","ceo").ilike("status","active").maybeSingle();if(ce)throw ce;
  if(!org||!ceo||String(ceo.full_name||"").replace(/\s+/g," ").trim().toLowerCase()!==ceoName)throw new Error("The organisation code or CEO details do not match.");
+ const {error:resetError}=await db.rpc("mf_reset_ceo_recovery",{p_code_hash:orgHash});if(resetError)throw resetError;
  const code=makeCode("CEO",10),h=await hash(code);
  const {error:rotateError}=await db.rpc("mf_rotate_member_code",{p_org_id:org.id,p_member_id:ceo.id,p_code_hash:h,p_action:"CEO_CODE_RECOVERED",p_actor_id:ceo.id});
  if(rotateError)throw rotateError;
- const {error:resetError}=await db.rpc("mf_reset_ceo_recovery",{p_code_hash:orgHash});if(resetError)throw resetError;
  return {success:true,code,ceoCode:code,message:"Your CEO access code has been reset. Save it securely."};
 }
 
@@ -239,9 +239,9 @@ async function appApi(ctx: any, action: string, p: any) {
       const id=clean(p.id,80); const {data,error}=await db.from("products").update({status:"ARCHIVED",updated_at:now()}).eq("id",id).eq("organisation_id",ctx.orgId).select("*").maybeSingle();if(error)throw error;if(!data)throw new Error("Product not found.");return {success:true};
     }
     const name=clean(p.name,120),qty=Number(p.qty),cost=Number(p.cost),price=Number(p.price),wholesale=Number(p.wholesalePrice||0),reorder=Number(p.reorderAt||0);
-    let previousQty=0;if(p.id){const old=await db.from("products").select("quantity").eq("id",p.id).eq("organisation_id",ctx.orgId).maybeSingle();if(old.error)throw old.error;if(!old.data)throw new Error("Product not found.");previousQty=Number(old.data.quantity||0);}
+    let previousQty=0,previousCost=0;if(p.id){const old=await db.from("products").select("quantity,cost_price").eq("id",p.id).eq("organisation_id",ctx.orgId).maybeSingle();if(old.error)throw old.error;if(!old.data)throw new Error("Product not found.");previousQty=Number(old.data.quantity||0);previousCost=Number(old.data.cost_price||0);}
     if(!name || !Number.isInteger(qty)||qty<0||!Number.isFinite(price)||price<=0||![cost,wholesale,reorder].every(Number.isFinite)||cost<0||wholesale<0||reorder<0)throw new Error("Check the product name, quantity and prices.");
-    const row={organisation_id:ctx.orgId,product_name:name,sku:clean(p.sku,50).toUpperCase()||null,category:clean(p.category||"General",60),unit:clean(p.unit||"unit",20),cost_price:cost,selling_price:price,wholesale_price:wholesale,quantity:qty,reorder_level:reorder,status:"ACTIVE",updated_at:now(),updated_by:ctx.memberId};
+    const row={organisation_id:ctx.orgId,product_name:name,sku:clean(p.sku,50).toUpperCase()||null,category:clean(p.category||"General",60),unit:clean(p.unit||"unit",20),cost_price:perm.viewFinance?cost:previousCost,selling_price:price,wholesale_price:wholesale,quantity:qty,reorder_level:reorder,status:"ACTIVE",updated_at:now(),updated_by:ctx.memberId};
     let result:any;
     if(p.id){const {data,error}=await db.from("products").update(row).eq("id",p.id).eq("organisation_id",ctx.orgId).select("*").maybeSingle();if(error)throw error;if(!data)throw new Error("Product not found.");result=data;}
     else {const {data,error}=await db.from("products").insert({...row,created_by:ctx.memberId}).select("*").single();if(error)throw error;result=data;}
@@ -339,7 +339,7 @@ async function appApi(ctx: any, action: string, p: any) {
     await audit(ctx,"SUPPLIER_CREATED",{supplierId:s.id,name});return await suppliersList(ctx);
   }
   if(action==="createPurchaseOrder"){
-    if(!perm.manageInventory)deny();const supplierId=clean(p.supplierId,80),productId=clean(p.productId,80),qty=Number(p.quantity),unitCost=amount(p.unitCost,"Unit cost");
+    if(!perm.viewFinance)deny();const supplierId=clean(p.supplierId,80),productId=clean(p.productId,80),qty=Number(p.quantity),unitCost=amount(p.unitCost,"Unit cost");
     if(!Number.isInteger(qty)||qty<1)throw new Error("Order quantity must be a positive whole number.");
     const expiry=clean(p.expiryDate,20);if(expiry&&!/^\d{4}-\d{2}-\d{2}$/.test(expiry))throw new Error("Enter a valid batch expiry date.");
     const orderNo="PO-"+crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase();
