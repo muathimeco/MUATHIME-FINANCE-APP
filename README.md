@@ -37,3 +37,34 @@ This repository is a **migration workspace**, not a finished replacement deploym
 - Test each role and action against a staging organisation before switching users.
 
 See `migration/MIGRATION_PLAN.md` and `migration/backend-inventory.json`.
+
+## Supabase Auth rollout (December 2026)
+
+The first Auth integration is deployed to the existing Supabase project:
+
+- Edge Function: `muathime-auth` (code-based member login, Supabase Auth identity provisioning, and a 12-hour application session).
+- The browser login now calls the Edge Function and establishes a Supabase Auth session before showing the dashboard.
+- Dashboard restore checks the Supabase Auth user again; logout clears both the application session and Supabase Auth.
+- Existing member records are linked through `public.members.auth_user_id`. Existing organisation, member, sales, inventory, and finance records are preserved.
+- Public/anon/authenticated SQL table grants have been revoked; the backend service key retains access. RLS remains enabled. Do not add broad public RLS policies to these private finance tables.
+
+### One required secret
+
+In Supabase Dashboard → **Edge Functions → Secrets**, add:
+
+- Name: `MUATHIME_CODE_PEPPER`
+- Value: the exact same pepper already used by the current Apps Script authentication code.
+
+Do not generate a replacement pepper: existing organisation and employee access-code hashes depend on the original value. Never put this value in GitHub or browser code. Supabase supplies the project URL and API keys to Edge Functions automatically.
+
+After saving, test the function's configuration with a POST request to:
+
+`https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-auth`
+
+JSON body: `{"action":"health"}`
+
+It should return `configured: true`. Then test CEO login with a valid existing personal CEO code. Do not use the organisation code.
+
+### Migration boundary
+
+This is the Auth bridge, not the completed Apps Script migration. The current `callServer()` application actions still use `google.script.run`; the full GitHub Pages release must wait until the remaining finance/team actions are ported to the Edge Function and tested. Keep the Apps Script deployment available as the rollback path. The GitHub repository is currently public, so do not commit credentials, peppers, service/secret keys, or environment files.
