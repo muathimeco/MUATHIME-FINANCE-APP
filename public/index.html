@@ -2331,7 +2331,7 @@ html.low-performance .btn:not(:disabled):hover {
             <div><label>SKU / Barcode</label><div class="scan-row"><input id="productSku" placeholder="Enter or scan barcode"><button class="btn secondary" type="button" onclick="startCameraScanner('inventory')">Use camera</button></div></div>
             <div><label>Quantity</label><input id="productQty" type="number" min="0" value="0"></div>
             <div><label>Reorder level</label><input id="productReorder" type="number" min="0" value="5"></div>
-            <div><label>Unit cost</label><input id="productCost" type="number" min="0" step=".01" value="0"></div>
+            <div style="${state.permissions.viewFinance ? "" : "display:none"}"><label>Unit cost</label><input id="productCost" type="number" min="0" step=".01" value="0"></div>
             <div><label>Selling price</label><input id="productPrice" type="number" min="0" step=".01" value="0"></div>
             <div><label>Wholesale price (optional)</label><input id="productWholesale" type="number" min="0" step=".01" value="0"></div>
             <div><label>Batch / lot number (optional)</label><input id="productBatch" maxlength="80" placeholder="e.g. LOT-2026-04"></div>
@@ -2344,7 +2344,7 @@ html.low-performance .btn:not(:disabled):hover {
           <input id="inventorySearch" placeholder="Search products or SKU…" oninput="filterInventory()">
           <div class="tiny" id="inventoryCount">${state.products.length.toLocaleString()} products · showing up to 100 at a time</div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Product</th><th>SKU / Barcode</th><th>Stock</th><th>Alert at</th><th>Cost</th><th>Price</th><th>Edit</th></tr></thead>
+            <thead><tr><th>Product</th><th>SKU / Barcode</th><th>Stock</th><th>Alert at</th>${state.permissions.viewFinance ? "<th>Cost</th>" : ""}<th>Price</th><th>Edit</th></tr></thead>
             <tbody id="inventoryRows">${inventoryRows()}</tbody>
           </table></div>
         </div>` +
@@ -2360,10 +2360,10 @@ html.low-performance .btn:not(:disabled):hover {
       return filtered.slice(0, 100).map(function (product) {
               return `<tr><td>${escapeHtml(product.name)}</td><td>${escapeHtml(product.sku)}</td>
                 <td class="${product.qty <= product.reorderAt ? "low-stock" : ""}">${product.qty}</td>
-                <td>${product.reorderAt}</td><td>${formatMoney(product.cost)}</td>
+                <td>${product.reorderAt}</td>${state.permissions.viewFinance ? `<td>${formatMoney(product.cost)}</td>` : ""}
                 <td>${formatMoney(product.price)}</td>
                 <td><button class="btn secondary" onclick="editProduct('${product.id}')">Edit</button></td></tr>`;
-            }).join("") + (filtered.length > 100 ? `<tr><td colspan="7" class="tiny">Showing 100 of ${filtered.length}. Search to narrow the list.</td></tr>` : "");
+            }).join("") + (filtered.length > 100 ? `<tr><td colspan="${state.permissions.viewFinance ? 7 : 6}" class="tiny">Showing 100 of ${filtered.length}. Search to narrow the list.</td></tr>` : "");
     }
 
     function filterInventory() {
@@ -2688,7 +2688,7 @@ html.low-performance .btn:not(:disabled):hover {
       const products=state.products||[];
       return heading("Suppliers & purchase orders","Keep supplier contacts and record incoming stock.")+
         `<div class="panel"><h3>Add supplier</h3><div class="form-grid"><div><label>Supplier name</label><input id="supplierName" placeholder="Supplier / wholesaler"></div><div><label>Phone</label><input id="supplierPhone" placeholder="Phone number"></div><div><label>Email (optional)</label><input id="supplierEmail" type="email" placeholder="Email"></div></div><button class="btn full" onclick="saveSupplierUi()">Save supplier</button></div>
-        <div class="panel"><h3>Create purchase order</h3>${d.suppliers.length?`<div class="form-grid"><div><label>Supplier</label><select id="poSupplier">${d.suppliers.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="poProduct">${products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("")}</select></div><div><label>Quantity</label><input id="poQty" type="number" min="1" value="1"></div><div><label>Unit cost</label><input id="poCost" type="number" min="0" step=".01" value="0"></div><div><label>Batch / lot number</label><input id="poBatch" placeholder="Optional batch number"></div><div><label>Expiry date</label><input id="poExpiry" type="date"></div></div><button class="btn full" onclick="createPurchaseOrderUi()">Create purchase order</button>`:`<p class="notice">Add a supplier before creating a purchase order.</p>`}</div>
+        ${state.permissions.viewFinance ? `<div class="panel"><h3>Create purchase order</h3>${d.suppliers.length?`<div class="form-grid"><div><label>Supplier</label><select id="poSupplier">${d.suppliers.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="poProduct">${products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("")}</select></div><div><label>Quantity</label><input id="poQty" type="number" min="1" value="1"></div><div><label>Unit cost</label><input id="poCost" type="number" min="0" step=".01" value="0"></div><div><label>Batch / lot number</label><input id="poBatch" placeholder="Optional batch number"></div><div><label>Expiry date</label><input id="poExpiry" type="date"></div></div><button class="btn full" onclick="createPurchaseOrderUi()">Create purchase order</button>`:`<p class="notice">Add a supplier before creating a purchase order.</p>`}</div>` : `<div class="panel"><h3>Purchase order creation</h3><p class="notice">Only the CEO or Assistant CEO can create purchase orders because they include supplier costs.</p></div>`}
         <div class="panel"><h3>Suppliers</h3>${d.suppliers.length?`<div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th></tr></thead><tbody>${d.suppliers.map(s=>`<tr><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.phone)}</td><td>${escapeHtml(s.email)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No suppliers yet.</div>`}</div>
         <div class="panel"><h3>Purchase orders</h3>${d.orders.length?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Status</th><th>Total</th><th>Action</th></tr></thead><tbody>${d.orders.map(o=>`<tr><td>${escapeHtml(o.number)}</td><td>${escapeHtml(o.status)}</td><td>${o.total==null?"Restricted":formatMoney(o.total)}</td><td>${o.status==="RECEIVED"?"Received":`<button class="btn secondary" onclick="receivePurchaseOrderUi('${o.id}')">Receive stock</button>`}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No purchase orders yet.</div>`}</div>`;
     }
