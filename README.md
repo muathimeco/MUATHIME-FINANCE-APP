@@ -1,70 +1,54 @@
-# Muathime Finance — migration workspace
+# Muathime Finance
 
-This repository is a **migration workspace**, not a finished replacement deployment.
+Muathime Finance is a static web app served from GitHub Pages, with its business logic and database access handled by Supabase Edge Functions and PostgreSQL.
 
-## Current state
+## Current architecture
 
-- `public/index.html` is the latest supplied Muathime browser interface snapshot.
-- `public/index.html` still calls `google.script.run` for login and application actions. It will **not** work on GitHub Pages until that bridge is replaced with HTTPS `fetch()` calls to the Supabase Edge Function.
-- `legacy/Code.gs` is retained only as a migration reference. It is not used by GitHub Pages.
-- `supabase/migrations/20261203_feature_tables.sql` is the previously supplied feature-table migration. Review the live database before running it; it is designed to create missing feature tables but does not migrate the backend.
-- `public/logo.png` is the supplied Muathime logo asset.
+- **Frontend:** `public/index.html` and static assets.
+- **API:** `supabase/functions/muathime-api/index.ts`, deployed as the `muathime-api` Edge Function.
+- **Database:** existing Supabase project `vdzxrywggbnyuhjejlvt`; existing organisation, member, product, sale, expense, stock, credit and audit records are preserved.
+- **Authentication:** personal CEO/employee access codes are SHA-256 hashed with the existing `MUATHIME_CODE_PEPPER`; the API creates 12-hour application sessions and validates each session server-side.
+- **Permissions:** role checks remain on the server. Employees without finance permission receive no cost/revenue figures in the finance payloads.
+- **Security:** private finance tables have RLS enabled; browser access is routed through the Edge Function. The publishable key is public by design; secret/service-role keys and the code pepper remain server-only.
 
-## Target architecture
+The GitHub Pages frontend no longer depends on `google.script.run`. Registration, CEO code recovery, login and all dashboard actions use HTTPS requests to `muathime-api`.
 
-1. GitHub Pages serves `public/` as a static website.
-2. The browser calls `https://<project-ref>.supabase.co/functions/v1/muathime-api` using `fetch()` and the Supabase **publishable** key.
-3. Supabase Edge Function `muathime-api` handles registration, login, session validation, permissions, and all business actions.
-4. The Edge Function uses the Supabase **secret** key only on the server, never in HTML or GitHub.
-5. Existing PostgreSQL tables and business records remain in the existing Supabase project. No database reset is part of this migration.
+## Business actions served by the API
 
-## Important safety rules
+Bootstrap, logout, product create/update/archive, checkout, credit accounts, repayments, expenses, shift open/close, team listing/creation/role changes/code reissue/revocation, sales activity, audit, backup export, personal codes/activity, batches, suppliers, purchase orders, receiving stock and daily close summary.
 
-- Do not publish `SUPABASE_SECRET_KEY`, a service-role key, `MUATHIME_CODE_PEPPER`, Firebase service-account JSON, or any `.env` file.
-- Keep the GitHub repository **Private** during migration.
-- Do not enable GitHub Pages until the frontend bridge and Edge Function are implemented and tested. The current HTML depends on Apps Script.
-- Keep the Apps Script deployment online as a fallback until the replacement passes login, sales, inventory, permissions, and data-integrity tests.
-- Preserve the exact existing `MUATHIME_CODE_PEPPER` value in Supabase Edge Function secrets during the transition. Changing it will invalidate hashes of existing organisation/member codes.
-- Never put the Supabase secret key in `public/`, browser JavaScript, GitHub Actions artifacts, or a public repository.
+Checkout continues to use the PostgreSQL `mf_record_sale` RPC so the stock/sale/payment transaction is committed atomically. Finance summary and daily summary use the existing database RPCs.
 
-## Migration work still required
+## Edge Function secrets
 
-- Port Apps Script functions to asynchronous TypeScript for Deno Edge Functions.
-- Replace `google.script.run` wrappers in the frontend with an API client using `fetch()`.
-- Port Apps Script-only services: `LockService`, `CacheService`, `Utilities`, `PropertiesService`, `UrlFetchApp`, and `MailApp`.
-- Reimplement login throttling/rate limits and atomic code generation safely (prefer PostgreSQL functions/constraints for concurrency).
-- Confirm RLS policies and all existing table/RPC definitions before deploying.
-- Test each role and action against a staging organisation before switching users.
+Supabase provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. The function also accepts `SUPABASE_SECRET_KEY` if a project secret key is configured.
 
-See `migration/MIGRATION_PLAN.md` and `migration/backend-inventory.json`.
+Required:
+- `MUATHIME_CODE_PEPPER`: exact original pepper used to hash existing organisation and employee access codes. Do not rotate it unless you intentionally migrate all hashes.
 
-## Supabase Auth rollout (December 2026)
+Optional email digests:
+- `RESEND_API_KEY`
+- `EMAIL_FROM`: verified sender address/domain in Resend.
 
-The first Auth integration is deployed to the existing Supabase project:
+Never commit any of these values. Never put a secret key or pepper in browser code or GitHub.
 
-- Edge Function: `muathime-auth` (code-based member login, Supabase Auth identity provisioning, and a 12-hour application session).
-- The browser login now calls the Edge Function and establishes a Supabase Auth session before showing the dashboard.
-- Dashboard restore checks the Supabase Auth user again; logout clears both the application session and Supabase Auth.
-- Existing member records are linked through `public.members.auth_user_id`. Existing organisation, member, sales, inventory, and finance records are preserved.
-- Public/anon/authenticated SQL table grants have been revoked; the backend service key retains access. RLS remains enabled. Do not add broad public RLS policies to these private finance tables.
+## Deployment workflow
 
-### One required secret
+`.github/workflows/pages.yml` deploys the contents of `public/` to GitHub Pages after a push to `main`. The workflow runs a static frontend check and checks the API health endpoint before publishing. In the GitHub repository, Pages must be configured to use **GitHub Actions** once.
 
-In Supabase Dashboard → **Edge Functions → Secrets**, add:
+API health URL:
+`https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api`
 
-- Name: `MUATHIME_CODE_PEPPER`
-- Value: the exact same pepper already used by the current Apps Script authentication code.
+A healthy response must include `configured: true`. This only confirms required environment variables exist; it does not replace live login and workflow tests.
 
-Do not generate a replacement pepper: existing organisation and employee access-code hashes depend on the original value. Never put this value in GitHub or browser code. Supabase supplies the project URL and API keys to Edge Functions automatically.
+## Known verification limits
 
-After saving, test the function's configuration with a POST request to:
+The code and frontend syntax have been statically checked, the Edge Function is deployed, and the rate-limit table is protected by RLS. This environment cannot execute a real browser session or verify the Edge Function's live health response. Before switching real businesses over, test with a dedicated staging organisation: register, sign in, create a product, complete a test sale, verify stock and receipt, record an expense, test each role, revoke a member, and confirm the revoked session stops working.
 
-`https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-auth`
+Email digests need the optional Resend secrets above. Do not treat a missing email provider as a core checkout/login failure.
 
-JSON body: `{"action":"health"}`
+## Legacy files
 
-It should return `configured: true`. Then test CEO login with a valid existing personal CEO code. Do not use the organisation code.
-
-### Migration boundary
-
-This is the Auth bridge, not the completed Apps Script migration. The current `callServer()` application actions still use `google.script.run`; the full GitHub Pages release must wait until the remaining finance/team actions are ported to the Edge Function and tested. Keep the Apps Script deployment available as the rollback path. The GitHub repository is currently public, so do not commit credentials, peppers, service/secret keys, or environment files.
+- `legacy/Code.gs` is retained as a reference and rollback aid; GitHub Pages no longer calls it.
+- `muathime-auth` is an older authentication bridge and is not called by the current frontend.
+- No database reset or deletion of existing business records is part of this migration.
