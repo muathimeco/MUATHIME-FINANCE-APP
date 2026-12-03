@@ -70,14 +70,14 @@ language plpgsql security definer set search_path=public
 as $$
 declare v public.ceo_recovery_attempts%rowtype;
 begin
- insert into public.ceo_recovery_attempts(code_hash,attempts,window_started_at,locked_until)
+ insert into public.ceo_recovery_attempts as current_attempt(code_hash,attempts,window_started_at,locked_until)
  values(p_code_hash,1,now(),null)
  on conflict(code_hash) do update set
-   attempts=case when public.ceo_recovery_attempts.window_started_at < now()-interval '15 minutes' then 1 else public.ceo_recovery_attempts.attempts+1 end,
-   window_started_at=case when public.ceo_recovery_attempts.window_started_at < now()-interval '15 minutes' then now() else public.ceo_recovery_attempts.window_started_at end,
-   locked_until=case when public.ceo_recovery_attempts.window_started_at < now()-interval '15 minutes' then null
-     when public.ceo_recovery_attempts.attempts+1 >= 5 then now()+interval '15 minutes'
-     else public.ceo_recovery_attempts.locked_until end
+   attempts=case when current_attempt.window_started_at < now()-interval '15 minutes' then 1 else current_attempt.attempts+1 end,
+   window_started_at=case when current_attempt.window_started_at < now()-interval '15 minutes' then now() else current_attempt.window_started_at end,
+   locked_until=case when current_attempt.window_started_at < now()-interval '15 minutes' then null
+     when current_attempt.attempts+1 >= 5 then now()+interval '15 minutes'
+     else current_attempt.locked_until end
  returning * into v;
  return v.attempts <= 5 and (v.locked_until is null or v.locked_until <= now());
 end;
