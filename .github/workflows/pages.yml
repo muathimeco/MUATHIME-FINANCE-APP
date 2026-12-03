@@ -36,7 +36,9 @@ jobs:
           if (!html.includes('/functions/v1/muathime-api')) throw new Error('Supabase API endpoint is missing.');
           if (html.includes('google.script.run')) throw new Error('Legacy Apps Script bridge is still present.');
           if (!html.includes('sb_publishable_')) throw new Error('Supabase publishable key is missing.');
-          console.log('Frontend wiring check passed.');
+          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match => match[1]).filter(Boolean);
+          for (const [index, script] of scripts.entries()) { try { new Function(script); } catch (error) { throw new Error('Inline script ' + index + ' failed syntax validation: ' + error.message); } }
+          console.log('Frontend wiring and ' + scripts.length + ' inline script syntax checks passed.');
           NODE
 
       - name: Check Supabase API configuration
