@@ -1,0 +1,47 @@
+name: Validate Muathime migration
+on:
+  push:
+    branches:
+      - migration/supabase-cutover
+  pull_request:
+    branches:
+      - migration/supabase-cutover
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Supabase Edge Function types
+        run: deno check supabase/functions/muathime-api/index.ts
+      - name: Check inline browser JavaScript syntax
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("public/index.html").read_text()
+          blocks = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script\s*>", html, re.I)
+          out = Path("/tmp/muathime-inline-js")
+          out.mkdir(exist_ok=True)
+          count = 0
+          for block in blocks:
+              if block.strip():
+                  count += 1
+                  (out / f"script-{count}.js").write_text(block)
+          print(f"Extracted {count} inline JavaScript blocks")
+          if count == 0:
+              raise SystemExit("No inline JavaScript found")
+          PY
+          for file in /tmp/muathime-inline-js/*.js; do node --check "$file"; done
+      - name: Check public config exists and contains no server secrets
+        run: |
+          test -s public/config.js
+          ! grep -Eq 'SUPABASE_SERVICE_ROLE_KEY|MUATHIME_CODE_PEPPER|RESEND_API_KEY' public/config.js
