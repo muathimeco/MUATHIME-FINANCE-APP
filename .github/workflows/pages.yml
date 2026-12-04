@@ -107,12 +107,16 @@ jobs:
               "await sbRpc_('mf_save_product'",
               "await sbRpc_('mf_open_shift'",
               "await sbRpc_('mf_close_shift'",
+              "await sbRpc_('mf_replace_member_code'",
+              "MF_MEMBER_CODE_CHANGE_",
               "consumeRateLimit_(throttleKey,600,900)",
               "MF_LOGIN_CODE_"
           ]
           api_missing = [item for item in api_required if item not in api]
           if api_missing:
               raise SystemExit("Role privacy/idempotency contract failed; missing: " + ", ".join(api_missing))
+          if "LockService" in api:
+              raise SystemExit("A no-op lock shim must not be used for concurrency control.")
           if 'state.permissions.viewFinance?"<th>Total</th>":""' not in source:
               raise SystemExit("Purchase-order totals are not hidden for non-finance roles.")
           frontend_guards = ["state.expenseAttempt", "state.repaymentAttempts", "state.purchaseOrderAttempt", "state.productSaving"]
