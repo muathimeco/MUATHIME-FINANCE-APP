@@ -2620,7 +2620,9 @@ html[data-mf-theme="dark"] #authentication .muted {
       localCustomerViewOpen: false,
       pairedDevices: [],
       devicePairingBusy: false,
-      devicePairingResult: null
+      devicePairingResult: null,
+      paymentSettings: null,
+      paymentSettingsBusy: false
     };
 
     const $ = function (id) {
@@ -3194,6 +3196,10 @@ html[data-mf-theme="dark"] #authentication .muted {
       if (page === "settings") {
         try { await loadPairedDevices(false); }
         catch (error) { state.pairedDevices=[]; notify(error.message,true); }
+        if(state.user && state.user.role==="CEO"){
+          try { const payment=await callServer("getPaymentSettings"); state.paymentSettings=payment.settings||{}; }
+          catch(error){ state.paymentSettings={}; notify(error.message,true); }
+        }
       }
 
       if (page === "codes") {
@@ -3328,6 +3334,24 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     function renderSettings(){
       const p=readAppPreferences(),devices=Array.isArray(state.pairedDevices)?state.pairedDevices:[];
+      const payment=state.paymentSettings||{};
+      const paymentSettingsHtml=state.user&&state.user.role==="CEO"?
+        '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">▣</span><div><h3>Payment details</h3><p class="muted tiny">Set the business payment details customers should use when paying you.</p></div></div>'+
+          '<label for="paymentBusinessName">BUSINESS / ACCOUNT NAME</label><input id="paymentBusinessName" maxlength="100" value="'+escapeHtml(payment.businessName||state.organisation.name||'')+'" placeholder="Name customers should see">'+
+          '<label for="paymentType">PAYMENT METHOD</label><select id="paymentType"><option value="PAYBILL" '+((payment.paymentType||'PAYBILL')==='PAYBILL'?'selected':'')+'>M-Pesa Paybill</option><option value="TILL" '+(payment.paymentType==='TILL'?'selected':'')+'>M-Pesa Till (Buy Goods)</option></select>'+
+          '<div class="settings-form-grid"><div><label for="paymentPaybill">PAYBILL NUMBER</label><input id="paymentPaybill" inputmode="numeric" maxlength="10" value="'+escapeHtml(payment.paybillNumber||'')+'" placeholder="e.g. 123456"></div><div><label for="paymentTill">TILL NUMBER</label><input id="paymentTill" inputmode="numeric" maxlength="10" value="'+escapeHtml(payment.tillNumber||'')+'" placeholder="e.g. 123456"></div></div>'+
+          '<label for="paymentAccountReference">ACCOUNT / REFERENCE</label><input id="paymentAccountReference" maxlength="40" value="'+escapeHtml(payment.accountReference||'')+'" placeholder="e.g. Customer name, invoice or account number">'+
+          '<label for="paymentInstructions">CUSTOMER PAYMENT INSTRUCTIONS</label><textarea id="paymentInstructions" rows="3" maxlength="250" placeholder="Explain what customers should enter when paying">'+escapeHtml(payment.customerInstructions||'')+'</textarea>'+
+          '<label class="settings-check"><input id="paymentReceiveEnabled" type="checkbox" '+(payment.receiveEnabled?'checked':'')+'> <span>Show these payment details as an active way to receive customer payments</span></label>'+
+          '<button class="btn full settings-save" type="button" onclick="savePaymentSettings()">Save payment details</button>'+
+          '<div class="settings-info"><strong>Receiving payments</strong><p>These details tell customers where to pay. Saving them does not automatically confirm M-Pesa transactions or reconcile payments inside Muathime. That requires Safaricom Daraja callbacks or STK Push integration.</p></div>'+
+        '</section>'+
+        '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">↗</span><div><h3>Send money / payouts</h3><p class="muted tiny">Prepare the business shortcode for authorised M-Pesa payouts.</p></div></div>'+
+          '<label for="payoutShortcode">PAYOUT SHORTCODE</label><input id="payoutShortcode" inputmode="numeric" maxlength="10" value="'+escapeHtml(payment.payoutShortcode||'')+'" placeholder="Safaricom-approved B2C shortcode">'+
+          '<label for="payoutEnvironment">DAR AJA ENVIRONMENT</label><select id="payoutEnvironment"><option value="sandbox" '+((payment.payoutEnvironment||'sandbox')==='sandbox'?'selected':'')+'>Sandbox — testing only</option><option value="production" '+(payment.payoutEnvironment==='production'?'selected':'')+'>Production — live transactions</option></select>'+
+          '<div class="settings-info"><strong>Not connected yet</strong><p>Sending money is intentionally disabled until Safaricom Daraja credentials, a B2C-enabled shortcode, encrypted server-side credential storage and verified result/timeout callbacks are configured. This prevents accidental or untracked transfers.</p><p>Do not paste API secrets or M-Pesa passwords into ordinary settings fields or chat.</p></div>'+
+        '</section>':'';
+
       const pairing=state.devicePairingResult,pairingValid=Boolean(pairing&&pairing.expiresAt&&new Date(pairing.expiresAt).getTime()>Date.now());
       const pairingHtml=pairingValid?'<div class="device-code-label">ONE-TIME DEVICE CODE</div><div class="device-code">'+escapeHtml(pairing.pairCode)+'</div><p>On the new device, open Muathime login, choose <strong>Connect with a device code instead</strong>, enter this code and connect.</p><p class="tiny">This code expires in 5 minutes and can only be used once. Access: '+(pairing.accessMode==="dashboard"?"same dashboard role and permissions":"display information only")+'.</p><button class="btn secondary" onclick="copyPairedDeviceCode(\''+escapeHtml(pairing.pairCode)+'\')">Copy pairing code</button>':pairing?'<strong>Pairing code expired</strong><p>Generate a fresh code to connect the device.</p>':'';
       const rows=devices.length?devices.map(function(d){
@@ -3358,11 +3382,36 @@ html[data-mf-theme="dark"] #authentication .muted {
           '<button class="btn full settings-save" onclick="saveAppPreferences()">Save checkout preferences</button>'+
           '<div class="settings-info"><strong>Display information only</strong><p>Customer displays show the live sale basket and amount due. They do not expose the staff dashboard, reports, employee records or account controls.</p></div>'+
         '</section>'+
+        '+paymentSettingsHtml+
         '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">⌂</span><div><h3>Workspace information</h3><p class="muted tiny">Organisation details and account role.</p></div></div>'+
           '<div class="settings-info-row"><span>Organisation</span><strong>'+escapeHtml(state.organisation.name)+'</strong></div><div class="settings-info-row"><span>Account role</span><strong>'+escapeHtml(String(state.user.role).replace(/_/g," "))+'</strong></div><div class="settings-info-row"><span>Category</span><strong>'+escapeHtml(state.organisation.category)+'</strong></div><div class="settings-info-row"><span>Currency</span><strong>'+escapeHtml(state.organisation.currency||"KES")+'</strong></div>'+
           '<p class="tiny muted">Organisation identity, staff permissions and financial access are controlled by your organisation’s authorised administrators.</p>'+
         '</section>'+
       '</div>';
+    }
+
+    async function savePaymentSettings(){
+      if(state.paymentSettingsBusy)return;
+      const payload={
+        businessName:$("paymentBusinessName")?$("paymentBusinessName").value.trim():"",
+        paymentType:$("paymentType")?$("paymentType").value:"PAYBILL",
+        paybillNumber:$("paymentPaybill")?$("paymentPaybill").value.trim():"",
+        tillNumber:$("paymentTill")?$("paymentTill").value.trim():"",
+        accountReference:$("paymentAccountReference")?$("paymentAccountReference").value.trim():"",
+        customerInstructions:$("paymentInstructions")?$("paymentInstructions").value.trim():"",
+        receiveEnabled:$("paymentReceiveEnabled")?$("paymentReceiveEnabled").checked:false,
+        payoutShortcode:$("payoutShortcode")?$("payoutShortcode").value.trim():"",
+        payoutEnvironment:$("payoutEnvironment")?$("payoutEnvironment").value:"sandbox"
+      };
+      state.paymentSettingsBusy=true;
+      const button=document.querySelector(".settings-section button[onclick=\"savePaymentSettings()\"]");
+      if(button){button.disabled=true;button.textContent="Saving payment details…";}
+      try{
+        const result=await callServer("savePaymentSettings",payload);
+        state.paymentSettings={...payload,payoutEnabled:false};
+        notify(result.message||"Payment details saved.");
+      }catch(error){notify(error.message||"Could not save payment details.",true);}
+      finally{state.paymentSettingsBusy=false;if(button){button.disabled=false;button.textContent="Save payment details";}}
     }
 
     async function refreshPairedDevices(){
