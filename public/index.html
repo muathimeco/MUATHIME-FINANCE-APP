@@ -3648,6 +3648,61 @@ html[data-mf-theme="dark"] #authentication .muted {
       </table></div>`;
     }
 
+    // Customer autofill is isolated to this organisation AND signed-in cashier on this device.
+    // Storage is optional: blocked/full browser storage must never interrupt checkout.
+    function customerHistoryKey(){
+      const org=state.organisation||{},user=state.user||{};
+      const orgId=org.id||org.organisationId||org.name||"workspace";
+      const userId=user.id||user.memberId||user.name||"cashier";
+      return "mf_recent_customers_"+String(orgId)+"_"+String(userId);
+    }
+    function getPreviousCustomers(){
+      try{
+        const raw=JSON.parse(storageGet(customerHistoryKey(),"[]"));
+        if(!Array.isArray(raw))return [];
+        return raw.map(function(x){return {name:String(x&&x.name||"").trim().slice(0,100),phone:String(x&&x.phone||"").trim().slice(0,30)};})
+          .filter(function(x){return x.name||x.phone;}).slice(0,15);
+      }catch(_){return [];}
+    }
+    function previousCustomerOptionsHtml(){
+      const entries=getPreviousCustomers();
+      return '<option value="">Choose a previous customer…</option>'+entries.map(function(x,i){
+        const label=(x.name||"Customer")+(x.phone?" · "+x.phone:"");
+        return '<option value="'+i+'">'+escapeHtml(label)+'</option>';
+      }).join("");
+    }
+    function usePreviousCustomer(index){
+      const entries=getPreviousCustomers(),n=Number(index);
+      if(!Number.isInteger(n)||n<0||n>=entries.length)return;
+      const entry=entries[n],name=$("saleCustomerName"),phone=$("saleCustomerPhone");
+      if(name)name.value=entry.name;
+      if(phone)phone.value=entry.phone;
+      notify("Previous customer details filled in. Check them before completing the sale.");
+    }
+    function rememberSaleCustomer(name,phone){
+      const customer={name:String(name||"").trim().slice(0,100),phone:String(phone||"").trim().slice(0,30)};
+      if(!customer.name&&!customer.phone)return;
+      const entries=getPreviousCustomers();
+      const key=(customer.phone||customer.name).toLowerCase();
+      const next=[customer].concat(entries.filter(function(x){
+        return (x.phone||x.name).toLowerCase()!==key;
+      })).slice(0,15);
+      storageSet(customerHistoryKey(),JSON.stringify(next));
+    }
+    function receiptCashierPreference(){
+      const p=readAppPreferences();
+      return p.showCashierOnReceipt!==false;
+    }
+    function setReceiptCashierVisibility(visible){
+      const p=readAppPreferences();
+      p.showCashierOnReceipt=Boolean(visible);
+      storageSet("mf_app_preferences",JSON.stringify(p));
+      if(state.lastReceipt)state.lastReceipt.showCashier=Boolean(visible);
+      const preview=$("receiptGatePreview");
+      if(preview&&state.lastReceipt)preview.innerHTML=receiptDecisionPreview(state.lastReceipt);
+      notify(visible?"Cashier name will appear on receipts.":"Cashier name hidden on receipts. This preference is saved on this device.");
+    }
+
     function renderSale() {
       return heading("Point of sale", "Scan products into a draft basket, review everything, then complete checkout to save the sale.") +
         receiptActionsHtml() + customerDisplayPanelHtml() +
@@ -3676,6 +3731,10 @@ html[data-mf-theme="dark"] #authentication .muted {
           </div>
           <div class="panel">
             <h3>Payment & receipt</h3>
+            <label for="previousCustomerSelect">Use previous customer details (optional)</label>
+            <select id="previousCustomerSelect" onchange="usePreviousCustomer(this.value)">
+              ${previousCustomerOptionsHtml()}
+            </select>
             <label for="saleCustomerName">Customer name</label>
             <input id="saleCustomerName" type="text" maxlength="100" placeholder="Enter customer name" autocomplete="name">
             <label for="saleCustomerPhone">Customer phone (optional; required for Deni)</label>
@@ -4044,12 +4103,14 @@ html[data-mf-theme="dark"] #authentication .muted {
           payments: payments,
           cashTendered: cashTendered,
           customerName: customerName,
-          customerPhone: $("saleCustomerPhone") ? $("saleCustomerPhone").value.trim() : "",
+          customerPhone: savedCustomerPhone,
           mpesaCode: $("mpesaCode") ? $("mpesaCode").value.trim().toUpperCase() : "",
           memo: $("saleMemo").value
         });
 
         if (!result || result.success !== true) throw new Error("The sale could not be confirmed by the server.");
+        const savedCustomerPhone=$("saleCustomerPhone")?$("saleCustomerPhone").value.trim():"";
+        rememberSaleCustomer(customerName,savedCustomerPhone);
         const receiptPayments = payments.map(function(p){return {method:p.method,amount:Number(p.amount||0)};});
         state.lastReceipt = {
           number: result.receiptNumber || result.id || "Unavailable",
@@ -4059,6 +4120,7 @@ html[data-mf-theme="dark"] #authentication .muted {
           customer: result.customerName || customerName,
           customerPhone: $("saleCustomerPhone") ? $("saleCustomerPhone").value.trim() : "",
           cashier: result.cashierName || state.user.name,
+          showCashier: receiptCashierPreference(),
           items: Array.isArray(result.items) ? result.items : state.saleItems.map(function(item){return {name:item.name,qty:Number(item.qty),price:Number(item.price),lineTotal:Number(item.qty)*Number(item.price)};}),
           total: Number(result.total == null ? total : result.total),
           payments: Array.isArray(result.payments) ? result.payments.map(function(p){return {method:p.method === "Credit" ? "Deni" : p.method,amount:Number(p.amount||0)};}) : receiptPayments.map(function(p){return {method:p.method === "Credit" ? "Deni" : p.method,amount:p.amount};}), changeDue: Number(result.changeDue||0),
@@ -4142,13 +4204,13 @@ html[data-mf-theme="dark"] #authentication .muted {
       .nav-more-items { display: flex; flex: 0 0 auto; gap: 4px; padding: 0; }
       .nav-more-items .nav-button { padding-left: 8px; }
     }
-</style></head><body><div class="actions"><button onclick="window.print()">Print</button><button onclick="downloadReceipt()">Save copy</button></div><main class="receipt"><div class="center"><div class="brand">${escapeHtml(r.organisation || "MUATHIME")}</div><div class="muted">SALES RECEIPT</div></div><hr class="rule"><div class="line"><span>Receipt</span><strong>${escapeHtml(r.number)}</strong></div><div class="line"><span>Date/time</span><span>${escapeHtml(r.dateText)}</span></div><div class="line"><span>Customer</span><span>${escapeHtml(r.customer || "Walk-in")}</span></div><div class="line"><span>Cashier</span><span>${escapeHtml(r.cashier)}</span></div><hr class="rule"><table><tbody>${rows}</tbody></table><div class="line total"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></div><hr class="rule">${payments}${r.mpesaCode?`<div class="line"><span>M-Pesa ref.</span><strong>${escapeHtml(r.mpesaCode)}</strong></div>`:""}${Number(r.changeDue)>0?`<div class="line"><span>Change</span><strong>${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</strong></div>`:""}${r.memo?`<p>Note: ${escapeHtml(r.memo)}</p>`:""}<div class="foot">Thank you.</div></main>\x3cscript>function downloadReceipt(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.documentElement.outerHTML],{type:'text/html'}));a.download='Muathime-Receipt-${escapeHtml(r.number).replace(/[^A-Za-z0-9_-]/g,'-')}.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}\x3c/script></body></html>`;
+</style></head><body><div class="actions"><button onclick="window.print()">Print</button><button onclick="downloadReceipt()">Save copy</button></div><main class="receipt"><div class="center"><div class="brand">${escapeHtml(r.organisation || "MUATHIME")}</div><div class="muted">SALES RECEIPT</div></div><hr class="rule"><div class="line"><span>Receipt</span><strong>${escapeHtml(r.number)}</strong></div><div class="line"><span>Date/time</span><span>${escapeHtml(r.dateText)}</span></div><div class="line"><span>Customer</span><span>${escapeHtml(r.customer || "Walk-in")}</span></div>${r.showCashier!==false&&r.cashier?'<div class="line"><span>Cashier</span><span>'+escapeHtml(r.cashier)+'</span></div>':''}<hr class="rule"><table><tbody>${rows}</tbody></table><div class="line total"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></div><hr class="rule">${payments}${r.mpesaCode?`<div class="line"><span>M-Pesa ref.</span><strong>${escapeHtml(r.mpesaCode)}</strong></div>`:""}${Number(r.changeDue)>0?`<div class="line"><span>Change</span><strong>${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</strong></div>`:""}${r.memo?`<p>Note: ${escapeHtml(r.memo)}</p>`:""}<div class="foot">Thank you.</div></main>\x3cscript>function downloadReceipt(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.documentElement.outerHTML],{type:'text/html'}));a.download='Muathime-Receipt-${escapeHtml(r.number).replace(/[^A-Za-z0-9_-]/g,'-')}.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}\x3c/script></body></html>`;
     }
 
     function receiptDecisionPreview(r) {
       const rows = (r.items || []).map(function(item) { return `<tr><td>${escapeHtml(item.name)}<br><small>${Number(item.qty)} x ${escapeHtml(formatReceiptMoney(item.price,r.currency))}</small></td><td style="text-align:right">${escapeHtml(formatReceiptMoney(item.lineTotal,r.currency))}</td></tr>`; }).join("");
       const paymentRows = (r.payments || []).map(function(p) { return `<p style="display:flex;justify-content:space-between;gap:8px;margin:3px 0"><span>${escapeHtml(p.method)}</span><strong>${escapeHtml(formatReceiptMoney(p.amount,r.currency))}</strong></p>`; }).join("");
-      return `<div style="text-align:center;font-weight:700">${escapeHtml(r.organisation || "MUATHIME")}<br><small>SALES RECEIPT</small></div><hr style="border:0;border-top:1px dashed #777;margin:8px 0"><p>Receipt: <strong>${escapeHtml(r.number)}</strong><br>Date/time: ${escapeHtml(r.dateText)}<br>Customer: ${escapeHtml(r.customer || "Walk-in")}<br>Cashier: ${escapeHtml(r.cashier)}</p><table style="width:100%;border-collapse:collapse"><tbody>${rows}</tbody></table><p style="display:flex;justify-content:space-between;font-size:16px;font-weight:700"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></p><hr style="border:0;border-top:1px dashed #777">${paymentRows}${r.mpesaCode?`<p>M-Pesa ref: ${escapeHtml(r.mpesaCode)}</p>`:""}${Number(r.changeDue)>0?`<p>Change: ${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</p>`:""}<p style="text-align:center;font-size:11px">Thank you.</p>`;
+      return `<div style="text-align:center;font-weight:700">${escapeHtml(r.organisation || "MUATHIME")}<br><small>SALES RECEIPT</small></div><hr style="border:0;border-top:1px dashed #777;margin:8px 0"><p>Receipt: <strong>${escapeHtml(r.number)}</strong><br>Date/time: ${escapeHtml(r.dateText)}<br>Customer: ${escapeHtml(r.customer || "Walk-in")}${r.showCashier!==false&&r.cashier?'<br>Cashier: '+escapeHtml(r.cashier):''}</p><table style="width:100%;border-collapse:collapse"><tbody>${rows}</tbody></table><p style="display:flex;justify-content:space-between;font-size:16px;font-weight:700"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></p><hr style="border:0;border-top:1px dashed #777">${paymentRows}${r.mpesaCode?`<p>M-Pesa ref: ${escapeHtml(r.mpesaCode)}</p>`:""}${Number(r.changeDue)>0?`<p>Change: ${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</p>`:""}<p style="text-align:center;font-size:11px">Thank you.</p>`;
     }
 
     function showReceiptDecision() {
@@ -4159,7 +4221,8 @@ html[data-mf-theme="dark"] #authentication .muted {
       document.body.classList.add("receipt-locked");
       gate.innerHTML = `<div class="receipt-gate-card">
         <div class="receipt-gate-head"><div><h2 id="receiptGateTitle" style="margin:0 0 4px">Sale completed — receipt decision</h2><div class="tiny">Receipt ${escapeHtml(r.number)} · Choose one action to continue.</div></div><span class="pill">Sale recorded</span></div>
-        <div class="receipt-gate-preview">${receiptDecisionPreview(r)}</div>
+        <label class="scan-option" style="display:block;margin:10px 0"><input type="checkbox" ${r.showCashier!==false?"checked":""} onchange="setReceiptCashierVisibility(this.checked)"> Show cashier name on receipt (saved automatically)</label>
+        <div class="receipt-gate-preview" id="receiptGatePreview">${receiptDecisionPreview(r)}</div>
         <label for="receiptWhatsappPhone">WhatsApp number (include country code, e.g. 2547…)</label><input id="receiptWhatsappPhone" type="tel" value="${escapeHtml(r.customerPhone||"")}" placeholder="2547xxxxxxxx">
         <div class="receipt-gate-actions">
           <button type="button" class="btn accent" onclick="shareReceiptWhatsApp()">WHATSAPP RECEIPT</button>
@@ -4222,7 +4285,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       if(phone.startsWith("0"))phone="254"+phone.slice(1);
       if(phone.startsWith("+"))phone=phone.slice(1);
       if(phone.length<10){notify("Enter a valid WhatsApp number, including country code.",true);return;}
-      const lines=["MUATHIME FINANCE — RECEIPT", "Receipt: "+r.number, "Business: "+r.organisation, "Customer: "+(r.customer||"Customer"), "Cashier: "+r.cashier, ""];
+      const lines=["MUATHIME FINANCE — RECEIPT", "Receipt: "+r.number, "Business: "+r.organisation, "Customer: "+(r.customer||"Customer")];if(r.showCashier!==false&&r.cashier)lines.push("Cashier: "+r.cashier);lines.push("");
       (r.items||[]).forEach(x=>lines.push(x.name+" × "+x.qty+" — "+formatReceiptMoney(x.lineTotal,r.currency)));
       lines.push("TOTAL: "+formatReceiptMoney(r.total,r.currency));
       (r.payments||[]).forEach(x=>lines.push(x.method+": "+formatReceiptMoney(x.amount,r.currency)));
