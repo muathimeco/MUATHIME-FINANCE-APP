@@ -4098,6 +4098,9 @@ html[data-mf-theme="dark"] #authentication .muted {
       }
 
       const customerName = $("saleCustomerName") ? $("saleCustomerName").value.trim() : "";
+      // Capture the phone before the request; it is needed in the sale payload below.
+      // Keep it available for all sale types so customer history and receipts stay consistent.
+      const savedCustomerPhone = $("saleCustomerPhone") ? $("saleCustomerPhone").value.trim() : "";
       const total = saleTotal();
       const method = $("saleMethod").value;
       if (method === "Deni" && !customerName) {
@@ -4105,7 +4108,7 @@ html[data-mf-theme="dark"] #authentication .muted {
         if ($("saleCustomerName")) $("saleCustomerName").focus();
         return;
       }
-      const customerPhone = method === "Deni" && $("saleCustomerPhone") ? $("saleCustomerPhone").value.trim() : "";
+      const customerPhone = method === "Deni" ? savedCustomerPhone : "";
       if (method === "Deni" && !customerPhone) {
         notify("Enter the customer's phone number for a Deni sale.", true);
         if ($("saleCustomerPhone")) $("saleCustomerPhone").focus();
@@ -4149,7 +4152,6 @@ html[data-mf-theme="dark"] #authentication .muted {
         });
 
         if (!result || result.success !== true) throw new Error("The sale could not be confirmed by the server.");
-        const savedCustomerPhone=$("saleCustomerPhone")?$("saleCustomerPhone").value.trim():"";
         rememberSaleCustomer(customerName,savedCustomerPhone);
         const receiptPayments = payments.map(function(p){return {method:p.method,amount:Number(p.amount||0)};});
         state.lastReceipt = {
