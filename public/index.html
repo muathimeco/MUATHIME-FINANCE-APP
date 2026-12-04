@@ -1467,6 +1467,85 @@ body.dark .auth-card{background:#12242b!important;border-color:#29434a!important
       transition: background-color 9999s ease-out 0s;
     }
 
+  
+    /* Readability upgrade: larger, higher-contrast form labels and supporting text. */
+    .auth-content label:not(.remember-row) {
+      color: var(--text) !important;
+      font-size: 13px !important;
+      line-height: 1.4 !important;
+      letter-spacing: .045em !important;
+      font-weight: 850 !important;
+    }
+    .auth-content input:not([type="checkbox"]),
+    .auth-content select,
+    .auth-content textarea {
+      color: var(--text) !important;
+      font-size: 16px !important;
+      font-weight: 600 !important;
+      min-height: 54px !important;
+    }
+    .auth-content input::placeholder,
+    .auth-content textarea::placeholder {
+      color: var(--muted) !important;
+      -webkit-text-fill-color: var(--muted) !important;
+      font-size: 14px !important;
+      font-weight: 550 !important;
+      opacity: 1 !important;
+    }
+    .auth-content .tiny,
+    .auth-content .muted,
+    .auth-content .auth-footnote,
+    .auth-content .category small,
+    .auth-content .connection-card,
+    .auth-content .recovery-panel p {
+      color: var(--text) !important;
+      font-size: 13px !important;
+      line-height: 1.55 !important;
+    }
+    .auth-content .remember-row {
+      color: var(--text) !important;
+      font-size: 14px !important;
+      font-weight: 650 !important;
+    }
+    .auth-content .tab {
+      color: var(--text) !important;
+      font-size: 14px !important;
+      font-weight: 800 !important;
+    }
+    .auth-content .recovery-link {
+      font-size: 14px !important;
+      font-weight: 800 !important;
+    }
+    .auth-content .btn {
+      font-size: 15px !important;
+      font-weight: 850 !important;
+      min-height: 54px !important;
+    }
+    /* Keep labels and entered values readable in the rest of the workspace too. */
+    body label {
+      color: var(--text) !important;
+      font-size: 13px !important;
+      line-height: 1.4 !important;
+    }
+    body input:not([type="checkbox"]):not([type="radio"]),
+    body select,
+    body textarea {
+      color: var(--text) !important;
+      font-size: 15px !important;
+      font-weight: 550 !important;
+    }
+    body input::placeholder,
+    body textarea::placeholder {
+      color: var(--muted) !important;
+      -webkit-text-fill-color: var(--muted) !important;
+      font-size: 13px !important;
+      opacity: 1 !important;
+    }
+    body .tiny {
+      color: var(--text) !important;
+      font-size: 13px !important;
+    }
+
   </style>
 <script>
 (function () {
