@@ -288,8 +288,18 @@ async function recordExpense_(ctx,d){
 }
 
 /* Cash shifts */
-async function openShift_(ctx,d){requirePermission_(ctx,'manageShifts');const active=await sbOne_('shifts','select=id&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&status=eq.OPEN&limit=1');if(active)throw new Error('You already have an open shift.');const opening=moneyNumber_(d.openingCash||0,'Opening cash'),s=(await sbInsert_('shifts',{organisation_id:ctx.orgId,member_id:ctx.memberId,opening_cash:opening,cash_sales:0,cash_expenses:0,expected_cash:opening,status:'OPEN'}))[0];await auditInsert_(ctx.orgId,ctx.memberId,'SHIFT_OPENED',{shiftId:s.id,openingCash:opening});return {success:true,activeShift:publicShift_(s)};}
-async function closeShift_(ctx,d){requirePermission_(ctx,'manageShifts');const s=await sbOne_('shifts','select=*&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&status=eq.OPEN&order=opened_at.desc&limit=1');if(!s)throw new Error('You do not have an open shift.');const counted=moneyNumber_(d.countedCash,'Counted cash'),variance=roundMoney_(counted-Number(s.expected_cash||0)),updated=(await sbPatch_('shifts','id=eq.'+s.id+'&organisation_id=eq.'+ctx.orgId,{counted_cash:counted,variance:variance,status:'CLOSED',closed_at:nowIso_()}))[0];await auditInsert_(ctx.orgId,ctx.memberId,'SHIFT_CLOSED',{shiftId:s.id,variance:variance});return {success:true,activeShift:null,closedSummary:publicShift_(updated)};}
+async function openShift_(ctx,d){
+  requirePermission_(ctx,'manageShifts');
+  const opening=moneyNumber_(d.openingCash||0,'Opening cash');
+  const result=await sbRpc_('mf_open_shift',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_opening_cash:opening});
+  return {success:true,activeShift:publicShift_(result.shift)};
+}
+async function closeShift_(ctx,d){
+  requirePermission_(ctx,'manageShifts');
+  const counted=moneyNumber_(d.countedCash,'Counted cash');
+  const result=await sbRpc_('mf_close_shift',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_counted_cash:counted});
+  return {success:true,activeShift:null,closedSummary:publicShift_(result.shift)};
+}
 
 /* Team */
 async function listMembers_(ctx){requirePermission_(ctx,'manageTeam');return (await sbSelect_('members','select=id,full_name,role,status,created_at,last_login_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc&limit=500')).map(m=>({id:m.id,name:m.full_name,role:roleOut_(m.role),code:'Hidden after issue',status:m.status,createdAt:m.created_at,lastLoginAt:m.last_login_at||null}));}
