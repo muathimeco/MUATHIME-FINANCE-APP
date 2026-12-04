@@ -41,7 +41,7 @@ const HtmlService={createHtmlOutputFromFile:()=>{throw new Error("HTML is served
  */
 'use strict';
 
-const MF = Object.freeze({NAME:'Muathime Finance',VERSION:'3.3.0',HTML_FILE:'index',TIME_ZONE:'Africa/Nairobi',SESSION_HOURS:12,MAX_MEMBERS:500,MAX_PRODUCTS:5000,MAX_ROWS:1000});
+const MF = Object.freeze({NAME:'Muathime Finance',VERSION:'3.4.0',HTML_FILE:'index',TIME_ZONE:'Africa/Nairobi',SESSION_HOURS:12,MAX_MEMBERS:500,MAX_PRODUCTS:5000,MAX_ROWS:1000});
 const MF_ROLES = Object.freeze({CEO:'CEO',ASSISTANT_CEO:'ASSISTANT_CEO',MANAGER:'MANAGER',CASHIER:'CASHIER',STOCK:'STOCK'});
 
 function doGet(){return HtmlService.createHtmlOutputFromFile(MF.HTML_FILE).setTitle(MF.NAME).addMetaTag('viewport','width=device-width, initial-scale=1, viewport-fit=cover');}
