@@ -246,6 +246,8 @@ async function api(sessionToken,action,payload){
   payload=payload||{};action=cleanText_(action,50);const ctx=await requireSession_(sessionToken);
   switch(action){
     case 'bootstrap':return await bootstrap_(ctx);
+    case 'getPaymentSettings':return await getPaymentSettings_(ctx);
+    case 'savePaymentSettings':return await savePaymentSettings_(ctx,payload);
     case 'logout':await sbPatch_('sessions','token_hash=eq.'+enc_(ctx.tokenHash),{status:'REVOKED',ended_at:nowIso_()});return {success:true};
     case 'saveProduct':return await saveProduct_(ctx,payload);
     case 'deleteProduct':return await deleteProduct_(ctx,payload);
@@ -284,6 +286,67 @@ async function api(sessionToken,action,payload){
     case 'dailyCloseSummary':return await dailyCloseSummary_(ctx);
     default:throw new Error('Unknown application action: '+action);
   }
+}
+
+/* Owner-managed payment details. Provider secrets are deliberately not stored in this table. */
+async function getPaymentSettings_(ctx){
+  if(ctx.role!=='CEO')throw new Error('Only the organisation owner can manage payment details.');
+  const row=await sbOne_('organisation_payment_settings','select=*&organisation_id=eq.'+enc_(ctx.orgId));
+  return {success:true,settings:row?{
+    businessName:row.business_name||'',
+    paymentType:row.payment_type||'PAYBILL',
+    paybillNumber:row.paybill_number||'',
+    tillNumber:row.till_number||'',
+    accountReference:row.account_reference||'',
+    customerInstructions:row.customer_instructions||'',
+    receiveEnabled:Boolean(row.receive_enabled),
+    payoutShortcode:row.payout_shortcode||'',
+    payoutEnabled:Boolean(row.payout_enabled),
+    payoutEnvironment:row.payout_environment||'sandbox'
+  }:{
+    businessName:ctx.org.organisation_name||'',
+    paymentType:'PAYBILL',paybillNumber:'',tillNumber:'',accountReference:'',
+    customerInstructions:'',receiveEnabled:false,payoutShortcode:'',
+    payoutEnabled:false,payoutEnvironment:'sandbox'
+  }};
+}
+async function savePaymentSettings_(ctx,d){
+  if(ctx.role!=='CEO')throw new Error('Only the organisation owner can manage payment details.');
+  d=d||{};
+  const businessName=cleanText_(d.businessName,100);
+  const paymentType=cleanText_(d.paymentType,12).toUpperCase();
+  const paybillNumber=cleanText_(d.paybillNumber,20).replace(/\\s+/g,'');
+  const tillNumber=cleanText_(d.tillNumber,20).replace(/\\s+/g,'');
+  const accountReference=cleanText_(d.accountReference,40);
+  const customerInstructions=cleanText_(d.customerInstructions,250);
+  const receiveEnabled=Boolean(d.receiveEnabled);
+  const payoutShortcode=cleanText_(d.payoutShortcode,20).replace(/\\s+/g,'');
+  const payoutEnvironment=cleanText_(d.payoutEnvironment,12).toLowerCase();
+  if(!businessName)throw new Error('Enter the business or account name customers should see.');
+  if(!['PAYBILL','TILL'].includes(paymentType))throw new Error('Choose Paybill or Till.');
+  if(receiveEnabled){
+    const activeNumber=paymentType==='PAYBILL'?paybillNumber:tillNumber;
+    if(!/^\\d{5,10}$/.test(activeNumber))throw new Error('Enter a valid 5–10 digit '+(paymentType==='PAYBILL'?'Paybill':'Till')+' number.');
+  }
+  if(paybillNumber&&!/^\\d{5,10}$/.test(paybillNumber))throw new Error('Paybill number must contain 5–10 digits.');
+  if(tillNumber&&!/^\\d{5,10}$/.test(tillNumber))throw new Error('Till number must contain 5–10 digits.');
+  if(payoutShortcode&&!/^\\d{5,10}$/.test(payoutShortcode))throw new Error('Payout shortcode must contain 5–10 digits.');
+  if(!['sandbox','production'].includes(payoutEnvironment))throw new Error('Choose a valid M-Pesa environment.');
+  const data={
+    organisation_id:ctx.orgId,business_name:businessName,payment_type:paymentType,
+    paybill_number:paybillNumber,till_number:tillNumber,account_reference:accountReference,
+    customer_instructions:customerInstructions,receive_enabled:receiveEnabled,
+    payout_shortcode:payoutShortcode,payout_environment:payoutEnvironment,
+    payout_enabled:false,updated_at:nowIso_()
+  };
+  const existing=await sbOne_('organisation_payment_settings','select=organisation_id&organisation_id=eq.'+enc_(ctx.orgId));
+  if(existing)await sbPatch_('organisation_payment_settings','organisation_id=eq.'+enc_(ctx.orgId),data);
+  else await sbInsert_('organisation_payment_settings',data);
+  await auditInsert_(ctx.orgId,ctx.memberId,'PAYMENT_SETTINGS_UPDATED',{
+    paymentType:paymentType,receiveEnabled:receiveEnabled,
+    payoutShortcodeConfigured:Boolean(payoutShortcode),payoutEnabled:false
+  });
+  return {success:true,message:'Payment details saved. Receiving details are for customer instructions; automatic M-Pesa transfers are not connected yet.'};
 }
 
 /* Authentication, tenant boundary and roles */
