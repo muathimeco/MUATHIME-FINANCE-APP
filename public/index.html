@@ -3344,6 +3344,7 @@ html[data-mf-theme="dark"] select option {
         $("paymentInputs").innerHTML += `<label>M-Pesa confirmation code</label><input id="mpesaCode" maxlength="30" placeholder="e.g. QAB12CD34">`;
       }
       $("paymentInputs").innerHTML += `<p id="changeText" class="orange"></p>`;
+      $("paymentInputs").innerHTML += `<p class="tiny">Payment methods are recorded for bookkeeping. This version does not initiate M-Pesa STK Push or automatically verify M-Pesa/card payments.</p>`;
       calculateChange();
     }
 
@@ -3644,7 +3645,7 @@ html[data-mf-theme="dark"] select option {
             <div><label>Payment method</label><select id="expenseMethod" onchange="toggleExpenseMpesa()">
               <option>Cash</option><option>M-Pesa</option><option>Airtel Money</option><option>Card</option>
             </select></div>
-            <div id="expenseMpesaWrap" class="hidden"><label>M-Pesa confirmation code</label><input id="expenseMpesaCode" maxlength="30" placeholder="e.g. QAB12CD34"></div>
+            <div id="expenseMpesaWrap" class="hidden"><label>M-Pesa confirmation code</label><input id="expenseMpesaCode" maxlength="30" placeholder="e.g. QAB12CD34"></div><p class="tiny">Payment is recorded for bookkeeping only; M-Pesa and card payments are not automatically processed or verified.</p>
             <div class="span-two"><label>Description / reference</label><input id="expenseNote"></div>
           </div>
           <button id="saveExpenseButton" class="btn full" onclick="submitExpense()">Save expense</button>
