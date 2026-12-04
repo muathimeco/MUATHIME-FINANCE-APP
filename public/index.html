@@ -4730,12 +4730,11 @@ async function receivePurchaseOrderUi(id){
         .then(function (result) {
           state.user = result.user;
           state.organisation = result.organisation;
-          try {
-            const paired = await callServer("listPairedDevices");
+          callServer("listPairedDevices").then(function(paired){
             state.pairedDevices = Array.isArray(paired.devices) ? paired.devices : [];
             state.customerDisplayIds = state.pairedDevices.filter(d => d.accessMode === "display" && d.status === "ACTIVE" && new Date(d.expiresAt).getTime() > Date.now()).map(d => d.id);
             state.customerDisplayId = state.customerDisplayIds.length ? state.customerDisplayIds[state.customerDisplayIds.length - 1] : "";
-          } catch (_) {}
+          }).catch(function(){});
           state.statistics = result.statistics || {};
           state.dailySummary = result.dailySummary || null;
           state.products = result.products || [];
