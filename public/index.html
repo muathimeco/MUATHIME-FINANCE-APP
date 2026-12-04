@@ -2079,6 +2079,25 @@ body.dark .auth-card{background:#12242b!important;border-color:#29434a!important
       }
     }
 
+  
+    /* MUATHIME STRICT THEME TEXT CONTRAST
+       Light mode: all interface text is black.
+       Dark mode: all interface text is white. */
+    body:not(.dark) *,
+    body:not(.dark) *::before,
+    body:not(.dark) *::after {
+      color: #000000 !important;
+    }
+    body.dark *,
+    body.dark *::before,
+    body.dark *::after {
+      color: #ffffff !important;
+    }
+    body:not(.dark) input::placeholder,
+    body:not(.dark) textarea::placeholder { color: #000000 !important; opacity: 1 !important; }
+    body.dark input::placeholder,
+    body.dark textarea::placeholder { color: #ffffff !important; opacity: 1 !important; }
+
   </style>
 <script>
 (function () {
