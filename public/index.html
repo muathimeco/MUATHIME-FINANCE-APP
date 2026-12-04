@@ -1546,6 +1546,91 @@ body.dark .auth-card{background:#12242b!important;border-color:#29434a!important
       font-size: 13px !important;
     }
 
+  
+    /* Extra-large high-contrast typography pass: prioritize legibility at a distance. */
+    .auth-content label:not(.remember-row) {
+      font-size: 15px !important;
+      line-height: 1.45 !important;
+      font-weight: 900 !important;
+      letter-spacing: .035em !important;
+    }
+    .auth-content input:not([type="checkbox"]),
+    .auth-content select,
+    .auth-content textarea {
+      min-height: 60px !important;
+      font-size: 18px !important;
+      font-weight: 700 !important;
+    }
+    .auth-content input::placeholder,
+    .auth-content textarea::placeholder {
+      font-size: 15px !important;
+      font-weight: 650 !important;
+    }
+    .auth-content .tiny,
+    .auth-content .muted,
+    .auth-content .auth-footnote,
+    .auth-content .category small,
+    .auth-content .connection-card,
+    .auth-content .recovery-panel p {
+      font-size: 14px !important;
+      line-height: 1.6 !important;
+      font-weight: 600 !important;
+    }
+    .auth-content .remember-row,
+    .auth-content .tab,
+    .auth-content .recovery-link {
+      font-size: 15px !important;
+      font-weight: 850 !important;
+    }
+    .auth-content .btn {
+      min-height: 60px !important;
+      font-size: 17px !important;
+      font-weight: 900 !important;
+    }
+    body:not(.dark) .muted,
+    body:not(.dark) .tiny,
+    body:not(.dark) .optional-label,
+    body:not(.dark) .auth-topline,
+    body:not(.dark) .auth-content label:not(.remember-row) {
+      color: #30251b !important;
+    }
+    body.dark .muted,
+    body.dark .tiny,
+    body.dark .optional-label,
+    body.dark .auth-topline,
+    body.dark .auth-content label:not(.remember-row) {
+      color: #fff2e3 !important;
+    }
+    body label {
+      font-size: 14px !important;
+      font-weight: 850 !important;
+    }
+    body input:not([type="checkbox"]):not([type="radio"]),
+    body select,
+    body textarea {
+      font-size: 16px !important;
+      font-weight: 650 !important;
+      min-height: 50px;
+    }
+    body input::placeholder,
+    body textarea::placeholder {
+      font-size: 14px !important;
+      font-weight: 600 !important;
+    }
+    body .tiny {
+      font-size: 14px !important;
+      line-height: 1.55 !important;
+      font-weight: 600 !important;
+    }
+    body:not(.dark) .muted,
+    body:not(.dark) .tiny {
+      color: #30251b !important;
+    }
+    body.dark .muted,
+    body.dark .tiny {
+      color: #fff2e3 !important;
+    }
+
   </style>
 <script>
 (function () {
