@@ -3145,13 +3145,13 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     async function copyCustomerDisplayLink(){try{await navigator.clipboard.writeText(state.customerDisplayLink);notify('Display link copied.');}catch(_){notify('Copy is unavailable. Use the link shown on screen.');}}
     async function syncCustomerDisplay(){
-      const show=Boolean($("showCustomerPaymentDetails")&&$("showCustomerPaymentDetails").checked),method=$("saleMethod")?$("saleMethod").value:'',payments=[];
+      const show=Boolean($("showCustomerPaymentDetails")?$("showCustomerPaymentDetails").checked:readAppPreferences().showPaymentDetails),method=$("saleMethod")?$("saleMethod").value:'',payments=[];
       if(show&&method){if(method.indexOf(' + ')!==-1){payments.push({method:'Cash',amount:Number($("cashPart")&&$("cashPart").value||0)},{method:method.split(' + ')[1],amount:Number($("otherPart")&&$("otherPart").value||0)});}else{payments.push({method:method,amount:saleTotal()});}}
       const local=$("localCustomerDisplay");
       if(local){local.classList.toggle("hidden",!state.localCustomerViewOpen);}
       if(local&&state.localCustomerViewOpen){const items=Array.isArray(state.saleItems)?state.saleItems:[];local.innerHTML='<div class="local-customer-heading">CUSTOMER VIEW</div><div class="local-customer-total">'+formatMoney(saleTotal())+'</div>'+(items.length?items.map(x=>'<div class="settings-device-row"><span>'+escapeHtml(x.name)+' × '+Number(x.qty)+'</span><strong>'+formatMoney(Number(x.price)*Number(x.qty))+'</strong></div>').join(""):'<p class="muted">Items added to the basket will appear here.</p>');}
       const ids=Array.from(new Set([...(Array.isArray(state.customerDisplayIds)?state.customerDisplayIds:[]),state.customerDisplayId].filter(Boolean)));
-      if(!ids.length||!state.token||!$("saleBasket"))return;
+      if(!ids.length||!state.token)return;
       const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:state.saleItems.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments}).catch(function(){return null;});};
       await Promise.all(ids.map(payloadFor));
     }
@@ -3277,6 +3277,7 @@ html[data-mf-theme="dark"] #authentication .muted {
         if(mode==="display"){
           state.customerDisplayIds=Array.from(new Set([...(state.customerDisplayIds||[]),r.deviceId]));
           state.customerDisplayId=r.deviceId;
+          await syncCustomerDisplay();
         }
         await loadPairedDevices(false);renderPage();notify("Device pairing code created.");
       }catch(e){notify(e.message,true);}
