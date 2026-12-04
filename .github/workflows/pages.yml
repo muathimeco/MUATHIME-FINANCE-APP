@@ -105,6 +105,26 @@ jobs:
               raise SystemExit("API POST smoke test returned an unexpected response.")
           print("API POST routing and unauthenticated session rejection passed; no business data was changed.")
           PY
+          CORS_STATUS="$(curl --silent --show-error -o /tmp/muathime-options.json -D /tmp/muathime-options-headers.txt -w '%{http_code}' -X OPTIONS "$API_URL" -H 'Origin: https://muathimeco.github.io' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type')"
+          if [ "$CORS_STATUS" != "200" ] || ! grep -qi 'Access-Control-Allow-Origin: https://muathimeco.github.io' /tmp/muathime-options-headers.txt; then
+            echo "CORS preflight failed with HTTP $CORS_STATUS"
+            cat /tmp/muathime-options-headers.txt /tmp/muathime-options.json
+            exit 1
+          fi
+          UNKNOWN_STATUS="$(curl --silent --show-error -o /tmp/muathime-unknown.json -w '%{http_code}' -X POST "$API_URL" -H 'Content-Type: text/plain;charset=UTF-8' --data-binary '{"action":"__ci_invalid_action__","payload":{}}')"
+          if [ "$UNKNOWN_STATUS" != "400" ]; then
+            echo "Expected unknown API action to return HTTP 400, received $UNKNOWN_STATUS"
+            cat /tmp/muathime-unknown.json
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("/tmp/muathime-unknown.json").read_text())
+          if data.get("error") != "Unknown API action.":
+              raise SystemExit("Unknown-action guard returned an unexpected response.")
+          print("CORS preflight and unknown-action guard passed.")
+          PY
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
