@@ -1,0 +1,1 @@
+alter table public.customer_displays alter column pair_code drop not null;
