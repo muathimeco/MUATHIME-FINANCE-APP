@@ -177,38 +177,39 @@ async function createCustomerDisplay_(ctx){
  requirePermission_(ctx,'makeSales');
  await sbPatch_('customer_displays','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&access_mode=eq.display&status=eq.ACTIVE',{status:'CLOSED',updated_at:nowIso_()});
  let pairCode='',row=null;
- for(let i=0;i<10;i++){const n=new Uint32Array(1);crypto.getRandomValues(n);pairCode=String(n[0]%1000000).padStart(6,'0');const exists=await sbOne_('customer_displays','select=id&pair_code=eq.'+pairCode+'&status=eq.ACTIVE&limit=1');if(!exists){const token=randomToken_();row=(await sbInsert_('customer_displays',{organisation_id:ctx.orgId,member_id:ctx.memberId,pair_code:pairCode,display_token_hash:hashSecret_(token),expires_at:new Date(Date.now()+28800000).toISOString(),pair_code_expires_at:new Date(Date.now()+300000).toISOString(),display_data:{items:[],total:0,showPaymentDetails:false,payments:[]}}))[0];break;}}
+ for(let i=0;i<10;i++){const n=new Uint32Array(1);crypto.getRandomValues(n);pairCode=String(n[0]%100000000).padStart(8,'0');const exists=await sbOne_('customer_displays','select=id&pair_code=eq.'+pairCode+'&status=eq.ACTIVE&limit=1');if(!exists){const token=randomToken_();row=(await sbInsert_('customer_displays',{organisation_id:ctx.orgId,member_id:ctx.memberId,pair_code:pairCode,display_token_hash:hashSecret_(token),expires_at:new Date(Date.now()+28800000).toISOString(),pair_code_expires_at:new Date(Date.now()+300000).toISOString(),display_data:{items:[],total:0,showPaymentDetails:false,payments:[]}}))[0];break;}}
  if(!row)throw new Error('Could not create a display connection. Try again.');return {success:true,displayId:row.id,pairCode:pairCode,expiresAt:row.expires_at};
 }
 async function createPairedDevice_(ctx,d){
- const accessMode=cleanText_(d.accessMode,20).toLowerCase(),deviceType=cleanText_(d.deviceType,20).toLowerCase(),deviceName=cleanText_(d.deviceName,60);
+ const accessMode=cleanText_(d.accessMode,20).toLowerCase(),deviceType=cleanText_(d.deviceType,20).toLowerCase(),deviceName=cleanText_(d.deviceName,60),durationDays=Number(d.durationDays||30);
  if(!['dashboard','display'].includes(accessMode))throw new Error('Choose dashboard access or display information only.');
  if(!['phone','tablet','monitor','computer','other'].includes(deviceType))throw new Error('Choose a supported device type.');
  if(deviceName.length<2)throw new Error('Give this device a name.');
+ if(!Number.isInteger(durationDays)||![1,7,30,90,180,365,3650].includes(durationDays))throw new Error('Choose a valid device access duration.');
  // Do not create duplicate active connections for the same named device.
  // Treat a repeated add as an already-completed action rather than a crash.
  const duplicate=await sbOne_('customer_displays','select=id&organisation_id=eq.'+enc_(ctx.orgId)+'&member_id=eq.'+enc_(ctx.memberId)+'&device_name=ilike.'+enc_(deviceName)+'&device_type=eq.'+enc_(deviceType)+'&access_mode=eq.'+enc_(accessMode)+'&status=eq.ACTIVE&expires_at=gt.'+enc_(nowIso_())+'&limit=1');
  if(duplicate)throw new Error('Device already added. You do not need to add it again.');
  const ipKey='MF_DEVICE_CREATE_'+ctx.memberId;
- if(!await consumeRateLimit_(ipKey,12,900))throw new Error('Too many device codes created. Wait 15 minutes and try again.');
+ if(!await consumeRateLimit_(ipKey,5,900))throw new Error('Too many device codes created. Wait 15 minutes and try again.');
  let pairCode='',row=null;
  for(let i=0;i<20;i++){
    const n=new Uint32Array(1);crypto.getRandomValues(n);pairCode=String(n[0]%1000000).padStart(6,'0');
    const exists=await sbOne_('customer_displays','select=id&pair_code=eq.'+pairCode+'&status=eq.ACTIVE&limit=1');
    if(exists)continue;
-   const token=randomToken_(),hours=accessMode==='dashboard'?MF.SESSION_HOURS:8,expires=new Date(Date.now()+hours*3600000).toISOString();
+   const token=randomToken_(),expires=new Date(Date.now()+durationDays*86400000).toISOString();
    row=(await sbInsert_('customer_displays',{organisation_id:ctx.orgId,member_id:ctx.memberId,pair_code:pairCode,display_token_hash:hashSecret_(token),expires_at:expires,pair_code_expires_at:new Date(Date.now()+300000).toISOString(),access_mode:accessMode,device_type:deviceType,device_name:deviceName,display_data:{items:[],total:0,showPaymentDetails:false,payments:[]}}))[0];
    break;
  }
  if(!row)throw new Error('Could not generate a unique device code. Please try again.');
- return {success:true,deviceId:row.id,pairCode:pairCode,accessMode:accessMode,deviceName:deviceName,deviceType:deviceType,expiresAt:row.expires_at,pairCodeExpiresAt:row.pair_code_expires_at};
+ return {success:true,deviceId:row.id,pairCode:pairCode,accessMode:accessMode,deviceName:deviceName,deviceType:deviceType,durationDays:durationDays,expiresAt:row.expires_at,pairCodeExpiresAt:row.pair_code_expires_at};
 }
 async function listPairedDevices_(ctx){
  const rows=await sbSelect_('customer_displays','select=id,member_id,device_name,device_type,access_mode,status,expires_at,created_at,paired_at,pair_code,pair_code_expires_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=200');
  const visible=rows.filter(r=>(r.access_mode||'display')==='display'||r.member_id===ctx.memberId);
  const members=await sbSelect_('members','select=id,full_name&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&limit=500');
  const names={};members.forEach(m=>{names[m.id]=m.full_name;});
- return {success:true,devices:visible.map(r=>({id:r.id,name:r.device_name||'Customer display',type:r.device_type||'monitor',accessMode:r.access_mode||'display',status:r.status,expiresAt:r.expires_at,createdAt:r.created_at,pairedAt:r.paired_at,ownerName:names[r.member_id]||'Former team member',canRevoke:r.member_id===ctx.memberId||permissionsFor_(ctx.role).manageTeam,pairingPending:Boolean(r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()>Date.now()),pairingExpired:Boolean(r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()<=Date.now())}))};
+ return {success:true,devices:visible.map(r=>({id:r.id,name:r.device_name||'Customer display',type:r.device_type||'monitor',accessMode:r.access_mode||'display',status:r.status,expiresAt:r.expires_at,createdAt:r.created_at,pairedAt:r.paired_at,ownerName:names[r.member_id]||'Former team member',canRevoke:r.member_id===ctx.memberId||permissionsFor_(ctx.role).manageTeam,pairCode:r.member_id===ctx.memberId&&r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()>Date.now()?r.pair_code:null,pairCodeExpiresAt:r.member_id===ctx.memberId?r.pair_code_expires_at:null,pairingPending:Boolean(r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()>Date.now()),pairingExpired:Boolean(r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()<=Date.now())}))};
 }
 async function revokePairedDevice_(ctx,d){
  const id=cleanText_(d.deviceId,80);
@@ -227,8 +228,8 @@ async function updateCustomerDisplay_(ctx,d){
 }
 async function closeCustomerDisplay_(ctx,d){await sbPatch_('customer_displays','id=eq.'+enc_(cleanText_(d.displayId,80))+'&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&access_mode=eq.display',{status:'CLOSED',updated_at:nowIso_()});return {success:true};}
 async function pairCustomerDisplay_(d,clientIp){
- const code=cleanText_(d.pairCode,6);if(!/^\d{6}$/.test(code))throw new Error('Enter the six-digit pairing code.');
- const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100);if(!await consumeRateLimit_('MF_DISPLAY_PAIR_IP_'+hashSecret_(ip).slice(0,32),20,900))throw new Error('Too many pairing attempts from this network. Wait 15 minutes.');
+ const code=cleanText_(d.pairCode,8);if(!/^(?:\d{6}|\d{8})$/.test(code))throw new Error('Enter the 8-digit pairing code.');
+ const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100);if(!await consumeRateLimit_('MF_DISPLAY_PAIR_IP_'+hashSecret_(ip).slice(0,32),5,900))throw new Error('Too many pairing attempts from this network. Wait 15 minutes.');
  const row=await sbOne_('customer_displays','select=id,organisation_id,member_id,access_mode,expires_at,status&pair_code=eq.'+code+'&status=eq.ACTIVE&pair_code_expires_at=gt.'+enc_(nowIso_())+'&limit=1');if(!row)throw new Error('Pairing code invalid or expired. Ask the cashier for a new code.');
  const token=randomToken_(),tokenHash=hashSecret_(token);
  const paired=await sbRpc_('mf_consume_paired_device_code',{p_pair_code:code,p_token_hash:tokenHash});
