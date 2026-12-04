@@ -2080,78 +2080,85 @@ body.dark .auth-card{background:#12242b!important;border-color:#29434a!important
     }
 
   
-    /* MUATHIME STRICT THEME TEXT CONTRAST
-       Light mode: all interface text is black.
-       Dark mode: all interface text is white. */
-    body:not(.dark) *,
-    body:not(.dark) *::before,
-    body:not(.dark) *::after {
-      color: #000000 !important;
-    }
-    body.dark *,
-    body.dark *::before,
-    body.dark *::after {
-      color: #ffffff !important;
-    }
-    body:not(.dark) input::placeholder,
-    body:not(.dark) textarea::placeholder { color: #000000 !important; opacity: 1 !important; }
-    body.dark input::placeholder,
-    body.dark textarea::placeholder { color: #ffffff !important; opacity: 1 !important; }
-
-  
-    /* MUATHIME GLOBAL TEXT VISIBILITY — HEADER + EVERY APP SCREEN
-       Apply theme colours to every visible text node, including header controls,
-       dynamically rendered panels, labels, table content and form controls. */
-    html body:not(.dark),
-    html body:not(.dark) #application,
-    html body:not(.dark) #application * {
-      color: #000000 !important;
-      -webkit-text-fill-color: #000000 !important;
-    }
-    html body.dark,
-    html body.dark #application,
-    html body.dark #application * {
-      color: #ffffff !important;
-      -webkit-text-fill-color: #ffffff !important;
-    }
-    html body:not(.dark) #application .app-header .header-actions button,
-    html body:not(.dark) #application .app-header .header-actions button *,
-    html body:not(.dark) #application .app-header .global-search input,
-    html body:not(.dark) #application .app-header .global-search input::placeholder,
-    html body:not(.dark) #application .app-header #organisationLabel {
-      color: #000000 !important;
-      -webkit-text-fill-color: #000000 !important;
-      opacity: 1 !important;
-    }
-    html body.dark #application .app-header .header-actions button,
-    html body.dark #application .app-header .header-actions button *,
-    html body.dark #application .app-header .global-search input,
-    html body.dark #application .app-header .global-search input::placeholder,
-    html body.dark #application .app-header #organisationLabel {
-      color: #ffffff !important;
-      -webkit-text-fill-color: #ffffff !important;
-      opacity: 1 !important;
-    }
-    html body:not(.dark) #application .notification-panel *,
-    html body:not(.dark) #application .search-results *,
-    html body:not(.dark) #application .panel *,
-    html body:not(.dark) #application .content * {
-      color: #000000 !important;
-      -webkit-text-fill-color: #000000 !important;
-    }
-    html body.dark #application .notification-panel *,
-    html body.dark #application .search-results *,
-    html body.dark #application .panel *,
-    html body.dark #application .content * {
-      color: #ffffff !important;
-      -webkit-text-fill-color: #ffffff !important;
-    }
-    html body:not(.dark) #application input::placeholder,
-    html body:not(.dark) #application textarea::placeholder { color:#000000 !important; -webkit-text-fill-color:#000000 !important; opacity:1 !important; }
-    html body.dark #application input::placeholder,
-    html body.dark #application textarea::placeholder { color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; opacity:1 !important; }
-    /* Keep status badges legible while retaining their coloured backgrounds. */
-    #application .notification-dot { background:var(--danger) !important; }
+    /* MUATHIME SINGLE SOURCE OF TRUTH — GLOBAL THEME TEXT
+   Theme is mirrored on <html> and <body> so every component uses one state. */
+:root[data-mf-theme="light"] {
+  color-scheme: light;
+  --mf-foreground: #000000;
+  --mf-input-foreground: #000000;
+}
+:root[data-mf-theme="dark"] {
+  color-scheme: dark;
+  --mf-foreground: #ffffff;
+  --mf-input-foreground: #ffffff;
+}
+html[data-mf-theme="light"] body,
+html[data-mf-theme="light"] body *,
+html[data-mf-theme="light"] body *::before,
+html[data-mf-theme="light"] body *::after {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-mf-theme="dark"] body,
+html[data-mf-theme="dark"] body *,
+html[data-mf-theme="dark"] body *::before,
+html[data-mf-theme="dark"] body *::after {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+/* Keep text visible in the header, including Alerts, its counter, Theme and Sign out. */
+html[data-mf-theme="light"] #application #notificationButton,
+html[data-mf-theme="light"] #application #notificationButton *,
+html[data-mf-theme="light"] #application #themeButton,
+html[data-mf-theme="light"] #application #themeButton *,
+html[data-mf-theme="light"] #application #signOutButton,
+html[data-mf-theme="light"] #application #signOutButton *,
+html[data-mf-theme="light"] #application #organisationLabel,
+html[data-mf-theme="light"] #application #globalSearch,
+html[data-mf-theme="light"] #application #globalSearch::placeholder {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  opacity: 1 !important;
+}
+html[data-mf-theme="dark"] #application #notificationButton,
+html[data-mf-theme="dark"] #application #notificationButton *,
+html[data-mf-theme="dark"] #application #themeButton,
+html[data-mf-theme="dark"] #application #themeButton *,
+html[data-mf-theme="dark"] #application #signOutButton,
+html[data-mf-theme="dark"] #application #signOutButton *,
+html[data-mf-theme="dark"] #application #organisationLabel,
+html[data-mf-theme="dark"] #application #globalSearch,
+html[data-mf-theme="dark"] #application #globalSearch::placeholder {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+}
+/* Form values and placeholder text must follow the selected theme too. */
+html[data-mf-theme="light"] input,
+html[data-mf-theme="light"] select,
+html[data-mf-theme="light"] textarea,
+html[data-mf-theme="light"] input::placeholder,
+html[data-mf-theme="light"] textarea::placeholder,
+html[data-mf-theme="light"] select option {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+}
+html[data-mf-theme="dark"] input,
+html[data-mf-theme="dark"] select,
+html[data-mf-theme="dark"] textarea,
+html[data-mf-theme="dark"] input::placeholder,
+html[data-mf-theme="dark"] textarea::placeholder,
+html[data-mf-theme="dark"] select option {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+#application #notificationButton,
+#application #themeButton,
+#application #signOutButton {
+  background-color: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  opacity: 1 !important;
+}
 
   </style>
 <script>
@@ -2255,8 +2262,8 @@ body.dark .auth-card{background:#12242b!important;border-color:#29434a!important
           <div class="global-search"><span class="search-symbol">⌕</span><input id="globalSearch" type="search" placeholder="Search products, people, credits…" autocomplete="off" oninput="runGlobalSearch()" onkeydown="handleGlobalSearchKey(event)"><div id="globalSearchResults" class="search-results hidden"></div></div>
           <div class="header-actions">
             <div class="tool-wrap"><button id="notificationButton" class="btn secondary" onclick="toggleNotifications()" aria-expanded="false">♧ Alerts <span id="notificationBadge" class="notification-dot">0</span></button><div id="notificationPanel" class="notification-panel hidden"></div></div>
-            <button class="btn secondary" onclick="toggleTheme()">◐ Theme</button>
-            <button class="btn secondary" onclick="signOut()">Sign out</button>
+            <button id="themeButton" class="btn secondary" onclick="toggleTheme()">◐ Theme</button>
+            <button id="signOutButton" class="btn secondary" onclick="signOut()">Sign out</button>
           </div>
         </div>
       </header>
@@ -2392,17 +2399,24 @@ body.dark .auth-card{background:#12242b!important;border-color:#29434a!important
       });
     }
 
-    function toggleTheme() {
-      document.body.classList.toggle("dark");
-      localStorage.setItem(
-        "mf_theme",
-        document.body.classList.contains("dark") ? "dark" : "light"
-      );
+    function applyTheme(theme, persist) {
+      const dark = theme === "dark";
+      document.body.classList.toggle("dark", dark);
+      document.documentElement.classList.toggle("dark", dark);
+      document.body.dataset.mfTheme = dark ? "dark" : "light";
+      document.documentElement.dataset.mfTheme = dark ? "dark" : "light";
+      if (persist !== false) {
+        try { localStorage.setItem("mf_theme", dark ? "dark" : "light"); } catch (error) {}
+      }
     }
 
-    if (localStorage.getItem("mf_theme") === "dark") {
-      document.body.classList.add("dark");
+    function toggleTheme() {
+      applyTheme(document.documentElement.dataset.mfTheme === "dark" ? "light" : "dark");
     }
+
+    let savedTheme = "light";
+    try { savedTheme = localStorage.getItem("mf_theme") === "dark" ? "dark" : "light"; } catch (error) {}
+    applyTheme(savedTheme, false);
 
     async function callServer(action, payload) {
       const response = await fetch("https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api", {
