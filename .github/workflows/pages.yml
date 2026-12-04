@@ -152,8 +152,8 @@ jobs:
           sale_payload = source.index("customerPhone: savedCustomerPhone", sale_start)
           if phone_declaration > sale_payload:
               raise SystemExit("Customer phone must be initialized before the sale request.")
-          frontend_actions = set(re.findall(r"callServer\\(\\s*['\\\"]([^'\\\"]+)['\\\"]", source))
-          backend_actions = set(re.findall(r"case\\s+['\\\"]([^'\\\"]+)['\\\"]\\s*:", api))
+          frontend_actions = set(re.findall(r"callServer\(\s*['\"]([^'\"]+)['\"]", source))
+          backend_actions = set(re.findall(r"case\s+['\"]([^'\"]+)['\"]\s*:", api))
           missing_actions = sorted(frontend_actions - backend_actions)
           if missing_actions:
               raise SystemExit("Frontend actions missing backend handlers: " + ", ".join(missing_actions))
