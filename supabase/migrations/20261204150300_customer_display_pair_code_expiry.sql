@@ -1,0 +1,1 @@
+alter table public.customer_displays add column if not exists pair_code_expires_at timestamptz;
