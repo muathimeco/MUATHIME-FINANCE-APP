@@ -139,8 +139,8 @@ jobs:
           if frontend_missing:
               raise SystemExit("Duplicate-submission guard failed; missing: " + ", ".join(frontend_missing))
           # Keep the key high-risk UI and request-order guarantees from regressing.
-          if 'id="addDeviceTopButton"' in source:
-              raise SystemExit("Add Device must remain inside Settings, not the dashboard header.")
+          if 'id="addDeviceTopButton"' in source or "Add a customer display device" in source:
+              raise SystemExit("Device creation controls must remain inside Settings, not the dashboard.")
           if "Devices & access" not in source or 'state.currentPage="settings";buildNavigation();renderPage();' not in source:
               raise SystemExit("Device management must remain available in Settings after pairing.")
           if "The connected-device list could not refresh; use Refresh in Settings." not in source:
