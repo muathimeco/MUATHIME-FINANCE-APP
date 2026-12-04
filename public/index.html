@@ -2299,6 +2299,9 @@ html[data-mf-theme="dark"] select option {
       expenseAttempt: null,
       repaymentBusy: {},
       repaymentAttempts: {},
+      purchaseOrderBusy: false,
+      purchaseOrderAttempt: null,
+      productSaving: false,
       receiptOpen: false,
       saleClientTxId: "",
       barcodeRepeatEnabled: true,
@@ -4058,7 +4061,7 @@ function renderTeam() {
       const products=state.products||[];
       return heading("Suppliers & purchase orders","Keep supplier contacts and record incoming stock.")+
         `<div class="panel"><h3>Add supplier</h3><div class="form-grid"><div><label>Supplier name</label><input id="supplierName" placeholder="Supplier / wholesaler"></div><div><label>Phone</label><input id="supplierPhone" placeholder="Phone number"></div><div><label>Email (optional)</label><input id="supplierEmail" type="email" placeholder="Email"></div></div><button class="btn full" onclick="saveSupplierUi()">Save supplier</button></div>
-        <div class="panel"><h3>Create purchase order</h3>${d.suppliers.length?`<div class="form-grid"><div><label>Supplier</label><select id="poSupplier">${d.suppliers.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="poProduct">${products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("")}</select></div><div><label>Quantity</label><input id="poQty" type="number" min="1" value="1"></div><div><label>Unit cost</label><input id="poCost" type="number" min="0" step=".01" value="0"></div><div><label>Batch / lot number</label><input id="poBatch" placeholder="Optional batch number"></div><div><label>Expiry date</label><input id="poExpiry" type="date"></div></div><button class="btn full" onclick="createPurchaseOrderUi()">Create purchase order</button>`:`<p class="notice">Add a supplier before creating a purchase order.</p>`}</div>
+        <div class="panel"><h3>Create purchase order</h3>${d.suppliers.length?`<div class="form-grid"><div><label>Supplier</label><select id="poSupplier">${d.suppliers.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="poProduct">${products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("")}</select></div><div><label>Quantity</label><input id="poQty" type="number" min="1" value="1"></div><div><label>Unit cost</label><input id="poCost" type="number" min="0" step=".01" value="0"></div><div><label>Batch / lot number</label><input id="poBatch" placeholder="Optional batch number"></div><div><label>Expiry date</label><input id="poExpiry" type="date"></div></div><button id="createPurchaseOrderButton" class="btn full" onclick="createPurchaseOrderUi()">Create purchase order</button>`:`<p class="notice">Add a supplier before creating a purchase order.</p>`}</div>
         <div class="panel"><h3>Suppliers</h3>${d.suppliers.length?`<div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th></tr></thead><tbody>${d.suppliers.map(s=>`<tr><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.phone)}</td><td>${escapeHtml(s.email)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No suppliers yet.</div>`}</div>
         <div class="panel"><h3>Purchase orders</h3>${d.orders.length?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Status</th><th>Total</th><th>Action</th></tr></thead><tbody>${d.orders.map(o=>`<tr><td>${escapeHtml(o.number)}</td><td>${escapeHtml(o.status)}</td><td>${formatMoney(o.total)}</td><td>${o.status==="RECEIVED"?"Received":`<button class="btn secondary" onclick="receivePurchaseOrderUi('${o.id}')">Receive stock</button>`}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No purchase orders yet.</div>`}</div>`;
     }
@@ -4068,10 +4071,32 @@ function renderTeam() {
       catch(e){notify(e.message,true);}
     }
     async function createPurchaseOrderUi(){
-      try{state.supplierData=await callServer("createPurchaseOrder",{supplierId:$("poSupplier").value,productId:$("poProduct").value,quantity:$("poQty").value,unitCost:$("poCost").value,batchNumber:$("poBatch")?$("poBatch").value:"",expiryDate:$("poExpiry")?$("poExpiry").value:""});renderPage();notify("Purchase order created.");}
-      catch(e){notify(e.message,true);}
+      if(state.purchaseOrderBusy)return;
+      const payload={
+        supplierId:$("poSupplier").value,productId:$("poProduct").value,
+        quantity:$("poQty").value,unitCost:$("poCost").value,
+        batchNumber:$("poBatch")?$("poBatch").value:"",
+        expiryDate:$("poExpiry")?$("poExpiry").value:""
+      };
+      const fingerprint=JSON.stringify(payload);
+      if(!state.purchaseOrderAttempt||state.purchaseOrderAttempt.fingerprint!==fingerprint){
+        const id=window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
+        state.purchaseOrderAttempt={fingerprint:fingerprint,clientTxId:"PO-"+id};
+      }
+      state.purchaseOrderBusy=true;
+      const button=$("createPurchaseOrderButton");
+      if(button){button.disabled=true;button.textContent="Creating order…";}
+      try{
+        state.supplierData=await callServer("createPurchaseOrder",Object.assign({},payload,{clientTxId:state.purchaseOrderAttempt.clientTxId}));
+        state.purchaseOrderAttempt=null;
+        renderPage();notify("Purchase order created.");
+      }catch(e){notify(e.message,true);}
+      finally{
+        state.purchaseOrderBusy=false;
+        if(button&&button.isConnected){button.disabled=false;button.textContent="Create purchase order";}
+      }
     }
-    async function receivePurchaseOrderUi(id){
+async function receivePurchaseOrderUi(id){
       if(!confirm("Receive this order and add its quantity to inventory?"))return;
       try{const r=await callServer("receivePurchaseOrder",{orderId:id});state.supplierData={suppliers:r.suppliers,orders:r.orders};if(r.products)state.products=r.products;renderPage();notify("Stock received and inventory updated.");}
       catch(e){notify(e.message,true);}
