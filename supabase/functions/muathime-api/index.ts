@@ -133,7 +133,7 @@ async function sendSecureEmail_(to,subject,body){
  const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:EMAIL_FROM,to:[to],subject,text:body})});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||"Email delivery failed. Check the verified sender address.");return j;
 }
-function newEmailOtp_(){return String(Math.floor(Math.random()*1000000)).padStart(6,'0');}
+function newEmailOtp_(){const n=new Uint32Array(1);crypto.getRandomValues(n);return String(n[0]%1000000).padStart(6,'0');}
 async function createEmailOtp_(memberId,email,purpose){
  const otp=newEmailOtp_(),expires=new Date(Date.now()+600000).toISOString();
  await sbPatch_('member_email_otps','member_id=eq.'+enc_(memberId)+'&purpose=eq.'+purpose+'&consumed_at=is.null',{consumed_at:nowIso_()});
@@ -177,7 +177,7 @@ async function createCustomerDisplay_(ctx){
  requirePermission_(ctx,'makeSales');
  await sbPatch_('customer_displays','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&status=eq.ACTIVE',{status:'CLOSED',updated_at:nowIso_()});
  let pairCode='',row=null;
- for(let i=0;i<10;i++){pairCode=String(Math.floor(Math.random()*1000000)).padStart(6,'0');const exists=await sbOne_('customer_displays','select=id&pair_code=eq.'+pairCode+'&status=eq.ACTIVE&limit=1');if(!exists){const token=randomToken_();row=(await sbInsert_('customer_displays',{organisation_id:ctx.orgId,member_id:ctx.memberId,pair_code:pairCode,display_token_hash:hashSecret_(token),expires_at:new Date(Date.now()+28800000).toISOString(),display_data:{items:[],total:0,showPaymentDetails:false,payments:[]}}))[0];break;}}
+ for(let i=0;i<10;i++){const n=new Uint32Array(1);crypto.getRandomValues(n);pairCode=String(n[0]%1000000).padStart(6,'0');const exists=await sbOne_('customer_displays','select=id&pair_code=eq.'+pairCode+'&status=eq.ACTIVE&limit=1');if(!exists){const token=randomToken_();row=(await sbInsert_('customer_displays',{organisation_id:ctx.orgId,member_id:ctx.memberId,pair_code:pairCode,display_token_hash:hashSecret_(token),expires_at:new Date(Date.now()+28800000).toISOString(),pair_code_expires_at:new Date(Date.now()+300000).toISOString(),display_data:{items:[],total:0,showPaymentDetails:false,payments:[]}}))[0];break;}}
  if(!row)throw new Error('Could not create a display connection. Try again.');return {success:true,displayId:row.id,pairCode:pairCode,expiresAt:row.expires_at};
 }
 async function updateCustomerDisplay_(ctx,d){
@@ -187,10 +187,10 @@ async function updateCustomerDisplay_(ctx,d){
  await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId,{display_data:{items,total,showPaymentDetails:show,payments},updated_at:nowIso_()});return {success:true,total};
 }
 async function closeCustomerDisplay_(ctx,d){await sbPatch_('customer_displays','id=eq.'+enc_(cleanText_(d.displayId,80))+'&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId,{status:'CLOSED',updated_at:nowIso_()});return {success:true};}
-async function pairCustomerDisplay_(d){
+async function pairCustomerDisplay_(d,clientIp){
  const code=cleanText_(d.pairCode,6);if(!/^\d{6}$/.test(code))throw new Error('Enter the six-digit pairing code.');
- if(!await consumeRateLimit_('MF_DISPLAY_PAIR_'+hashSecret_(code).slice(0,32),10,900))throw new Error('Too many pairing attempts. Wait 15 minutes.');
- const row=await sbOne_('customer_displays','select=id,expires_at,status&pair_code=eq.'+code+'&status=eq.ACTIVE&expires_at=gt.'+enc_(nowIso_())+'&limit=1');if(!row)throw new Error('Pairing code invalid or expired. Ask the cashier for a new code.');
+ const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100);if(!await consumeRateLimit_('MF_DISPLAY_PAIR_IP_'+hashSecret_(ip).slice(0,32),20,900))throw new Error('Too many pairing attempts from this network. Wait 15 minutes.');
+ const row=await sbOne_('customer_displays','select=id,expires_at,status&pair_code=eq.'+code+'&status=eq.ACTIVE&pair_code_expires_at=gt.'+enc_(nowIso_())+'&limit=1');if(!row)throw new Error('Pairing code invalid or expired. Ask the cashier for a new code.');
  const token=randomToken_();await sbPatch_('customer_displays','id=eq.'+row.id,{display_token_hash:hashSecret_(token),pair_code:null,updated_at:nowIso_()});return {success:true,displayToken:token};
 }
 async function readCustomerDisplay_(d){
@@ -633,7 +633,7 @@ Deno.serve(async req=>{
   else if(body.action==="recoverCeoCode")result=await recoverCeoCode(body.payload||{});
   else if(body.action==="requestCodeRecovery")result=await requestCodeRecovery_(body.payload||{});
   else if(body.action==="verifyCodeRecovery")result=await verifyCodeRecovery_(body.payload||{});
-  else if(body.action==="pairCustomerDisplay")result=await pairCustomerDisplay_(body.payload||{});
+  else if(body.action==="pairCustomerDisplay")result=await pairCustomerDisplay_(body.payload||{},req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")||"unknown");
   else if(body.action==="readCustomerDisplay")result=await readCustomerDisplay_(body.payload||{});
   else if(body.action==="loginWithCode"){const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")||"unknown";result=await loginWithCode(body.payload,clientIp);}
   else if(body.action==="api")result=await api(body.token,body.apiAction,body.payload||{});
