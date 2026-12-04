@@ -192,7 +192,7 @@ async function createPairedDevice_(ctx,d){
    const n=new Uint32Array(1);crypto.getRandomValues(n);pairCode=String(n[0]%1000000).padStart(6,'0');
    const exists=await sbOne_('customer_displays','select=id&pair_code=eq.'+pairCode+'&status=eq.ACTIVE&limit=1');
    if(exists)continue;
-   const token=randomToken_(),expires=new Date(Date.now()+MF.SESSION_HOURS*3600000).toISOString();
+   const token=randomToken_(),hours=accessMode==='dashboard'?MF.SESSION_HOURS:8,expires=new Date(Date.now()+hours*3600000).toISOString();
    row=(await sbInsert_('customer_displays',{organisation_id:ctx.orgId,member_id:ctx.memberId,pair_code:pairCode,display_token_hash:hashSecret_(token),expires_at:expires,pair_code_expires_at:new Date(Date.now()+300000).toISOString(),access_mode:accessMode,device_type:deviceType,device_name:deviceName,display_data:{items:[],total:0,showPaymentDetails:false,payments:[]}}))[0];
    break;
  }
@@ -223,14 +223,9 @@ async function pairCustomerDisplay_(d,clientIp){
  const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100);if(!await consumeRateLimit_('MF_DISPLAY_PAIR_IP_'+hashSecret_(ip).slice(0,32),20,900))throw new Error('Too many pairing attempts from this network. Wait 15 minutes.');
  const row=await sbOne_('customer_displays','select=id,organisation_id,member_id,access_mode,expires_at,status&pair_code=eq.'+code+'&status=eq.ACTIVE&pair_code_expires_at=gt.'+enc_(nowIso_())+'&limit=1');if(!row)throw new Error('Pairing code invalid or expired. Ask the cashier for a new code.');
  const token=randomToken_(),tokenHash=hashSecret_(token);
- const org=await sbOne_('organisations','select=id&id=eq.'+row.organisation_id+'&status=eq.ACTIVE');
- const member=await sbOne_('members','select=id&id=eq.'+row.member_id+'&organisation_id=eq.'+row.organisation_id+'&status=eq.ACTIVE');
- if(!org||!member)throw new Error('The account connected to this code is no longer active.');
- await sbPatch_('customer_displays','id=eq.'+row.id,{display_token_hash:tokenHash,pair_code:null,updated_at:nowIso_()});
- if(row.access_mode==='dashboard'){
-   await sbInsert_('sessions',{token_hash:tokenHash,organisation_id:row.organisation_id,member_id:row.member_id,status:'ACTIVE',expires_at:row.expires_at});
-   return {success:true,accessMode:'dashboard',sessionToken:token,expiresAt:row.expires_at};
- }
+ const paired=await sbRpc_('mf_consume_paired_device_code',{p_pair_code:code,p_token_hash:tokenHash});
+ if(!paired||!paired.access_mode)throw new Error('Pairing code could not be used. Ask the dashboard for a new code.');
+ if(paired.access_mode==='dashboard')return {success:true,accessMode:'dashboard',sessionToken:token,expiresAt:paired.expires_at};
  return {success:true,accessMode:'display',displayToken:token};
 }
 async function readCustomerDisplay_(d){
