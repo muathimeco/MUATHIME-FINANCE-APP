@@ -515,13 +515,32 @@ function apiResponse(body,status,origin){
   "Vary":"Origin"
  }});
 }
+async function readJsonBody_(req,maxBytes){
+ const declared=Number(req.headers.get("content-length")||0);
+ if(Number.isFinite(declared)&&declared>maxBytes)throw new Error("Request body is too large.");
+ const reader=req.body&&req.body.getReader?req.body.getReader():null;
+ if(!reader)throw new Error("Request body is missing.");
+ const chunks=[];let total=0;
+ while(true){
+  const part=await reader.read();
+  if(part.done)break;
+  total+=part.value.byteLength;
+  if(total>maxBytes){try{await reader.cancel();}catch(_){}throw new Error("Request body is too large.");}
+  chunks.push(part.value);
+ }
+ const bytes=new Uint8Array(total);let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ try{return JSON.parse(new TextDecoder().decode(bytes));}
+ catch(_){throw new Error("Request body must contain valid JSON.");}
+}
+
 Deno.serve(async req=>{
  const origin=req.headers.get("Origin");
  if(req.method==="OPTIONS")return apiResponse({ok:true},200,origin);
  if(req.method==="GET")return apiResponse({ok:true,service:"muathime-api",version:MF.VERSION,configured:Boolean(APP_URL&&APP_KEY&&APP_PEPPER),missing:[!APP_URL?"SUPABASE_URL":null,!APP_KEY?"SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)":null,!APP_PEPPER?"MUATHIME_CODE_PEPPER":null].filter(Boolean)},200,origin);
  if(req.method!=="POST")return apiResponse({error:"Method not allowed."},405,origin);
  if(!APP_URL||!APP_KEY||!APP_PEPPER)return apiResponse({error:"Finance API is not configured. Add the missing Edge Function secrets shown by the health check."},503,origin);
- try{const body=await req.json();let result;
+ try{const body=await readJsonBody_(req,1048576);let result;
   if(body.action==="registerOrganisation"){const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")||"unknown";result=await registerOrganisation(body.payload||{},clientIp);}
   else if(body.action==="recoverCeoCode")result=await recoverCeoCode(body.payload||{});
   else if(body.action==="loginWithCode"){const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")||"unknown";result=await loginWithCode(body.payload,clientIp);}
@@ -531,7 +550,8 @@ Deno.serve(async req=>{
  }catch(error){
   const message=error instanceof Error?error.message:"Request failed.";
   let status=400;
-  if(/too many|rate limit|wait 15 minutes|wait 30 seconds/i.test(message))status=429;
+  if(/too large/i.test(message))status=413;
+  else if(/too many|rate limit|wait 15 minutes|wait 30 seconds/i.test(message))status=429;
   else if(/permission|not allowed|forbidden/i.test(message))status=403;
   else if(/session has expired|access code was not found|inactive|unauthorized/i.test(message))status=401;
   else if(/not found|does not exist/i.test(message))status=404;
