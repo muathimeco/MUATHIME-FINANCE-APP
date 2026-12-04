@@ -2339,7 +2339,7 @@ html[data-mf-theme="dark"] #authentication .muted {
     .settings-info-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border,#ddd)}
     .settings-info-row span{color:var(--muted,#777)}
     .header-actions #settingsTopButton{font-weight:800}
-    .header-actions #settingsTopButton:focus-visible,.header-actions #addDeviceTopButton:focus-visible{outline:3px solid #e99a4e;outline-offset:2px}
+    .header-actions #settingsTopButton:focus-visible{outline:3px solid #e99a4e;outline-offset:2px}
     .device-login-toggle{margin-top:12px}
     .device-login-panel{margin-top:12px}
     html[data-mf-theme="dark"] .settings-section-icon,html[data-mf-theme="dark"] .paired-device-icon{background:#382e25;color:#ffe0bd}
@@ -2555,8 +2555,7 @@ html[data-mf-theme="dark"] #authentication .muted {
           <div class="global-search"><span class="search-symbol">⌕</span><input id="globalSearch" type="search" placeholder="Search products, people, credits…" autocomplete="off" oninput="runGlobalSearch()" onkeydown="handleGlobalSearchKey(event)"><div id="globalSearchResults" class="search-results hidden"></div></div>
           <div class="header-actions">
             <div class="tool-wrap"><button id="notificationButton" class="btn secondary" onclick="toggleNotifications()" aria-expanded="false">♧ Alerts <span id="notificationBadge" class="notification-dot">0</span></button><div id="notificationPanel" class="notification-panel hidden"></div></div>
-            <button id="addDeviceTopButton" class="btn secondary" onclick="openAddDeviceSettings()">＋ Add device</button>
-            <button id="settingsTopButton" class="btn secondary" onclick="navigate('settings')" aria-label="Open settings">⚙ Settings</button>
+                  <button id="settingsTopButton" class="btn secondary" onclick="navigate('settings')" aria-label="Open settings">⚙ Settings</button>
             <button id="themeButton" class="btn secondary" onclick="toggleTheme()">◐ Theme</button>
             <button id="signOutButton" class="btn secondary" onclick="signOut()">Sign out</button>
           </div>
@@ -3468,7 +3467,7 @@ html[data-mf-theme="dark"] #authentication .muted {
           state.customerDisplayId=r.deviceId;
           await syncCustomerDisplay();
         }
-        await loadPairedDevices(false);state.currentPage="overview";buildNavigation();renderPage();notify("Device code is ready on your dashboard.");
+        await loadPairedDevices(false);state.currentPage="settings";buildNavigation();renderPage();notify("Device code is ready in Settings.");
       }catch(e){
         const message=String(e&&e.message||e||"");
         if(/already added|duplicate device|reading ['"]length['"]|reading length/i.test(message)){
