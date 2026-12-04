@@ -2183,6 +2183,93 @@ html[data-mf-theme="dark"] select option {
     .customer-display-page,.customer-display-page *{color:#171717!important}
     .customer-display-page .customer-display-brand span,.customer-display-page .customer-display-item small,.customer-display-page .customer-display-footer{color:#777!important}
     .customer-display-page .muted{color:#6c665f!important}
+
+/* Accessible dark-mode controls and error feedback.
+   The global theme rule sets white text by default; these semantic controls
+   intentionally restore contrasting foreground/background pairs. */
+html[data-mf-theme="dark"] #authentication .tabs .tab {
+  background:#302820 !important;
+  color:#f7efe5 !important;
+  -webkit-text-fill-color:#f7efe5 !important;
+  border:1px solid #5a4533 !important;
+}
+html[data-mf-theme="dark"] #authentication .tabs .tab.active {
+  background:#f0a04a !important;
+  color:#21160c !important;
+  -webkit-text-fill-color:#21160c !important;
+  border-color:#f0a04a !important;
+  box-shadow:0 5px 16px rgba(240,160,74,.22);
+}
+html[data-mf-theme="dark"] #authentication .auth-submit {
+  background:#d98232 !important;
+  color:#1d130a !important;
+  -webkit-text-fill-color:#1d130a !important;
+  border:1px solid #e99a4e !important;
+  box-shadow:0 7px 18px rgba(0,0,0,.24);
+}
+html[data-mf-theme="dark"] #authentication .auth-submit *,
+html[data-mf-theme="dark"] #authentication .auth-submit span {
+  color:#1d130a !important;
+  -webkit-text-fill-color:#1d130a !important;
+}
+html[data-mf-theme="light"] #authentication .tabs .tab.active {
+  background:#26211c !important;
+  color:#ffffff !important;
+  -webkit-text-fill-color:#ffffff !important;
+}
+html[data-mf-theme="light"] #authentication .auth-submit {
+  background:#e88937 !important;
+  color:#20150c !important;
+  -webkit-text-fill-color:#20150c !important;
+}
+html[data-mf-theme="light"] #authentication .auth-submit *,
+html[data-mf-theme="light"] #authentication .auth-submit span {
+  color:#20150c !important;
+  -webkit-text-fill-color:#20150c !important;
+}
+/* Error text is never plain white on a pale surface in dark mode. */
+html[data-mf-theme="dark"] .toast.error,
+html[data-mf-theme="dark"] [role="alert"],
+html[data-mf-theme="dark"] .error-message,
+html[data-mf-theme="dark"] .field-error,
+html[data-mf-theme="dark"] .form-error,
+html[data-mf-theme="dark"] .validation-error,
+html[data-mf-theme="dark"] .display-error {
+  background:#4a211f !important;
+  color:#ffd9d6 !important;
+  -webkit-text-fill-color:#ffd9d6 !important;
+  border:1px solid #a94d46 !important;
+}
+html[data-mf-theme="dark"] .notice.error,
+html[data-mf-theme="dark"] .notice.is-error,
+html[data-mf-theme="dark"] .panel.error {
+  background:#3b211f !important;
+  color:#ffd9d6 !important;
+  -webkit-text-fill-color:#ffd9d6 !important;
+  border:1px solid #87433d !important;
+}
+html[data-mf-theme="light"] .toast.error,
+html[data-mf-theme="light"] [role="alert"],
+html[data-mf-theme="light"] .error-message,
+html[data-mf-theme="light"] .field-error,
+html[data-mf-theme="light"] .form-error,
+html[data-mf-theme="light"] .validation-error {
+  background:#fde8e6 !important;
+  color:#8d211b !important;
+  -webkit-text-fill-color:#8d211b !important;
+  border:1px solid #e5aaa5 !important;
+}
+html[data-mf-theme="dark"] #authentication .recovery-link {
+  color:#ffc27d !important;
+  -webkit-text-fill-color:#ffc27d !important;
+}
+html[data-mf-theme="dark"] #authentication .auth-footnote,
+html[data-mf-theme="dark"] #authentication .tiny,
+html[data-mf-theme="dark"] #authentication .muted {
+  color:#d0c2b4 !important;
+  -webkit-text-fill-color:#d0c2b4 !important;
+}
+
 </style>
 <script>
 (function () {
@@ -2228,7 +2315,7 @@ html[data-mf-theme="dark"] select option {
         <button id="registerTab" class="tab" type="button" onclick="showAuth('register')">Create workspace</button>
       </div>
       <div id="loginPane">
-        <div class="form-heading"><div class="eyebrow light-eyebrow">WELCOME BACK</div><h2>Your business,<br>right where you left it.</h2><p class="muted">Choose this device mode: sign in below for <strong>INPUT — Staff dashboard</strong>, or select <strong>OUTPUT — Customer display</strong> further down.</p></div>
+        <div class="form-heading"><div class="eyebrow light-eyebrow">WELCOME BACK</div><h2>Your business,<br>right where you left it.</h2><p class="muted">Choose this device mode: sign in below for <strong>INPUT — Staff dashboard</strong>, or select <strong>OPTIONAL OUTPUT — Customer display</strong> further down.</p></div>
         <label for="loginCode">PERSONAL ACCESS CODE</label>
         <input id="loginCode" class="code-input" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" autocorrect="off" placeholder="CEO-XXXXXXXXXX" autocomplete="current-password" aria-describedby="loginCodeHelp" onkeydown="if(event.key==='Enter') signIn()">
         <p id="loginCodeHelp" class="tiny">Use the code assigned to you by your organisation.</p>
@@ -2264,7 +2351,7 @@ html[data-mf-theme="dark"] select option {
           <button class="btn full" type="button" onclick="verifyEmailRecovery()">Verify and replace access code</button>
           <div id="emailRecoveryResult" class="hidden" aria-live="polite"></div>
         </div>
-        <button class="recovery-link" type="button" onclick="location.href=location.pathname+'?display=1'">Use this device as customer display (Output)</button>
+        <button class="recovery-link" type="button" onclick="location.href=location.pathname+'?display=1'">Optional: use this device as customer display</button>
         <div class="connection-card" id="connectionStatus" aria-live="polite">
           <span class="connection-indicator checking"></span>
           <span class="connection-copy"><strong>Checking secure connection</strong><small>Connecting to the Muathime service…</small></span>
