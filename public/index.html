@@ -3825,7 +3825,7 @@ function renderCredits() {
         });
         state.credits = result.credits || [];
         delete state.repaymentAttempts[id];
-        notify("Repayment recorded.");
+        notify(result.duplicate ? "This repayment was already saved; no duplicate was created." : "Repayment recorded.");
         renderPage();
       } catch (error) {
         notify(error.message, true);
@@ -4100,7 +4100,7 @@ function renderTeam() {
       try{
         state.supplierData=await callServer("createPurchaseOrder",Object.assign({},payload,{clientTxId:state.purchaseOrderAttempt.clientTxId}));
         state.purchaseOrderAttempt=null;
-        renderPage();notify("Purchase order created.");
+        const duplicate=Boolean(state.supplierData&&state.supplierData.duplicate);renderPage();notify(duplicate ? "This purchase order was already saved; no duplicate was created." : "Purchase order created.");
       }catch(e){notify(e.message,true);}
       finally{
         state.purchaseOrderBusy=false;
