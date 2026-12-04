@@ -3227,8 +3227,8 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     function renderSettings(){
       const p=readAppPreferences(),devices=Array.isArray(state.pairedDevices)?state.pairedDevices:[];
-      const pairing=state.devicePairingResult;
-      const pairingHtml=pairing?'<div class="device-code-label">ONE-TIME DEVICE CODE</div><div class="device-code">'+escapeHtml(pairing.pairCode)+'</div><p>On the new device, open Muathime login, choose <strong>Connect with a device code instead</strong>, enter this code and connect.</p><p class="tiny">This code expires in 5 minutes and can only be used once. Access: '+(pairing.accessMode==="dashboard"?"same dashboard role and permissions":"display information only")+'.</p><button class="btn secondary" onclick="copyPairedDeviceCode(\''+escapeHtml(pairing.pairCode)+'\')">Copy pairing code</button>':'';
+      const pairing=state.devicePairingResult,pairingValid=Boolean(pairing&&pairing.expiresAt&&new Date(pairing.expiresAt).getTime()>Date.now());
+      const pairingHtml=pairingValid?'<div class="device-code-label">ONE-TIME DEVICE CODE</div><div class="device-code">'+escapeHtml(pairing.pairCode)+'</div><p>On the new device, open Muathime login, choose <strong>Connect with a device code instead</strong>, enter this code and connect.</p><p class="tiny">This code expires in 5 minutes and can only be used once. Access: '+(pairing.accessMode==="dashboard"?"same dashboard role and permissions":"display information only")+'.</p><button class="btn secondary" onclick="copyPairedDeviceCode(\''+escapeHtml(pairing.pairCode)+'\')">Copy pairing code</button>':pairing?'<strong>Pairing code expired</strong><p>Generate a fresh code to connect the device.</p>':'';
       const rows=devices.length?devices.map(function(d){
         const pending=Boolean(d.pairingPending),codeExpired=Boolean(d.pairingExpired),valid=d.status==="ACTIVE"&&Boolean(d.pairedAt)&&new Date(d.expiresAt).getTime()>Date.now();
         const status=pending?"Code ready":valid?(d.accessMode==="dashboard"?"Dashboard connected":"Display connected"):codeExpired?"Pairing code expired":"Expired / disconnected";
