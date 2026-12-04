@@ -120,6 +120,10 @@ jobs:
               raise SystemExit("Role privacy/idempotency contract failed; missing: " + ", ".join(api_missing))
           if "LockService" in api:
               raise SystemExit("A no-op lock shim must not be used for concurrency control.")
+          public_org_start = api.index("function publicOrg_(")
+          public_org_end = api.index("function publicProduct_(", public_org_start)
+          if "organisation_code" in api[public_org_start:public_org_end]:
+              raise SystemExit("Organisation recovery codes must not be returned to ordinary employees.")
           if 'state.permissions.viewFinance?"<th>Total</th>":""' not in source:
               raise SystemExit("Purchase-order totals are not hidden for non-finance roles.")
           frontend_guards = ["state.expenseAttempt", "state.repaymentAttempts", "state.purchaseOrderAttempt", "state.productSaving", "function storageGet(key, fallback)", "function storageSet(key, value)", "async function fetchApi_(url, options)"]
