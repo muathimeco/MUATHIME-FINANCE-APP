@@ -1717,6 +1717,89 @@ body.dark .auth-card{background:#12242b!important;border-color:#29434a!important
       box-shadow: 0 0 0 1000px #29231d inset !important;
     }
 
+  
+    /* MUATHIME LEFT-EDGE DESKTOP NAVIGATION: restore a true left-side dashboard control rail on desktop. */
+    @media (min-width: 901px) {
+      .layout {
+        display: block !important;
+        padding: 22px 0 60px 232px !important;
+      }
+      #navigation.sidebar {
+        position: fixed !important;
+        left: 14px !important;
+        right: auto !important;
+        top: 116px !important;
+        bottom: 18px !important;
+        transform: none !important;
+        width: 202px !important;
+        max-width: 202px !important;
+        height: auto !important;
+        max-height: calc(100vh - 134px) !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        justify-content: flex-start !important;
+        gap: 6px !important;
+        padding: 14px 10px !important;
+        border-radius: 18px !important;
+        animation: none !important;
+        z-index: 80 !important;
+      }
+      #navigation .nav-button {
+        flex: 0 0 auto !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        min-height: 54px !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 12px !important;
+        padding: 8px 10px !important;
+        margin: 0 !important;
+        border-radius: 12px !important;
+        text-align: left !important;
+        white-space: nowrap !important;
+        font-size: 13px !important;
+      }
+      #navigation .nav-button span {
+        flex: 0 0 38px !important;
+        width: 38px !important;
+        height: 38px !important;
+        border-radius: 12px !important;
+        font-size: 19px !important;
+      }
+      #navigation .nav-button small {
+        display: inline !important;
+        font-size: 13px !important;
+        font-weight: 800 !important;
+      }
+      #navigation .nav-button.active:after {
+        left: 3px !important;
+        bottom: 50% !important;
+        transform: translateY(50%) !important;
+      }
+    }
+    @media (max-width: 900px) {
+      .layout { padding-left: 0 !important; }
+      #navigation.sidebar {
+        left: 50% !important;
+        right: auto !important;
+        top: auto !important;
+        bottom: max(9px, env(safe-area-inset-bottom)) !important;
+        transform: translateX(-50%) !important;
+        width: calc(100vw - 20px) !important;
+        max-width: 560px !important;
+        max-height: 100px !important;
+        height: auto !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+      }
+    }
+
   </style>
 <script>
 (function () {
