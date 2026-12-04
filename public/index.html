@@ -1631,6 +1631,92 @@ body.dark .auth-card{background:#12242b!important;border-color:#29434a!important
       color: #fff2e3 !important;
     }
 
+  
+    /* Dark-mode legibility override: explicit light text on dark surfaces. Avoid relying on muted theme variables for essential text. */
+    body.dark {
+      --text: #fff8ef;
+      --muted: #e4d6c7;
+      --border: #66513f;
+      color: #fff8ef !important;
+    }
+    body.dark p,
+    body.dark small,
+    body.dark label,
+    body.dark .muted,
+    body.dark .tiny,
+    body.dark .optional-label,
+    body.dark .auth-topline,
+    body.dark .auth-footnote,
+    body.dark .remember-row,
+    body.dark .category small,
+    body.dark .connection-card,
+    body.dark .recovery-panel p,
+    body.dark .form-heading p,
+    body.dark .auth-content label:not(.remember-row) {
+      color: #fff4e8 !important;
+      opacity: 1 !important;
+      font-weight: 650 !important;
+    }
+    body.dark .auth-content label:not(.remember-row) {
+      font-size: 15px !important;
+      font-weight: 900 !important;
+    }
+    body.dark input:not([type="checkbox"]):not([type="radio"]),
+    body.dark select,
+    body.dark textarea,
+    body.dark .auth-content input,
+    body.dark .auth-content select,
+    body.dark .auth-content textarea {
+      color: #fffaf4 !important;
+      -webkit-text-fill-color: #fffaf4 !important;
+      background-color: #29231d !important;
+      border-color: #80664f !important;
+      font-size: 17px !important;
+      font-weight: 700 !important;
+      opacity: 1 !important;
+    }
+    body.dark input::placeholder,
+    body.dark textarea::placeholder {
+      color: #d9c8b6 !important;
+      -webkit-text-fill-color: #d9c8b6 !important;
+      opacity: 1 !important;
+      font-size: 14px !important;
+      font-weight: 650 !important;
+    }
+    body.dark select option,
+    body.dark select optgroup {
+      color: #fffaf4 !important;
+      background: #29231d !important;
+    }
+    body.dark .tab,
+    body.dark .category,
+    body.dark .category strong,
+    body.dark .recovery-panel h3 {
+      color: #fff8ef !important;
+    }
+    body.dark .tab.active {
+      background: #fff4e8 !important;
+      color: #211811 !important;
+    }
+    body.dark .auth-content .btn {
+      color: #211811 !important;
+      font-size: 17px !important;
+      font-weight: 900 !important;
+    }
+    body.dark .auth-content .btn.secondary {
+      color: #fff8ef !important;
+      background: #34291f !important;
+      border-color: #80664f !important;
+    }
+    body.dark input:-webkit-autofill,
+    body.dark input:-webkit-autofill:hover,
+    body.dark input:-webkit-autofill:focus,
+    body.dark textarea:-webkit-autofill,
+    body.dark select:-webkit-autofill {
+      -webkit-text-fill-color: #fffaf4 !important;
+      box-shadow: 0 0 0 1000px #29231d inset !important;
+    }
+
   </style>
 <script>
 (function () {
