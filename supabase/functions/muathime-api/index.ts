@@ -188,20 +188,25 @@ async function bootstrap_(ctx){
 }
 
 /* Inventory */
-async function saveProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const name=cleanText_(d.name,120),sku=cleanText_(d.sku||'',50).toUpperCase(),qty=integer_(d.qty,'Stock quantity',0,100000000),cost=moneyNumber_(d.cost,'Unit cost'),price=moneyNumber_(d.price,'Retail price'),wholesale=d.wholesalePrice==null||d.wholesalePrice===''?0:moneyNumber_(d.wholesalePrice,'Wholesale price'),reorder=integer_(d.reorderAt,'Reorder threshold',0,100000000);if(!name||price<=0)throw new Error('Product name and a selling price greater than zero are required.');
+async function saveProduct_(ctx,d){
+  requirePermission_(ctx,'manageInventory');
+  const name=cleanText_(d.name,120),sku=cleanText_(d.sku||'',50).toUpperCase();
+  const qty=integer_(d.qty,'Stock quantity',0,100000000);
+  const cost=moneyNumber_(d.cost,'Unit cost'),price=moneyNumber_(d.price,'Retail price');
+  const wholesale=d.wholesalePrice==null||d.wholesalePrice===''?0:moneyNumber_(d.wholesalePrice,'Wholesale price');
+  const reorder=integer_(d.reorderAt,'Reorder threshold',0,100000000);
+  if(!name||price<=0)throw new Error('Product name and a selling price greater than zero are required.');
   const batchNo=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
   if(expiryDate&&!validIsoDate_(expiryDate))throw new Error('Enter a real batch expiry date in YYYY-MM-DD format.');
-  const id=d.id?String(d.id):Utilities.getUuid();let old=null;if(d.id)old=await sbOne_('products','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId);if(d.id&&!old)throw new Error('Product not found in this organisation.');
-  if(sku){const dup=await sbOne_('products','select=id&organisation_id=eq.'+ctx.orgId+'&sku=eq.'+enc_(sku)+'&id=neq.'+id+'&limit=1');if(dup)throw new Error('That SKU is already in use.');}
-  const row={organisation_id:ctx.orgId,product_name:name,sku:sku||null,category:cleanText_(d.category||'General',60),unit:cleanText_(d.unit||'unit',20),cost_price:cost,selling_price:price,wholesale_price:wholesale,quantity:qty,reorder_level:reorder,status:'ACTIVE',updated_at:nowIso_(),updated_by:ctx.memberId};
-  let saved;if(old)saved=(await sbPatch_('products','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,row))[0];else{row.id=id;row.created_by=ctx.memberId;saved=(await sbInsert_('products',row))[0];}
-  if(!old||Number(old.quantity)!==qty)await sbInsert_('inventory_movements',{organisation_id:ctx.orgId,product_id:id,member_id:ctx.memberId,movement_type:old?'adjustment':'purchase',quantity_change:old?qty-Number(old.quantity):qty,product_name:name,quantity_after:qty,notes:old?'Stock quantity updated':'Opening stock'});
-  if(batchNo||expiryDate){
-    const existingBatch=batchNo?await sbOne_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&product_id=eq.'+id+'&batch_number=eq.'+enc_(batchNo)+'&status=eq.ACTIVE&limit=1'):null;
-    if(existingBatch)await sbPatch_('product_batches','id=eq.'+existingBatch.id+'&organisation_id=eq.'+ctx.orgId,{expiry_date:expiryDate||null,quantity:qty,updated_at:nowIso_()});
-    else await sbInsert_('product_batches',{organisation_id:ctx.orgId,product_id:id,batch_number:batchNo||null,expiry_date:expiryDate||null,quantity:qty,created_by:ctx.memberId,status:'ACTIVE'});
-  }
-  await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_SAVED',{productId:id,name:name,quantity:qty});return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
+  const id=d.id?cleanText_(d.id,80):Utilities.getUuid();
+  await sbRpc_('mf_save_product',{
+    p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_product_id:id,
+    p_name:name,p_sku:sku||null,p_category:cleanText_(d.category||'General',60),
+    p_unit:cleanText_(d.unit||'unit',20),p_cost:cost,p_selling_price:price,
+    p_wholesale_price:wholesale,p_quantity:qty,p_reorder_level:reorder,
+    p_batch_number:batchNo||null,p_expiry_date:expiryDate||null
+  });
+  return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
 }
 async function deleteProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const id=cleanText_(d.id,80),p=await sbOne_('products','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId);if(!p)throw new Error('Product not found.');await sbPatch_('products','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{status:'ARCHIVED',updated_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_ARCHIVED',{productId:id,name:p.product_name});return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};}
 
