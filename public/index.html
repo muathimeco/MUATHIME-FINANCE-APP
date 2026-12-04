@@ -3759,7 +3759,7 @@ function renderInventory() {
         expiryDate: $("productExpiry") ? $("productExpiry").value : ""
       };
       if(!payload.id){
-        payload.id=window.crypto&&crypto.randomUUID?crypto.randomUUID():"MF-PRODUCT-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+        payload.id=window.crypto&&crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(ch){const r=Math.random()*16|0;return (ch==="x"?r:(r&3|8)).toString(16);});
         nameInput.dataset.productId=payload.id;
       }
       state.productSaving=true;
