@@ -74,7 +74,7 @@ jobs:
             node --check "$script"
           done
 
-      - name: Check Supabase API readiness
+      - name: Check Supabase API readiness and safe POST smoke test
         shell: bash
         run: |
           set -euo pipefail
@@ -90,6 +90,20 @@ jobs:
               missing = ", ".join(data.get("missing", [])) or "unknown configuration"
               raise SystemExit("Supabase API is not ready. Missing: " + missing)
           print("Supabase API is responding and all required server secrets are configured.")
+          PY
+          STATUS="$(curl --silent --show-error -o /tmp/muathime-post.json -w '%{http_code}' -X POST "$API_URL" -H 'Content-Type: text/plain;charset=UTF-8' --data-binary '{"action":"api","token":"","apiAction":"bootstrap","payload":{}}')"
+          if [ "$STATUS" != "401" ]; then
+            echo "Expected unauthenticated API smoke test to return HTTP 401, received $STATUS"
+            cat /tmp/muathime-post.json
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("/tmp/muathime-post.json").read_text())
+          if "session has expired" not in data.get("error", "").lower():
+              raise SystemExit("API POST smoke test returned an unexpected response.")
+          print("API POST routing and unauthenticated session rejection passed; no business data was changed.")
           PY
 
       - name: Configure Pages
