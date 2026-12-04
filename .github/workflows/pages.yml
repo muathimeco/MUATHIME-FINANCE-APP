@@ -82,6 +82,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
+          import re
           source = Path("public/index.html").read_text(encoding="utf-8")
           required = [
               'function applyTheme(theme, persist)',
@@ -145,7 +146,7 @@ jobs:
           if "The connected-device list could not refresh; use Refresh in Settings." not in source:
               raise SystemExit("A successful device pairing must remain visible if its follow-up refresh fails.")
           for handler in ["showEmailRecovery", "requestEmailRecovery", "verifyEmailRecovery", "copyRecoveryCode"]:
-              if source.count(f"function {handler}(") != 1 and source.count(f"async function {handler}(") != 1:
+              if source.count(f"function {handler}(") != 1:
                   raise SystemExit("Duplicate or missing email-recovery handler: " + handler)
           sale_start = source.index("async function submitSale()")
           phone_declaration = source.index("const savedCustomerPhone =", sale_start)
