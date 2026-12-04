@@ -3348,7 +3348,7 @@ html[data-mf-theme="dark"] #authentication .muted {
         '</section>'+
         '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">↗</span><div><h3>Send money / payouts</h3><p class="muted tiny">Prepare the business shortcode for authorised M-Pesa payouts.</p></div></div>'+
           '<label for="payoutShortcode">PAYOUT SHORTCODE</label><input id="payoutShortcode" inputmode="numeric" maxlength="10" value="'+escapeHtml(payment.payoutShortcode||'')+'" placeholder="Safaricom-approved B2C shortcode">'+
-          '<label for="payoutEnvironment">DAR AJA ENVIRONMENT</label><select id="payoutEnvironment"><option value="sandbox" '+((payment.payoutEnvironment||'sandbox')==='sandbox'?'selected':'')+'>Sandbox — testing only</option><option value="production" '+(payment.payoutEnvironment==='production'?'selected':'')+'>Production — live transactions</option></select>'+
+          '<label for="payoutEnvironment">DARAJA ENVIRONMENT</label><select id="payoutEnvironment"><option value="sandbox" '+((payment.payoutEnvironment||'sandbox')==='sandbox'?'selected':'')+'>Sandbox — testing only</option><option value="production" '+(payment.payoutEnvironment==='production'?'selected':'')+'>Production — live transactions</option></select>'+
           '<div class="settings-info"><strong>Not connected yet</strong><p>Sending money is intentionally disabled until Safaricom Daraja credentials, a B2C-enabled shortcode, encrypted server-side credential storage and verified result/timeout callbacks are configured. This prevents accidental or untracked transfers.</p><p>Do not paste API secrets or M-Pesa passwords into ordinary settings fields or chat.</p></div>'+
         '</section>':'';
 
