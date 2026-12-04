@@ -3382,7 +3382,7 @@ html[data-mf-theme="dark"] #authentication .muted {
           '<button class="btn full settings-save" onclick="saveAppPreferences()">Save checkout preferences</button>'+
           '<div class="settings-info"><strong>Display information only</strong><p>Customer displays show the live sale basket and amount due. They do not expose the staff dashboard, reports, employee records or account controls.</p></div>'+
         '</section>'+
-        '+paymentSettingsHtml+
+        +paymentSettingsHtml+
         '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">⌂</span><div><h3>Workspace information</h3><p class="muted tiny">Organisation details and account role.</p></div></div>'+
           '<div class="settings-info-row"><span>Organisation</span><strong>'+escapeHtml(state.organisation.name)+'</strong></div><div class="settings-info-row"><span>Account role</span><strong>'+escapeHtml(String(state.user.role).replace(/_/g," "))+'</strong></div><div class="settings-info-row"><span>Category</span><strong>'+escapeHtml(state.organisation.category)+'</strong></div><div class="settings-info-row"><span>Currency</span><strong>'+escapeHtml(state.organisation.currency||"KES")+'</strong></div>'+
           '<p class="tiny muted">Organisation identity, staff permissions and financial access are controlled by your organisation’s authorised administrators.</p>'+
