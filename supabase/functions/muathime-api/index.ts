@@ -242,7 +242,21 @@ async function saleResponse_(sale,ctx){const products=(await sbSelect_('products
 /* Credit accounts and repayments */
 async function listCredits_(ctx){requirePermission_(ctx,'manageCredits');return await listCreditsWithPurchases_(ctx);}
 async function listCreditsWithPurchases_(ctx){const rows=await sbSelect_('credits','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=created_at.desc&limit=500');const details=await sbSelect_('credit_sale_details','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=2000');const byCredit={};details.forEach(x=>{(byCredit[x.credit_id]||(byCredit[x.credit_id]=[])).push({receiptNumber:x.receipt_number,customerName:x.customer_name,phone:x.customer_phone,total:Number(x.total||0),createdAt:x.created_at,products:Array.isArray(x.products)?x.products:[]});});return rows.map(c=>{const out=publicCredit_(c);out.purchases=byCredit[c.id]||[];return out;});}
-async function saveCreditAccount_(ctx,d){requirePermission_(ctx,'manageCredits');const name=cleanText_(d.customerName||d.name,100);if(!name)throw new Error('Customer name is required.');const row={organisation_id:ctx.orgId,customer_name:name,ledger_type:d.ledgerType==='SUPPLIER_DUE'?'SUPPLIER_DUE':'CUSTOMER_DENI',phone:cleanText_(d.phone||'',30),credit_limit:moneyNumber_(d.creditLimit||0,'Credit limit'),balance:moneyNumber_(d.balance||0,'Opening balance'),status:'ACTIVE'};const saved=(await sbInsert_('credits',row))[0];await auditInsert_(ctx.orgId,ctx.memberId,'CREDIT_ACCOUNT_CREATED',{creditId:saved.id,name:name});return {success:true,credits:await listCreditsWithPurchases_(ctx)};}
+async function saveCreditAccount_(ctx,d){
+  requirePermission_(ctx,'manageCredits');
+  const name=cleanText_(d.customerName||d.name,100);
+  if(!name)throw new Error('Customer name is required.');
+  const ledgerType=d.ledgerType==='SUPPLIER_DUE'?'SUPPLIER_DUE':'CUSTOMER_DENI';
+  const creditLimit=moneyNumber_(d.creditLimit||0,'Credit limit');
+  const openingBalance=moneyNumber_(d.balance||0,'Opening balance');
+  const clientTxId=cleanText_(d.clientTxId||Utilities.getUuid(),100);
+  const saved=await sbRpc_('mf_create_credit_account',{
+    p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_customer_name:name,
+    p_ledger_type:ledgerType,p_phone:cleanText_(d.phone||'',30),
+    p_credit_limit:creditLimit,p_opening_balance:openingBalance,p_client_tx_id:clientTxId
+  });
+  return {success:true,duplicate:Boolean(saved&&saved.duplicate),credits:await listCreditsWithPurchases_(ctx)};
+}
 async function repayCredit_(ctx,d){
   requirePermission_(ctx,'manageCredits');
   const id=cleanText_(d.id||d.creditId||'',80),amount=moneyNumber_(d.amount,'Repayment amount');
