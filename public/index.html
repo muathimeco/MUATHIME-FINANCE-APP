@@ -2475,7 +2475,7 @@ html[data-mf-theme="dark"] #authentication .muted {
     </aside>
     <main class="auth-content">
       <div class="auth-mobile-brand"><div class="brand-mark">M</div><div><div class="brand">MUATHIME</div><div class="brand-sub">FINANCE WORKSPACE</div></div></div>
-      <div class="auth-topline"><span>SECURE WORKSPACE</span><span class="auth-version">MF / 01</span></div>
+      <div class="auth-topline"><span>SECURE WORKSPACE</span><button class="btn secondary mf-install-compact" type="button" onclick="downloadApp()" aria-label="Download or install Muathime">↓ Download</button></div>
       <div class="tabs" role="tablist" aria-label="Account access">
         <button id="loginTab" class="tab active" type="button" onclick="showAuth('login')">Sign in</button>
         <button id="registerTab" class="tab" type="button" onclick="showAuth('register')">Create workspace</button>
@@ -2555,7 +2555,8 @@ html[data-mf-theme="dark"] #authentication .muted {
           <div class="global-search"><span class="search-symbol">⌕</span><input id="globalSearch" type="search" placeholder="Search products, people, credits…" autocomplete="off" oninput="runGlobalSearch()" onkeydown="handleGlobalSearchKey(event)"><div id="globalSearchResults" class="search-results hidden"></div></div>
           <div class="header-actions">
             <div class="tool-wrap"><button id="notificationButton" class="btn secondary" onclick="toggleNotifications()" aria-expanded="false">♧ Alerts <span id="notificationBadge" class="notification-dot">0</span></button><div id="notificationPanel" class="notification-panel hidden"></div></div>
-                  <button id="settingsTopButton" class="btn secondary" onclick="navigate('settings')" aria-label="Open settings">⚙ Settings</button>
+                  <button id="downloadTopButton" class="btn secondary mf-install-compact" onclick="navigate('download')" aria-label="Download Muathime">↓ Download</button>
+            <button id="settingsTopButton" class="btn secondary" onclick="navigate('settings')" aria-label="Open settings">⚙ Settings</button>
             <button id="themeButton" class="btn secondary" onclick="toggleTheme()">◐ Theme</button>
             <button id="signOutButton" class="btn secondary" onclick="signOut()">Sign out</button>
           </div>
@@ -3179,7 +3180,6 @@ html[data-mf-theme="dark"] #authentication .muted {
         ["codes", "▣", "My access code", true],
         ["activity", "◷", "My activity", true],
         ["closing", "▤", "Daily closing", state.permissions.manageShifts],
-        ["download", "⬇", "Download", true]
       ];
       $("navigation").innerHTML = links.filter(function(link){ return link[3]; }).map(function(link) {
         return `<button class="nav-button ${link[0] === state.currentPage ? "active" : ""}"
@@ -3530,7 +3530,8 @@ html[data-mf-theme="dark"] #authentication .muted {
         codes: renderMyCodes,
         activity: renderMyActivity,
         closing: renderDailyClosing,
-        settings: renderSettings
+        settings: renderSettings,
+        download: renderDownload
       };
 
       const renderer = renderers[state.currentPage] || renderOverview;
@@ -3614,6 +3615,17 @@ html[data-mf-theme="dark"] #authentication .muted {
       if(button)button.setAttribute("aria-label",unread ? unread+" unread business alerts" : "No unread business alerts");
     }
 
+    function renderDownload() {
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isAndroid = /android/i.test(navigator.userAgent);
+      const installed = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+      const platform = isIOS ? "iPhone or iPad" : isAndroid ? "Android phone or tablet" : "computer or supported tablet";
+      const steps = isIOS ? ["Open this page in Safari", "Tap the Share icon", "Choose Add to Home Screen", "Tap Add to install"] : isAndroid ? ["Open this page in Chrome", "Tap Install when prompted, or open the browser menu", "Choose Install app or Add to Home screen"] : ["Open this page in Chrome, Edge or another supported browser", "Use the install icon in the address bar, or open the browser menu", "Choose Install Muathime"];
+      return heading("Download Muathime", "Install the secure app experience on your device") +
+        '<div class="download-hero panel"><div class="download-mark">M</div><div><span class="eyebrow">MUATHIME FINANCE</span><h2>Take your workspace with you.</h2><p class="muted">Install Muathime on your home screen for a dedicated, touch-friendly app window and a cached offline app shell.</p><button class="btn primary" type="button" onclick="downloadApp()">' + (installed ? "Already installed" : "Install Muathime") + '</button></div></div>' +
+        '<div class="panel download-instructions"><h3>Install on ' + escapeHtml(platform) + '</h3><ol>' + steps.map(function(step){return '<li>' + escapeHtml(step) + '</li>';}).join("") + '</ol><p class="tiny">On iPhone and iPad, installation is completed through Safari Share. On Android and desktop, the browser may offer a direct install prompt.</p></div>' +
+        '<div class="panel"><h3>Offline availability</h3><p class="muted">The app shell can open without internet after it has been loaded once. A previously remembered account can reopen a recent, read-only dashboard snapshot. Live sales, stock changes, staff management, payments and synchronisation still require an internet connection.</p><p class="tiny">For security, never install or keep a remembered session on a shared or public device.</p></div>';
+    }
     function heading(title, description) {
       return `<div class="page-heading">
         <div><h2>${escapeHtml(title)}</h2>
@@ -3621,8 +3633,9 @@ html[data-mf-theme="dark"] #authentication .muted {
       </div>`;
     }
 
-    function metric(label, value) {
-      return `<div class="metric">
+    function metric(label, value, variant) {
+      const tone = variant === "profit" ? " metric-profit" : variant === "loss" ? " metric-loss" : "";
+      return `<div class="metric${tone}">
         <span class="metric-label">${escapeHtml(label)}</span>
         <strong class="metric-value">${escapeHtml(value)}</strong>
       </div>`;
@@ -3633,14 +3646,15 @@ html[data-mf-theme="dark"] #authentication .muted {
       const isCompany = state.organisation.category === "Company";
       const alerts = getStockAlerts();
       const canFinance = Boolean(state.permissions.viewFinance);
+      const netResult = Number(stats.profit || 0);
       const title = isCompany ? "Company control centre" : "Business control centre";
       let output = receiptActionsHtml() + `<div class="welcome-strip"><div><div class="tiny">YOUR WORKSPACE · ${escapeHtml(state.organisation.name)}</div><h2>${title}</h2><div class="muted">Welcome, ${escapeHtml(state.user.name)}. Here is your operations snapshot.</div></div><div class="welcome-mark">◈</div></div>`;
       if (canFinance) {
         output += `<div class="metrics">
           ${metric("Total sales", formatMoney(stats.sales))}
           ${metric("Expenses", formatMoney(stats.expenses))}
-          ${metric("Profit / loss", formatMoney(stats.profit))}
-          ${metric("Low-stock alerts", alerts.length)}
+          ${metric("Profit", formatMoney(Math.max(0, netResult)), "profit")}
+          ${metric("Loss", formatMoney(Math.max(0, -netResult)), "loss")}
         </div>`;
       } else {
         output += `<div class="metrics">${metric("Products", (state.products || []).length)}${metric("Low-stock alerts", alerts.length)}</div>`;
