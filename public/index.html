@@ -2290,6 +2290,54 @@ html[data-mf-theme="dark"] #authentication .muted {
     html.mf-compact .settings-panel>label{margin-top:10px}
     html.mf-compact .settings-device-row{padding:8px 0}
 
+
+    .settings-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+    .settings-section{padding:22px;min-width:0}
+    .settings-devices{grid-column:1/-1}
+    .settings-section-heading{display:flex;align-items:center;gap:13px;margin-bottom:18px}
+    .settings-section-heading h3{margin:0 0 4px}
+    .settings-section-heading p{margin:0}
+    .settings-section-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:13px;background:var(--surface-2,#f0ece6);font-size:21px}
+    .settings-section>label,.settings-section label:not(.settings-check){display:block;font-size:11px;font-weight:800;letter-spacing:.08em;margin:14px 0 7px}
+    .settings-section input:not([type=checkbox]),.settings-section select{width:100%;min-height:46px}
+    .settings-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .settings-form-grid label{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;margin:10px 0 7px}
+    .settings-check{display:flex;gap:10px;align-items:center;margin:18px 0;font-size:13px}
+    .settings-check input{width:18px;height:18px;accent-color:#d98232}
+    .device-generate{margin-top:18px}
+    .settings-save{margin-top:18px}
+    .settings-subheading{display:flex;justify-content:space-between;align-items:center;margin:24px 0 8px}
+    .settings-subheading h4{margin:0}
+    .paired-device-list{border-top:1px solid var(--border,#ddd)}
+    .paired-device-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--border,#ddd)}
+    .paired-device-icon{width:40px;height:40px;border-radius:12px;background:var(--surface-2,#f0ece6);display:grid;place-items:center;font-size:20px}
+    .paired-device-copy{min-width:0;display:flex;flex-direction:column;gap:4px}
+    .paired-device-copy span,.paired-device-copy small{font-size:11px;color:var(--muted,#777)}
+    .paired-device-copy small{overflow-wrap:anywhere}
+    .paired-device-status{font-size:11px;font-weight:800;white-space:nowrap}
+    .paired-device-status.connected{color:#23865a}
+    .paired-device-status.pending{color:#bd781e}
+    .paired-device-status.expired{color:#a64a43}
+    .device-revoke{padding:8px 12px}
+    .settings-empty{padding:18px;border:1px dashed var(--border,#bbb);border-radius:12px;text-align:center}
+    .settings-empty p{margin:6px 0 0;color:var(--muted,#777);font-size:13px}
+    .device-pairing-result{margin-top:16px;padding:20px;border:1px solid #d79a57;border-radius:14px;background:#fff5e9;color:#2a1c0f;text-align:center}
+    .device-pairing-result *{color:#2a1c0f!important;-webkit-text-fill-color:#2a1c0f!important}
+    .device-code-label{font-size:11px;font-weight:900;letter-spacing:.15em}
+    .device-code{font-size:clamp(32px,5vw,48px);font-weight:950;letter-spacing:.18em;margin:9px 0}
+    .settings-info{margin-top:18px;padding:14px;border-radius:12px;background:var(--surface-2,#f5f1eb)}
+    .settings-info p{font-size:12px;color:var(--muted,#777);margin:6px 0 0}
+    .settings-info-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border,#ddd)}
+    .settings-info-row span{color:var(--muted,#777)}
+    .header-actions #settingsTopButton{font-weight:800}
+    .header-actions #settingsTopButton:focus-visible,.header-actions #addDeviceTopButton:focus-visible{outline:3px solid #e99a4e;outline-offset:2px}
+    .device-login-toggle{margin-top:12px}
+    .device-login-panel{margin-top:12px}
+    html[data-mf-theme="dark"] .settings-section-icon,html[data-mf-theme="dark"] .paired-device-icon{background:#382e25;color:#ffe0bd}
+    html[data-mf-theme="dark"] .settings-info{background:#302820}
+    html[data-mf-theme="dark"] .device-pairing-result{background:#fff5e9;color:#2a1c0f}
+    @media(max-width:760px){.settings-layout{grid-template-columns:1fr}.settings-devices{grid-column:auto}.settings-form-grid{grid-template-columns:1fr}.paired-device-row{grid-template-columns:38px minmax(0,1fr) auto}.paired-device-status{grid-column:2;white-space:normal}.device-revoke{grid-column:3;grid-row:1/3}.app-header .header-actions{gap:6px}.app-header .header-actions .btn{padding:8px 10px;font-size:12px}}
+
 </style>
 <script>
 (function () {
@@ -2341,6 +2389,13 @@ html[data-mf-theme="dark"] #authentication .muted {
         <p id="loginCodeHelp" class="tiny">Use the code assigned to you by your organisation.</p>
         <label class="remember-row"><input id="rememberMe" type="checkbox"> <span>Keep me signed in on this device</span></label>
         <button id="loginButton" class="btn full auth-submit" type="button" onclick="window.signIn()">Sign in to Muathime <span aria-hidden="true">→</span></button>
+        <button class="recovery-link device-login-toggle" type="button" onclick="toggleLoginDevicePair()">Connect with a device code instead</button>
+        <div id="loginDevicePairPanel" class="hidden recovery-panel device-login-panel">
+          <h3>Connect this device</h3><p class="muted">Enter the one-time code generated by a signed-in Muathime user. You do not need their personal access code.</p>
+          <label for="loginDevicePairCode">SIX-DIGIT DEVICE CODE</label><input id="loginDevicePairCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" onkeydown="if(event.key==='Enter') pairDeviceFromLogin()">
+          <button id="pairLoginDeviceButton" class="btn full" type="button" onclick="pairDeviceFromLogin()">Connect device</button>
+          <p class="tiny muted">Dashboard codes grant the issuing account’s role only. Display-only codes show customer information and do not sign in to the staff dashboard.</p>
+        </div>
         <button class="recovery-link" type="button" onclick="showCeoRecovery()">Forgot your CEO access code?</button>
         <div id="ceoRecoveryPane" class="hidden recovery-panel">
           <h3>Recover CEO access</h3>
@@ -2411,6 +2466,8 @@ html[data-mf-theme="dark"] #authentication .muted {
           <div class="global-search"><span class="search-symbol">⌕</span><input id="globalSearch" type="search" placeholder="Search products, people, credits…" autocomplete="off" oninput="runGlobalSearch()" onkeydown="handleGlobalSearchKey(event)"><div id="globalSearchResults" class="search-results hidden"></div></div>
           <div class="header-actions">
             <div class="tool-wrap"><button id="notificationButton" class="btn secondary" onclick="toggleNotifications()" aria-expanded="false">♧ Alerts <span id="notificationBadge" class="notification-dot">0</span></button><div id="notificationPanel" class="notification-panel hidden"></div></div>
+            <button id="addDeviceTopButton" class="btn secondary" onclick="openAddDeviceSettings()">＋ Add device</button>
+            <button id="settingsTopButton" class="btn secondary" onclick="navigate('settings')" aria-label="Open settings">⚙ Settings</button>
             <button id="themeButton" class="btn secondary" onclick="toggleTheme()">◐ Theme</button>
             <button id="signOutButton" class="btn secondary" onclick="signOut()">Sign out</button>
           </div>
@@ -2479,7 +2536,9 @@ html[data-mf-theme="dark"] #authentication .muted {
       customerDisplayId: "",
       customerDisplayLink: "",
       customerDisplayBusy: false,
-      localCustomerViewOpen: false
+      localCustomerViewOpen: false,
+      pairedDevices: [],
+      devicePairingBusy: false
     };
 
     const $ = function (id) {
@@ -2569,6 +2628,23 @@ html[data-mf-theme="dark"] #authentication .muted {
     async function requestEmailRecovery(){try{const r=await callPublic("requestCodeRecovery",{email:$("emailRecoveryAddress").value.trim()});notify(r.message||"If the email is verified, a code has been sent.");}catch(e){notify(e.message,true);}}
     async function verifyEmailRecovery(){try{const r=await callPublic("verifyCodeRecovery",{email:$("emailRecoveryAddress").value.trim(),otp:$("emailRecoveryOtp").value.trim()});const box=$("emailRecoveryResult");box.classList.remove("hidden");box.innerHTML='<strong>Your new personal access code</strong><div class="generated-code">'+escapeHtml(r.code)+'</div><p>'+escapeHtml(r.message||"Save this code securely.")+'</p><p class="tiny">'+(r.emailSent?"A copy was also sent to your email.":"Email delivery of the new code was unavailable; copy the code above now.")+'</p><button class="btn secondary full" onclick="copyRecoveryCode()">Copy new code</button>';window.recoveredAccessCode=r.code;}catch(e){notify(e.message,true);}}
     async function copyRecoveryCode(){try{await navigator.clipboard.writeText(window.recoveredAccessCode||"");notify("New access code copied.");}catch(_){notify("Copy unavailable. Select and copy the code manually.");}}
+
+    function toggleLoginDevicePair(){const panel=$("loginDevicePairPanel");if(panel){panel.classList.toggle("hidden");if(!panel.classList.contains("hidden"))$("loginDevicePairCode").focus();}}
+    async function pairDeviceFromLogin(){
+      const input=$("loginDevicePairCode"),button=$("pairLoginDeviceButton"),code=input?input.value.trim():"";
+      if(!/^\\d{6}$/.test(code)){notify("Enter the six-digit device code.",true);if(input)input.focus();return;}
+      if(button){button.disabled=true;button.textContent="Connecting device…";}
+      try{
+        const r=await callPublic("pairCustomerDisplay",{pairCode:code});
+        if(r.accessMode==="dashboard"&&r.sessionToken){
+          state.token=r.sessionToken;state.currentPage="overview";storageSet("mf_token",r.sessionToken);
+          await loadApplication();notify("This device is now connected to the authorised dashboard.");
+        }else if(r.accessMode==="display"&&r.displayToken){
+          storageSet("mf_customer_display_token",r.displayToken);pollCustomerDisplay();
+        }else throw new Error("The pairing service returned an incomplete device connection.");
+      }catch(e){notify(e.message,true);}
+      finally{if(button){button.disabled=false;button.textContent="Connect device";}}
+    }
 
     function showAuth(mode) {
       const loginMode = mode === "login";
@@ -2961,8 +3037,7 @@ html[data-mf-theme="dark"] #authentication .muted {
         ["suppliers", "♧", "Suppliers & orders", state.permissions.manageInventory],
         ["codes", "▣", "My access code", true],
         ["activity", "◷", "My activity", true],
-        ["closing", "▤", "Daily closing", state.permissions.manageShifts],
-        ["settings", "⚙", "Settings", true]
+        ["closing", "▤", "Daily closing", state.permissions.manageShifts]
       ];
 
       $("navigation").innerHTML = links.filter(function (link) {
@@ -3014,6 +3089,11 @@ html[data-mf-theme="dark"] #authentication .muted {
         catch (error) { notify(error.message, true); return; }
       }
 
+      if (page === "settings") {
+        try { await loadPairedDevices(false); }
+        catch (error) { state.pairedDevices=[]; notify(error.message,true); }
+      }
+
       if (page === "codes") {
         try { state.myCodes = await callServer("myCodes"); }
         catch (error) { notify(error.message, true); return; }
@@ -3048,7 +3128,7 @@ html[data-mf-theme="dark"] #authentication .muted {
 
     function customerDisplayPanelHtml(){
       const p=readAppPreferences();
-      return '<div class="panel customer-display-control"><div class="panel-head"><div><h3>Customer-facing screen</h3><p class="muted tiny">Show the amount due on a second device or use a customer view on this screen.</p></div></div><label class="remember-row"><input id="showCustomerPaymentDetails" type="checkbox" '+(p.showPaymentDetails?'checked':'')+' onchange="syncCustomerDisplay()"> <span>Also show payment method and split amounts</span></label><button class="btn secondary full" type="button" onclick="createCustomerDisplayUi()">Connect a second device</button><button class="btn secondary full" type="button" onclick="toggleLocalCustomerView()">Show customer total on this device</button><div id="localCustomerDisplay" class="local-customer-display hidden" aria-live="polite"></div><div id="customerDisplayConnectResult" class="hidden notice"></div></div>';
+      return '<div class="panel customer-display-control"><div class="panel-head"><div><h3>Customer-facing screen</h3><p class="muted tiny">Show the amount due on a second device or use a customer view on this screen.</p></div></div><label class="remember-row"><input id="showCustomerPaymentDetails" type="checkbox" '+(p.showPaymentDetails?'checked':'')+' onchange="syncCustomerDisplay()"> <span>Also show payment method and split amounts</span></label><button class="btn secondary full" type="button" onclick="openAddDeviceSettings()">Add a customer display device</button><button class="btn secondary full" type="button" onclick="toggleLocalCustomerView()">Show customer total on this device</button><div id="localCustomerDisplay" class="local-customer-display hidden" aria-live="polite"></div><div id="customerDisplayConnectResult" class="hidden notice"></div></div>';
     }
     async function createCustomerDisplayUi(){
       if(state.customerDisplayBusy)return;state.customerDisplayBusy=true;
@@ -3132,21 +3212,70 @@ html[data-mf-theme="dark"] #authentication .muted {
       if(Array.from(select.options).some(o=>o.value===preferred||o.text===preferred))select.value=preferred;
     }
     function renderSettings(){
-      const p=readAppPreferences(),devices=getRegisteredDevices();
-      const deviceRows=devices.length?devices.map(d=>'<div class="settings-device-row"><div><strong>'+escapeHtml(d.name)+'</strong><small>'+escapeHtml(d.kind||"This device")+' · Added '+escapeHtml(new Date(d.addedAt).toLocaleDateString())+'</small></div><button class="btn secondary" onclick="removeLocalDevice(\''+escapeHtml(d.id)+'\')">Remove</button></div>').join(""):'<p class="muted">No named devices saved on this browser yet.</p>';
-      return heading("Settings","Shape the Muathime workspace to match how you work. Preferences are saved on this device.")+
-      '<section class="panel settings-panel"><div class="panel-head"><div><h3>Appearance & layout</h3><p class="muted tiny">Choose the look and spacing that feels right.</p></div></div>'+
-      '<label for="prefTheme">COLOUR THEME</label><select id="prefTheme"><option value="light" '+((p.theme||document.documentElement.dataset.mfTheme)!=="dark"?"selected":"")+'>Light</option><option value="dark" '+((p.theme||document.documentElement.dataset.mfTheme)==="dark"?"selected":"")+'>Dark</option></select>'+
-      '<label for="prefDensity">DASHBOARD SPACING</label><select id="prefDensity"><option value="comfortable" '+(p.density!=="compact"?"selected":"")+'>Comfortable</option><option value="compact" '+(p.density==="compact"?"selected":"")+'>Compact — fit more on screen</option></select>'+
-      '<label for="prefPayment">DEFAULT PAYMENT METHOD</label><select id="prefPayment"><option '+((p.defaultPayment||"Cash")==="Cash"?"selected":"")+'>Cash</option><option '+(p.defaultPayment==="M-Pesa"?"selected":"")+'>M-Pesa</option><option '+(p.defaultPayment==="Airtel Money"?"selected":"")+'>Airtel Money</option><option '+(p.defaultPayment==="Card"?"selected":"")+'>Card</option></select>'+
-      '<label class="remember-row"><input id="prefShowPaymentDetails" type="checkbox" '+(p.showPaymentDetails?"checked":"")+'> <span>Show payment details on customer display by default</span></label>'+
-      '<button class="btn full" onclick="saveAppPreferences()">Save my preferences</button></section>'+
-      '<section class="panel settings-panel"><div class="panel-head"><div><h3>Devices</h3><p class="muted tiny">Name the devices you use and connect a customer-facing screen.</p></div></div>'+
-      '<label for="prefDeviceName">DEVICE NAME</label><input id="prefDeviceName" value="'+escapeHtml(p.deviceName||"")+'" placeholder="e.g. Front counter tablet">'+
-      '<button class="btn secondary full" onclick="addLocalDevice()">Save this device name</button><p class="tiny muted">Named devices are saved in this browser. Customer display pairing is managed separately below.</p><div class="settings-device-list">'+deviceRows+'</div>'+
-      '<div class="settings-divider"></div><h3>Customer-facing display</h3><p class="muted">Connect an Android, iPhone, iPad or Windows device. If you do not have a second screen, use the customer view on this same device from Record Sale.</p>'+
-      '<button class="btn full" onclick="createCustomerDisplayUi()">Generate a pairing code for another device</button><div id="customerDisplayConnectResult" class="hidden notice"></div></section>'+
-      '<section class="panel settings-panel"><h3>Workspace information</h3><div class="settings-device-row"><div><strong>'+escapeHtml(state.organisation.name)+'</strong><small>'+escapeHtml(state.organisation.category)+' · '+escapeHtml(state.organisation.currency||"KES")+'</small></div><span class="pill">Organisation settings</span></div><p class="muted tiny">Your organisation identity, currency and access permissions are controlled by your organisation account.</p></section>';
+      const p=readAppPreferences(),devices=Array.isArray(state.pairedDevices)?state.pairedDevices:[];
+      const rows=devices.length?devices.map(function(d){
+        const pending=Boolean(d.pairingPending),valid=d.status==="ACTIVE"&&new Date(d.expiresAt).getTime()>Date.now();
+        const status=pending?"Code ready":valid?(d.accessMode==="dashboard"?"Dashboard connected":"Display connected"):"Expired / disconnected";
+        const tone=pending?"pending":valid?"connected":"expired";
+        return '<article class="paired-device-row"><div class="paired-device-icon">'+(d.type==="phone"?"▯":d.type==="tablet"?"▤":d.type==="monitor"?"▣":"▱")+'</div><div class="paired-device-copy"><strong>'+escapeHtml(d.name||"Unnamed device")+'</strong><span>'+escapeHtml(String(d.type||"device").toUpperCase())+' · '+(d.accessMode==="dashboard"?"Dashboard access":"Display information only")+'</span><small>Added '+escapeHtml(new Date(d.createdAt).toLocaleString())+' · Expires '+escapeHtml(new Date(d.expiresAt).toLocaleString())+'</small></div><div class="paired-device-status '+tone+'">'+status+'</div><button class="btn secondary device-revoke" onclick="revokePairedDeviceUi(\''+escapeHtml(d.id)+'\')">Revoke</button></article>';
+      }).join(""):'<div class="settings-empty"><strong>No devices connected yet</strong><p>Generate a secure code below to connect a phone, tablet or monitor.</p></div>';
+      return heading("Settings","Manage connected devices, workspace appearance and checkout behaviour.")+
+      '<div class="settings-layout">'+
+        '<section class="panel settings-section settings-devices"><div class="settings-section-heading"><span class="settings-section-icon">▣</span><div><h3>Devices & access</h3><p class="muted tiny">Connect another device without sharing your personal access code.</p></div></div>'+
+          '<div class="settings-form-grid"><div><label for="newDeviceName">DEVICE NAME</label><input id="newDeviceName" maxlength="60" placeholder="e.g. Front counter tablet"></div><div><label for="newDeviceType">DEVICE TYPE</label><select id="newDeviceType"><option value="phone">Phone</option><option value="tablet">Tablet</option><option value="monitor">Monitor</option><option value="computer">Computer / laptop</option></select></div></div>'+
+          '<label for="newDeviceAccess">WHAT SHOULD THIS DEVICE DO?</label><select id="newDeviceAccess"><option value="dashboard">Access dashboard — same role and permissions as this account</option><option value="display">Display information only — no staff dashboard access</option></select>'+
+          '<button class="btn full device-generate" type="button" onclick="createPairedDeviceUi()">Generate secure pairing code</button><div id="devicePairingResult" class="device-pairing-result hidden" aria-live="polite"></div>'+
+          '<div class="settings-subheading"><h4>Connected devices</h4><button class="btn secondary" type="button" onclick="refreshPairedDevices()">Refresh</button></div><div class="paired-device-list">'+rows+'</div>'+
+          '<p class="tiny muted">Pairing codes are single-use and expire after 5 minutes. Dashboard sessions inherit this account’s permissions and expire automatically. Revoke a device here to end its access.</p>'+
+        '</section>'+
+        '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">◐</span><div><h3>Appearance</h3><p class="muted tiny">Set the look and density of this workspace.</p></div></div>'+
+          '<label for="prefTheme">COLOUR THEME</label><select id="prefTheme"><option value="light" '+((p.theme||document.documentElement.dataset.mfTheme)!=="dark"?"selected":"")+'>Light</option><option value="dark" '+((p.theme||document.documentElement.dataset.mfTheme)==="dark"?"selected":"")+'>Dark</option></select>'+
+          '<label for="prefDensity">DASHBOARD SPACING</label><select id="prefDensity"><option value="comfortable" '+(p.density!=="compact"?"selected":"")+'>Comfortable</option><option value="compact" '+(p.density==="compact"?"selected":"")+'>Compact — fit more on screen</option></select>'+
+          '<button class="btn full settings-save" onclick="saveAppPreferences()">Save appearance</button>'+
+        '</section>'+
+        '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">▤</span><div><h3>Sales & customer display</h3><p class="muted tiny">Choose checkout defaults and what customers can see.</p></div></div>'+
+          '<label for="prefPayment">DEFAULT PAYMENT METHOD</label><select id="prefPayment"><option '+((p.defaultPayment||"Cash")==="Cash"?"selected":"")+'>Cash</option><option '+(p.defaultPayment==="M-Pesa"?"selected":"")+'>M-Pesa</option><option '+(p.defaultPayment==="Airtel Money"?"selected":"")+'>Airtel Money</option><option '+(p.defaultPayment==="Card"?"selected":"")+'>Card</option></select>'+
+          '<label class="settings-check"><input id="prefShowPaymentDetails" type="checkbox" '+(p.showPaymentDetails?"checked":"")+'> <span>Show payment method and split amounts on customer displays</span></label>'+
+          '<button class="btn full settings-save" onclick="saveAppPreferences()">Save checkout preferences</button>'+
+          '<div class="settings-info"><strong>Display information only</strong><p>Customer displays show the live sale basket and amount due. They do not expose the staff dashboard, reports, employee records or account controls.</p></div>'+
+        '</section>'+
+        '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">⌂</span><div><h3>Workspace information</h3><p class="muted tiny">Organisation details and account role.</p></div></div>'+
+          '<div class="settings-info-row"><span>Organisation</span><strong>'+escapeHtml(state.organisation.name)+'</strong></div><div class="settings-info-row"><span>Account role</span><strong>'+escapeHtml(String(state.user.role).replace(/_/g," "))+'</strong></div><div class="settings-info-row"><span>Category</span><strong>'+escapeHtml(state.organisation.category)+'</strong></div><div class="settings-info-row"><span>Currency</span><strong>'+escapeHtml(state.organisation.currency||"KES")+'</strong></div>'+
+          '<p class="tiny muted">Organisation identity, staff permissions and financial access are controlled by your organisation’s authorised administrators.</p>'+
+        '</section>'+
+      '</div>';
+    }
+
+    async function refreshPairedDevices(){
+      try{const r=await callServer("listPairedDevices");state.pairedDevices=Array.isArray(r.devices)?r.devices:[];renderPage();}
+      catch(e){notify(e.message,true);}
+    }
+    function openAddDeviceSettings(){navigate("settings");}
+    async function createPairedDeviceUi(){
+      if(state.devicePairingBusy)return;
+      const name=$("newDeviceName")?$("newDeviceName").value.trim():"";
+      const type=$("newDeviceType")?$("newDeviceType").value:"";
+      const mode=$("newDeviceAccess")?$("newDeviceAccess").value:"";
+      if(name.length<2){notify("Enter a name for the device.",true);return;}
+      state.devicePairingBusy=true;
+      const button=document.querySelector(".device-generate");if(button){button.disabled=true;button.textContent="Creating secure code…";}
+      try{
+        const r=await callServer("createPairedDevice",{deviceName:name,deviceType:type,accessMode:mode});
+        const box=$("devicePairingResult");
+        if(box){box.classList.remove("hidden");box.innerHTML='<div class="device-code-label">ONE-TIME DEVICE CODE</div><div class="device-code">'+escapeHtml(r.pairCode)+'</div><p>On the new device, open Muathime login, choose <strong>Connect with device code</strong>, enter this code and connect.</p><p class="tiny">This code expires in 5 minutes and can only be used once. Access: '+(mode==="dashboard"?"same dashboard role and permissions":"display information only")+'.</p><button class="btn secondary" onclick="copyPairedDeviceCode(\''+escapeHtml(r.pairCode)+'\')">Copy pairing code</button>';}
+        await loadPairedDevices(false);notify("Device pairing code created.");
+      }catch(e){notify(e.message,true);}
+      finally{state.devicePairingBusy=false;if(button){button.disabled=false;button.textContent="Generate secure pairing code";}}
+    }
+    async function copyPairedDeviceCode(code){try{await navigator.clipboard.writeText(String(code));notify("Pairing code copied.");}catch(_){notify("Copy is unavailable. Select the code and copy it manually.");}}
+    async function loadPairedDevices(redraw){
+      const r=await callServer("listPairedDevices");state.pairedDevices=Array.isArray(r.devices)?r.devices:[];
+      if(redraw!==false&&state.currentPage==="settings")renderPage();
+    }
+    async function revokePairedDeviceUi(id){
+      if(!confirm("Revoke this device? Its dashboard or display connection will stop working."))return;
+      try{await callServer("revokePairedDevice",{deviceId:id});await loadPairedDevices();notify("Device access revoked.");}
+      catch(e){notify(e.message,true);}
     }
 
     function renderPage() {
@@ -3306,6 +3435,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       if (state.permissions.manageTeam) output += `<button class="action-tile" onclick="navigate('team')"><span class="action-icon">♙</span>Team access</button>`;
       if (state.permissions.viewAudit) output += `<button class="action-tile" onclick="navigate('audit')"><span class="action-icon">⌁</span>Review activity</button>`;
       if (state.permissions.manageShifts) output += `<button class="action-tile" onclick="navigate('closing')"><span class="action-icon">▤</span>Daily cash closing</button>`;
+      output += `<button class="action-tile" onclick="openAddDeviceSettings()"><span class="action-icon">＋</span>Add new device</button>`;
       output += `</div></div><div class="panel"><h3>Workspace status</h3><div class="insight-row"><span class="muted">Account</span><span class="insight-value">Active</span></div><div class="insight-row"><span class="muted">Your role</span><span class="insight-value">${escapeHtml(String(state.user.role).replace(/_/g," "))}</span></div><div class="insight-row"><span class="muted">Products tracked</span><span class="insight-value">${state.products.length.toLocaleString()}</span></div><div class="insight-row"><span class="muted">Currency</span><span class="insight-value">${escapeHtml(state.organisation.currency)}</span></div></div></div></div>`;
       return output;
     }
