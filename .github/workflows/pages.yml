@@ -110,7 +110,10 @@ jobs:
               "await sbRpc_('mf_replace_member_code'",
               "MF_MEMBER_CODE_CHANGE_",
               "consumeRateLimit_(throttleKey,600,900)",
-              "MF_LOGIN_CODE_"
+              "MF_LOGIN_CODE_",
+              "async function readJsonBody_(req,maxBytes)",
+              "readJsonBody_(req,1048576)",
+              "Request body is too large."
           ]
           api_missing = [item for item in api_required if item not in api]
           if api_missing:
@@ -119,7 +122,7 @@ jobs:
               raise SystemExit("A no-op lock shim must not be used for concurrency control.")
           if 'state.permissions.viewFinance?"<th>Total</th>":""' not in source:
               raise SystemExit("Purchase-order totals are not hidden for non-finance roles.")
-          frontend_guards = ["state.expenseAttempt", "state.repaymentAttempts", "state.purchaseOrderAttempt", "state.productSaving"]
+          frontend_guards = ["state.expenseAttempt", "state.repaymentAttempts", "state.purchaseOrderAttempt", "state.productSaving", "function storageGet(key, fallback)", "function storageSet(key, value)"]
           frontend_missing = [item for item in frontend_guards if item not in source]
           if frontend_missing:
               raise SystemExit("Duplicate-submission guard failed; missing: " + ", ".join(frontend_missing))
