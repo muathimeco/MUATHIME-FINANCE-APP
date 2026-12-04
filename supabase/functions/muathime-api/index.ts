@@ -572,13 +572,22 @@ async function getAudit_(ctx){
 async function exportBackup_(ctx){
   if(ctx.role!=='CEO')throw new Error('Only the CEO can create a full workspace backup.');
   const org=publicOrg_(ctx.org);
-  const products=await sbSelect_('products','select=id,product_name,sku,category,unit,cost_price,selling_price,wholesale_price,quantity,reorder_level,status,created_at,updated_at&organisation_id=eq.'+ctx.orgId+'&limit=10000');
-  const transactions=await sbSelect_('transactions','select=id,transaction_type,amount,payment_method,actor_name,reference_id,created_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');
-  const expenses=await sbSelect_('expenses','select=id,expense_name,category,amount,payment_method,memo,expense_date,created_at,actor_name&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');
-  const credits=await sbSelect_('credits','select=id,customer_name,ledger_type,phone,credit_limit,balance,status,created_at&organisation_id=eq.'+ctx.orgId+'&limit=10000');
-  const members=await sbSelect_('members','select=id,full_name,role,status,created_at,last_login_at&organisation_id=eq.'+ctx.orgId+'&limit=1000');
-  let activity=[];try{activity=await sbSelect_('audit_logs','select=member_id,action,details,created_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');}catch(e){}
-  let suppliers=[],purchaseOrders=[],batches=[];try{suppliers=await sbSelect_('suppliers','select=*&organisation_id=eq.'+ctx.orgId+'&limit=5000');}catch(e){}try{purchaseOrders=await sbSelect_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&limit=5000');}catch(e){}try{batches=await sbSelect_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&limit=10000');}catch(e){}
+  // Treat every exported table as a collection. A null/empty PostgREST response
+  // must never leak into the backup payload as an undefined value.
+  const readRows_=async function(table,query){
+    const rows=await sbSelect_(table,query);
+    return Array.isArray(rows)?rows:[];
+  };
+  const products=await readRows_('products','select=id,product_name,sku,category,unit,cost_price,selling_price,wholesale_price,quantity,reorder_level,status,created_at,updated_at&organisation_id=eq.'+ctx.orgId+'&limit=10000');
+  const transactions=await readRows_('transactions','select=id,transaction_type,amount,payment_method,actor_name,reference_id,created_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');
+  const expenses=await readRows_('expenses','select=id,expense_name,category,amount,payment_method,memo,expense_date,created_at,actor_name&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');
+  const credits=await readRows_('credits','select=id,customer_name,ledger_type,phone,credit_limit,balance,status,created_at&organisation_id=eq.'+ctx.orgId+'&limit=10000');
+  const members=await readRows_('members','select=id,full_name,role,status,created_at,last_login_at&organisation_id=eq.'+ctx.orgId+'&limit=1000');
+  let activity=[];try{activity=await readRows_('audit_logs','select=member_id,action,details,created_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');}catch(e){}
+  let suppliers=[],purchaseOrders=[],batches=[];
+  try{suppliers=await readRows_('suppliers','select=*&organisation_id=eq.'+ctx.orgId+'&limit=5000');}catch(e){}
+  try{purchaseOrders=await readRows_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&limit=5000');}catch(e){}
+  try{batches=await readRows_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&limit=10000');}catch(e){}
   await auditInsert_(ctx.orgId,ctx.memberId,'WORKSPACE_BACKUP_EXPORTED',{createdAt:nowIso_()});
   return {success:true,backupVersion:2,exportedAt:nowIso_(),organisation:org,products:products,transactions:transactions,expenses:expenses,credits:credits,members:members,suppliers:suppliers,purchaseOrders:purchaseOrders,batches:batches,auditLogs:activity};
 }
