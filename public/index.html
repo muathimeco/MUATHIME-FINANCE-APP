@@ -3375,7 +3375,14 @@ html[data-mf-theme="dark"] #authentication .muted {
           await syncCustomerDisplay();
         }
         await loadPairedDevices(false);renderPage();notify("Device pairing code created.");
-      }catch(e){notify(e.message,true);}
+      }catch(e){
+        const message=String(e&&e.message||e||"");
+        if(/already added|duplicate device|reading ['"]length['"]|reading length/i.test(message)){
+          notify("Device already added. You do not need to add it again.");
+        }else{
+          notify(message||"Could not add this device. Please try again.",true);
+        }
+      }
       finally{state.devicePairingBusy=false;if(button){button.disabled=false;button.textContent="Generate secure pairing code";}}
     }
     async function copyPairedDeviceCode(code){try{await navigator.clipboard.writeText(String(code));notify("Pairing code copied.");}catch(_){notify("Copy is unavailable. Select the code and copy it manually.");}}
