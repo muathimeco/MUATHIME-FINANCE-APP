@@ -19,11 +19,6 @@ const APP_URL=ENV("SUPABASE_URL"), APP_KEY=ENV("SUPABASE_SECRET_KEY",ENV("SUPABA
 const PropertiesService={getScriptProperties:()=>({getProperty:name=>({SUPABASE_URL:APP_URL,SUPABASE_SECRET_KEY:APP_KEY,MUATHIME_CODE_PEPPER:APP_PEPPER,APP_TIME_ZONE:APP_TZ})[name]??null})};
 const Utilities={getUuid:()=>crypto.randomUUID(),DigestAlgorithm:{SHA_256:"SHA-256"},Charset:{UTF_8:"UTF-8"},computeDigest:(_a,v,_c)=>sha256Sync(v),formatDate:(date,tz,fmt)=>{if(fmt!=="yyyy-MM-dd")throw new Error("Unsupported date format.");const p=new Intl.DateTimeFormat("en-CA",{timeZone:tz||APP_TZ,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date),o={};for(const x of p)o[x.type]=x.value;return o.year+"-"+o.month+"-"+o.day;}};
 const UrlFetchApp={fetch:async(url,opt={})=>{const headers=new Headers(opt.headers||{});if(opt.contentType&&!headers.has("Content-Type"))headers.set("Content-Type",opt.contentType);const r=await fetch(url,{method:String(opt.method||"get").toUpperCase(),headers,body:opt.payload===undefined?undefined:String(opt.payload)}),body=await r.text();return {getResponseCode:()=>r.status,getContentText:()=>body};}};
-const CacheService={getScriptCache:()=>({
- get:async key=>{const row=await sbOne_("security_rate_limits","select=attempts&key=eq."+enc_(key)+"&expires_at=gt."+enc_(nowIso_()));return row?String(row.attempts):null;},
- put:async(key,value,seconds)=>{const expires=new Date(Date.now()+seconds*1000).toISOString(),old=await sbOne_("security_rate_limits","select=key&key=eq."+enc_(key));if(old)await sbPatch_("security_rate_limits","key=eq."+enc_(key),{attempts:Number(value),expires_at:expires,updated_at:nowIso_()});else await sbInsert_("security_rate_limits",{key,attempts:Number(value),expires_at:expires,updated_at:nowIso_()});},
- remove:async key=>{await sbRequest_("delete","security_rate_limits?key=eq."+enc_(key));}
-})};
 const RESEND_API_KEY=ENV("RESEND_API_KEY"), EMAIL_FROM=ENV("EMAIL_FROM");
 const MailApp={sendEmail:async(to,subject,body)=>{
  if(!RESEND_API_KEY||!EMAIL_FROM)throw new Error("Email digests are not configured. Set RESEND_API_KEY and EMAIL_FROM in the Supabase Edge Function secrets, then try again.");
