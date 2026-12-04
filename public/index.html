@@ -4,6 +4,15 @@
   <base target="_top">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ef8c35">
+  <meta name="description" content="Muathime Finance — secure business sales, stock and finance workspace.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Muathime">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/muathime-icon.svg">
+  <link rel="apple-touch-icon" href="./icons/muathime-icon.svg">
   <title>Muathime Finance — Business Workspace</title>
 
   <style>
@@ -4183,7 +4192,16 @@ html[data-mf-theme="dark"] #authentication .muted {
 
 
     /* All permitted sections remain directly visible in the existing navigation style. */
-</style></head><body><div class="actions"><button onclick="window.print()">Print</button><button onclick="downloadReceipt()">Save copy</button></div><main class="receipt"><div class="center"><div class="brand">${escapeHtml(r.organisation || "MUATHIME")}</div><div class="muted">SALES RECEIPT</div></div><hr class="rule"><div class="line"><span>Receipt</span><strong>${escapeHtml(r.number)}</strong></div><div class="line"><span>Date/time</span><span>${escapeHtml(r.dateText)}</span></div><div class="line"><span>Customer</span><span>${escapeHtml(r.customer || "Walk-in")}</span></div>${r.showCashier!==false&&r.cashier?'<div class="line"><span>Cashier</span><span>'+escapeHtml(r.cashier)+'</span></div>':''}<hr class="rule"><table><tbody>${rows}</tbody></table><div class="line total"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></div><hr class="rule">${payments}${r.mpesaCode?`<div class="line"><span>M-Pesa ref.</span><strong>${escapeHtml(r.mpesaCode)}</strong></div>`:""}${Number(r.changeDue)>0?`<div class="line"><span>Change</span><strong>${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</strong></div>`:""}${r.memo?`<p>Note: ${escapeHtml(r.memo)}</p>`:""}<div class="foot">Thank you.</div></main>\x3cscript>function downloadReceipt(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.documentElement.outerHTML],{type:'text/html'}));a.download='Muathime-Receipt-${escapeHtml(r.number).replace(/[^A-Za-z0-9_-]/g,'-')}.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}\x3c/script></body></html>`;
+</style></head><body><div class="actions"><button onclick="window.print()">Print</button><button onclick="downloadReceipt()">Save copy</button></div><main class="receipt"><div class="center"><div class="brand">${escapeHtml(r.organisation || "MUATHIME")}</div><div class="muted">SALES RECEIPT</div></div><hr class="rule"><div class="line"><span>Receipt</span><strong>${escapeHtml(r.number)}</strong></div><div class="line"><span>Date/time</span><span>${escapeHtml(r.dateText)}</span></div><div class="line"><span>Customer</span><span>${escapeHtml(r.customer || "Walk-in")}</span></div>${r.showCashier!==false&&r.cashier?'<div class="line"><span>Cashier</span><span>'+escapeHtml(r.cashier)+'</span></div>':''}<hr class="rule"><table><tbody>${rows}</tbody></table><div class="line total"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></div><hr class="rule">${payments}${r.mpesaCode?`<div class="line"><span>M-Pesa ref.</span><strong>${escapeHtml(r.mpesaCode)}</strong></div>`:""}${Number(r.changeDue)>0?`<div class="line"><span>Change</span><strong>${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</strong></div>`:""}${r.memo?`<p>Note: ${escapeHtml(r.memo)}</p>`:""}<div class="foot">Thank you.</div></main>\x3cscript>function downloadReceipt(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.documentElement.outerHTML],{type:'text/html'}));a.download='Muathime-Receipt-${escapeHtml(r.number).replace(/[^A-Za-z0-9_-]/g,'-')}.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}\x3c/script><script>
+  // PWA shell caching only. Authenticated API calls and business data always stay network-only.
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
+        .catch(function (error) { console.warn("Muathime offline shell registration failed:", error); });
+    });
+  }
+</script>
+</body></html>`;
     }
 
     function receiptDecisionPreview(r) {
