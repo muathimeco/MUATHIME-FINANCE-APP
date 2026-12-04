@@ -2286,6 +2286,10 @@ html[data-mf-theme="dark"] #authentication .muted {
     html.mf-compact .metric{padding:12px}
     html.mf-compact .nav-button{padding-top:8px;padding-bottom:8px}
 
+    html.mf-compact .settings-panel{padding:14px}
+    html.mf-compact .settings-panel>label{margin-top:10px}
+    html.mf-compact .settings-device-row{padding:8px 0}
+
 </style>
 <script>
 (function () {
@@ -2917,7 +2921,7 @@ html[data-mf-theme="dark"] #authentication .muted {
 
         buildNavigation();
         renderPage();
-        if (state.currentPage === "sale") updatePaymentInputs();
+        if (state.currentPage === "sale") { applyPreferredSalePayment(); updatePaymentInputs(); }
         refreshStockBadge();
         refreshNotificationBadge();
       } catch (error) {
@@ -3036,7 +3040,10 @@ html[data-mf-theme="dark"] #authentication .muted {
 
       renderPage();
       refreshNotificationBadge();
-      if (page === "sale") { updatePaymentInputs(); }
+      if (page === "sale") {
+        applyPreferredSalePayment();
+        updatePaymentInputs();
+      }
     }
 
     function customerDisplayPanelHtml(){
@@ -3116,6 +3123,11 @@ html[data-mf-theme="dark"] #authentication .muted {
     function removeLocalDevice(id){
       storageSet("mf_registered_devices",JSON.stringify(getRegisteredDevices().filter(x=>x.id!==id)));
       renderPage();
+    }
+    function applyPreferredSalePayment(){
+      const select=$("saleMethod");if(!select)return;
+      const preferred=readAppPreferences().defaultPayment||"Cash";
+      if(Array.from(select.options).some(o=>o.value===preferred||o.text===preferred))select.value=preferred;
     }
     function renderSettings(){
       const p=readAppPreferences(),devices=getRegisteredDevices();
