@@ -115,11 +115,14 @@ async function recoverCeoCode(payload){
 async function loginWithCode(code, clientIp){
   const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
   const throttleKey='MF_LOGIN_IP_'+hashSecret_(ip).slice(0,40);
-  if(!await consumeRateLimit_(throttleKey,30,900))throw new Error('Too many sign-in attempts from this network. Wait 15 minutes and try again.');
+  // A shared shop/office network may have hundreds of employees signing in at shift change.
+  // Keep a generous network ceiling and a stricter per-code ceiling to deter targeted guessing.
+  if(!await consumeRateLimit_(throttleKey,600,900))throw new Error('Too many sign-in attempts from this network. Wait 15 minutes and try again.');
   // Accept pasted codes with accidental spaces or line breaks, but preserve the code's hyphen.
   code=cleanText_(code,100).replace(/\s+/g,'').toUpperCase();
   if(!code)throw new Error('Enter your personal CEO or employee access code.');
   const h=hashSecret_(code);
+  if(!await consumeRateLimit_('MF_LOGIN_CODE_'+h.slice(0,40),10,900))throw new Error('Too many attempts for this access code. Wait 15 minutes or ask the CEO to issue a replacement.');
   const indexes=await sbSelect_('access_codes','select=*&code_hash=eq.'+enc_(h)+'&status=eq.ACTIVE&limit=1');
   const ix=indexes[0];
   if(ix && ix.code_kind==='ORGANISATION')throw new Error('That is your organisation code. Sign in with your personal CEO code, which was generated when the organisation was registered.');
