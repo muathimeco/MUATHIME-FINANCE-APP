@@ -375,11 +375,12 @@ async function createPurchaseOrder_(ctx,d){
   const qty=integer_(d.quantity,'Order quantity',1,10000000),unitCost=moneyNumber_(d.unitCost,'Unit cost');
   const batchNumber=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
   if(expiryDate&&!validIsoDate_(expiryDate))throw new Error('Enter a real batch expiry date in YYYY-MM-DD format.');
+  const clientTxId=cleanText_(d.clientTxId||Utilities.getUuid(),100);
   await sbRpc_('mf_create_purchase_order',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_supplier_id:supplierId,
     p_product_id:productId,p_quantity:qty,p_unit_cost:unitCost,
     p_batch_number:batchNumber||null,p_expiry_date:expiryDate||null,
-    p_notes:cleanText_(d.notes||'',250)
+    p_notes:cleanText_(d.notes||'',250),p_client_tx_id:clientTxId
   });
   return await listSuppliers_(ctx);
 }
