@@ -11,8 +11,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Muathime">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" type="image/svg+xml" href="./icons/muathime-icon.svg">
-  <link rel="apple-touch-icon" href="./icons/muathime-icon.svg">
+  <link rel="icon" type="image/svg+xml" href="./icons/muathime-192.svg">
+  <link rel="apple-touch-icon" href="./icons/muathime-192.svg">
   <title>Muathime Finance — Business Workspace</title>
 
   <style>
@@ -2437,6 +2437,8 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
 
     /* Muathime usability, financial semantics and touch targets */
+    #application .metrics { grid-template-columns: repeat(5, minmax(0,1fr)); }
+    @media (max-width:980px) { #application .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     .metric-profit { border-color: rgba(22,145,88,.42) !important; background: linear-gradient(145deg,var(--surface),rgba(22,145,88,.10)) !important; }
     .metric-profit .metric-value { color: #168653 !important; }
     .metric-loss { border-color: rgba(205,55,55,.42) !important; background: linear-gradient(145deg,var(--surface),rgba(205,55,55,.10)) !important; }
@@ -3719,6 +3721,7 @@ html[data-mf-theme="dark"] #authentication .muted {
           ${metric("Expenses", formatMoney(stats.expenses))}
           ${metric("Profit", formatMoney(Math.max(0, netResult)), "profit")}
           ${metric("Loss", formatMoney(Math.max(0, -netResult)), "loss")}
+          ${metric("Low-stock alerts", alerts.length)}
         </div>`;
       } else {
         output += `<div class="metrics">${metric("Products", (state.products || []).length)}${metric("Low-stock alerts", alerts.length)}</div>`;
