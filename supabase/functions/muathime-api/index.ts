@@ -117,7 +117,7 @@ async function loginWithCode(code, clientIp){
   const throttleKey='MF_LOGIN_IP_'+hashSecret_(ip).slice(0,40);
   if(!await consumeRateLimit_(throttleKey,30,900))throw new Error('Too many sign-in attempts from this network. Wait 15 minutes and try again.');
   // Accept pasted codes with accidental spaces or line breaks, but preserve the code's hyphen.
-  code=cleanText_(code,100).replace(/\\s+/g,'').toUpperCase();
+  code=cleanText_(code,100).replace(/\s+/g,'').toUpperCase();
   if(!code)throw new Error('Enter your personal CEO or employee access code.');
   const h=hashSecret_(code);
   const indexes=await sbSelect_('access_codes','select=*&code_hash=eq.'+enc_(h)+'&status=eq.ACTIVE&limit=1');
