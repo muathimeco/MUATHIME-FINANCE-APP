@@ -336,13 +336,20 @@ async function rotateMyCode_(ctx){
     return {success:true,code:code,message:'Your new personal access code is shown once. Copy it and store it safely.'};
   }finally{lock.releaseLock();}
 }
+function redactFinancialFields_(value){
+  const hidden=new Set(['total','amount','sales','profit','expenses','balance','balanceafter','cost','unitcost','costprice','revenue','openingcash','countedcash','expectedcash','cashsales','cashexpenses','variance','changedue','cashtendered','creditlimit','payments','paymentmethod','wholesaleprice']);
+  if(Array.isArray(value))return value.map(redactFinancialFields_);
+  if(!value||typeof value!=='object')return value;
+  const safe={};
+  Object.keys(value).forEach(key=>{
+    if(!hidden.has(String(key).replace(/[^a-z0-9]/gi,'').toLowerCase()))safe[key]=redactFinancialFields_(value[key]);
+  });
+  return safe;
+}
 async function getMyActivity_(ctx){
   const rows=await sbSelect_('audit_logs','select=action,details,created_at&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&order=created_at.desc&limit=200');
   return rows.map(a=>{
-    const details=Object.assign({},a.details||{});
-    if(!permissionsFor_(ctx.role).viewFinance){
-      ['total','amount','sales','profit','expenses','balance','cost','revenue'].forEach(k=>{delete details[k];});
-    }
+    const details=permissionsFor_(ctx.role).viewFinance?Object.assign({},a.details||{}):redactFinancialFields_(a.details||{});
     return {action:a.action||'Activity',details:details,at:a.created_at||''};
   });
 }
@@ -361,7 +368,8 @@ async function listSuppliers_(ctx){
   requirePermission_(ctx,'manageInventory');
   const suppliers=await sbSelect_('suppliers','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=supplier_name.asc&limit=1000');
   const orders=await sbSelect_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=500');
-  return {suppliers:suppliers.map(s=>({id:s.id,name:s.supplier_name,phone:s.phone||'',email:s.email||'',notes:s.notes||''})),orders:orders.map(o=>({id:o.id,number:o.order_number,status:o.status,total:Number(o.total_amount||0),createdAt:o.created_at,supplierId:o.supplier_id}))};
+  const canViewFinance=permissionsFor_(ctx.role).viewFinance;
+  return {suppliers:suppliers.map(s=>({id:s.id,name:s.supplier_name,phone:s.phone||'',email:s.email||'',notes:s.notes||''})),orders:orders.map(o=>Object.assign({id:o.id,number:o.order_number,status:o.status,createdAt:o.created_at,supplierId:o.supplier_id},canViewFinance?{total:Number(o.total_amount||0)}:{}))};
 }
 async function saveSupplier_(ctx,d){
   requirePermission_(ctx,'manageInventory');
