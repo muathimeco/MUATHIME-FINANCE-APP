@@ -2270,6 +2270,22 @@ html[data-mf-theme="dark"] #authentication .muted {
   -webkit-text-fill-color:#d0c2b4 !important;
 }
 
+
+    .settings-panel{margin-bottom:18px}
+    .settings-panel>label{display:block;margin-top:16px;margin-bottom:7px;font-size:12px;font-weight:800;letter-spacing:.08em}
+    .settings-panel>select,.settings-panel>input{width:100%;min-height:46px}
+    .settings-device-list{margin-top:14px}
+    .settings-device-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--border,#ddd)}
+    .settings-device-row small{display:block;color:var(--muted,#777);margin-top:4px}
+    .settings-divider{height:1px;background:var(--border,#ddd);margin:22px 0}
+    .local-customer-display{margin-top:14px;padding:22px;border-radius:16px;background:#fff8ed;color:#21170e;border:1px solid #e5c49f;text-align:center}
+    .local-customer-display *{color:#21170e!important;-webkit-text-fill-color:#21170e!important}
+    .local-customer-heading{font-size:12px;font-weight:900;letter-spacing:.18em}
+    .local-customer-total{font-size:clamp(34px,6vw,56px);font-weight:900;margin:12px 0}
+    html.mf-compact .panel{padding:14px}
+    html.mf-compact .metric{padding:12px}
+    html.mf-compact .nav-button{padding-top:8px;padding-bottom:8px}
+
 </style>
 <script>
 (function () {
@@ -2458,7 +2474,8 @@ html[data-mf-theme="dark"] #authentication .muted {
       archivedReceipt: null,
       customerDisplayId: "",
       customerDisplayLink: "",
-      customerDisplayBusy: false
+      customerDisplayBusy: false,
+      localCustomerViewOpen: false
     };
 
     const $ = function (id) {
@@ -2940,7 +2957,8 @@ html[data-mf-theme="dark"] #authentication .muted {
         ["suppliers", "♧", "Suppliers & orders", state.permissions.manageInventory],
         ["codes", "▣", "My access code", true],
         ["activity", "◷", "My activity", true],
-        ["closing", "▤", "Daily closing", state.permissions.manageShifts]
+        ["closing", "▤", "Daily closing", state.permissions.manageShifts],
+        ["settings", "⚙", "Settings", true]
       ];
 
       $("navigation").innerHTML = links.filter(function (link) {
@@ -3022,7 +3040,8 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
 
     function customerDisplayPanelHtml(){
-      return '<div class="panel customer-display-control"><div class="panel-head"><div><h3>Customer-facing screen</h3><p class="muted tiny">Show the live basket and amount due on a second phone, tablet or computer.</p></div></div><label class="remember-row"><input id="showCustomerPaymentDetails" type="checkbox" onchange="syncCustomerDisplay()"> <span>Also show payment method and split amounts</span></label><button class="btn secondary full" type="button" onclick="createCustomerDisplayUi()">Connect a second device</button><div id="customerDisplayConnectResult" class="hidden notice"></div></div>';
+      const p=readAppPreferences();
+      return '<div class="panel customer-display-control"><div class="panel-head"><div><h3>Customer-facing screen</h3><p class="muted tiny">Show the amount due on a second device or use a customer view on this screen.</p></div></div><label class="remember-row"><input id="showCustomerPaymentDetails" type="checkbox" '+(p.showPaymentDetails?'checked':'')+' onchange="syncCustomerDisplay()"> <span>Also show payment method and split amounts</span></label><button class="btn secondary full" type="button" onclick="createCustomerDisplayUi()">Connect a second device</button><button class="btn secondary full" type="button" onclick="toggleLocalCustomerView()">Show customer total on this device</button><div id="localCustomerDisplay" class="local-customer-display hidden" aria-live="polite"></div><div id="customerDisplayConnectResult" class="hidden notice"></div></div>';
     }
     async function createCustomerDisplayUi(){
       if(state.customerDisplayBusy)return;state.customerDisplayBusy=true;
@@ -3031,11 +3050,14 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     async function copyCustomerDisplayLink(){try{await navigator.clipboard.writeText(state.customerDisplayLink);notify('Display link copied.');}catch(_){notify('Copy is unavailable. Use the link shown on screen.');}}
     async function syncCustomerDisplay(){
-      if(!state.customerDisplayId||!state.token||!$("saleBasket"))return;
       const show=Boolean($("showCustomerPaymentDetails")&&$("showCustomerPaymentDetails").checked),method=$("saleMethod")?$("saleMethod").value:'',payments=[];
       if(show&&method){if(method.indexOf(' + ')!==-1){payments.push({method:'Cash',amount:Number($("cashPart")&&$("cashPart").value||0)},{method:method.split(' + ')[1],amount:Number($("otherPart")&&$("otherPart").value||0)});}else{payments.push({method:method,amount:saleTotal()});}}
+      const local=$("localCustomerDisplay");
+      if(local&&state.localCustomerViewOpen){const items=Array.isArray(state.saleItems)?state.saleItems:[];local.innerHTML='<div class="local-customer-heading">CUSTOMER VIEW</div><div class="local-customer-total">'+formatMoney(saleTotal())+'</div>'+(items.length?items.map(x=>'<div class="settings-device-row"><span>'+escapeHtml(x.name)+' × '+Number(x.qty)+'</span><strong>'+formatMoney(Number(x.price)*Number(x.qty))+'</strong></div>').join(""):'<p class="muted">Items added to the basket will appear here.</p>');}
+      if(!state.customerDisplayId||!state.token||!$("saleBasket"))return;
       try{await callServer('updateCustomerDisplay',{displayId:state.customerDisplayId,items:state.saleItems.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments});}catch(_){}
     }
+    function toggleLocalCustomerView(){state.localCustomerViewOpen=!state.localCustomerViewOpen;const box=$("localCustomerDisplay");if(box)box.classList.toggle("hidden",!state.localCustomerViewOpen);syncCustomerDisplay();}
     let customerDisplayTimer=null;
     function displayScreen(content){let root=$("customerDisplayRoot");if(!root){root=document.createElement('div');root.id='customerDisplayRoot';document.body.appendChild(root);}root.innerHTML=content;}
     function openCustomerDisplayMode(){
@@ -3060,6 +3082,59 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     if(new URLSearchParams(location.search).get('display')==='1')window.addEventListener('load',openCustomerDisplayMode);
 
+
+    function readAppPreferences(){
+      try{return JSON.parse(storageGet("mf_app_preferences","{}"))||{};}catch(_){return {};}
+    }
+    function saveAppPreferences(){
+      const p={
+        density:$("prefDensity")?$("prefDensity").value:"comfortable",
+        theme:$("prefTheme")?$("prefTheme").value:(document.documentElement.dataset.mfTheme||"light"),
+        defaultPayment:$("prefPayment")?$("prefPayment").value:"Cash",
+        showPaymentDetails:$("prefShowPaymentDetails")?$("prefShowPaymentDetails").checked:false,
+        deviceName:$("prefDeviceName")?$("prefDeviceName").value.trim():""
+      };
+      storageSet("mf_app_preferences",JSON.stringify(p));
+      document.body.classList.toggle("mf-compact",p.density==="compact");
+      document.documentElement.classList.toggle("mf-compact",p.density==="compact");
+      applyTheme(p.theme);
+      notify("Your Muathime preferences have been saved on this device.");
+    }
+    function getRegisteredDevices(){
+      try{const a=JSON.parse(storageGet("mf_registered_devices","[]"));return Array.isArray(a)?a:[];}catch(_){return [];}
+    }
+    function addLocalDevice(){
+      const name=$("prefDeviceName")?$("prefDeviceName").value.trim():"";
+      if(!name){notify("Give this device a name first.",true);return;}
+      const devices=getRegisteredDevices();
+      const id="device-"+Date.now();
+      devices.push({id:id,name:name,kind:"This device",addedAt:new Date().toISOString()});
+      storageSet("mf_registered_devices",JSON.stringify(devices));
+      saveAppPreferences();
+      renderPage();
+    }
+    function removeLocalDevice(id){
+      storageSet("mf_registered_devices",JSON.stringify(getRegisteredDevices().filter(x=>x.id!==id)));
+      renderPage();
+    }
+    function renderSettings(){
+      const p=readAppPreferences(),devices=getRegisteredDevices();
+      const deviceRows=devices.length?devices.map(d=>'<div class="settings-device-row"><div><strong>'+escapeHtml(d.name)+'</strong><small>'+escapeHtml(d.kind||"This device")+' · Added '+escapeHtml(new Date(d.addedAt).toLocaleDateString())+'</small></div><button class="btn secondary" onclick="removeLocalDevice(\''+escapeHtml(d.id)+'\')">Remove</button></div>').join(""):'<p class="muted">No named devices saved on this browser yet.</p>';
+      return heading("Settings","Shape the Muathime workspace to match how you work. Preferences are saved on this device.")+
+      '<section class="panel settings-panel"><div class="panel-head"><div><h3>Appearance & layout</h3><p class="muted tiny">Choose the look and spacing that feels right.</p></div></div>'+
+      '<label for="prefTheme">COLOUR THEME</label><select id="prefTheme"><option value="light" '+((p.theme||document.documentElement.dataset.mfTheme)!=="dark"?"selected":"")+'>Light</option><option value="dark" '+((p.theme||document.documentElement.dataset.mfTheme)==="dark"?"selected":"")+'>Dark</option></select>'+
+      '<label for="prefDensity">DASHBOARD SPACING</label><select id="prefDensity"><option value="comfortable" '+(p.density!=="compact"?"selected":"")+'>Comfortable</option><option value="compact" '+(p.density==="compact"?"selected":"")+'>Compact — fit more on screen</option></select>'+
+      '<label for="prefPayment">DEFAULT PAYMENT METHOD</label><select id="prefPayment"><option>Cash</option><option>M-Pesa</option><option>Card</option><option>Bank transfer</option></select>'+
+      '<label class="remember-row"><input id="prefShowPaymentDetails" type="checkbox" '+(p.showPaymentDetails?"checked":"")+'> <span>Show payment details on customer display by default</span></label>'+
+      '<button class="btn full" onclick="saveAppPreferences()">Save my preferences</button></section>'+
+      '<section class="panel settings-panel"><div class="panel-head"><div><h3>Devices</h3><p class="muted tiny">Name the devices you use and connect a customer-facing screen.</p></div></div>'+
+      '<label for="prefDeviceName">DEVICE NAME</label><input id="prefDeviceName" value="'+escapeHtml(p.deviceName||"")+'" placeholder="e.g. Front counter tablet">'+
+      '<button class="btn secondary full" onclick="addLocalDevice()">Add this device to my list</button><div class="settings-device-list">'+deviceRows+'</div>'+
+      '<div class="settings-divider"></div><h3>Customer-facing display</h3><p class="muted">Connect an Android, iPhone, iPad or Windows device. If you do not have a second screen, use the customer view on this same device from Record Sale.</p>'+
+      '<button class="btn full" onclick="createCustomerDisplayUi()">Generate a pairing code for another device</button><div id="customerDisplayConnectResult" class="hidden notice"></div></section>'+
+      '<section class="panel settings-panel"><h3>Workspace information</h3><div class="settings-device-row"><div><strong>'+escapeHtml(state.organisation.name)+'</strong><small>'+escapeHtml(state.organisation.category)+' · '+escapeHtml(state.organisation.currency||"KES")+'</small></div><span class="pill">Organisation settings</span></div><p class="muted tiny">Your organisation identity, currency and access permissions are controlled by your organisation account.</p></section>';
+    }
+
     function renderPage() {
       const renderers = {
         overview: renderOverview,
@@ -3073,7 +3148,8 @@ html[data-mf-theme="dark"] #authentication .muted {
         suppliers: renderSuppliers,
         codes: renderMyCodes,
         activity: renderMyActivity,
-        closing: renderDailyClosing
+        closing: renderDailyClosing,
+        settings: renderSettings
       };
 
       const renderer = renderers[state.currentPage] || renderOverview;
