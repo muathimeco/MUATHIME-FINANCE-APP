@@ -3399,6 +3399,22 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
 
     function renderPage() {
+      // Defensive normalisation: Supabase may return null/partial collections for
+      // a new workspace or a role with restricted data. Every renderer receives arrays.
+      [
+        "products","members","saleItems","credits","batches","pairedDevices",
+        "customerDisplayIds","searchResults","myActivity","salesActivity"
+      ].forEach(function(key) {
+        if (!Array.isArray(state[key])) state[key] = [];
+      });
+      if (!state.supplierData || typeof state.supplierData !== "object") {
+        state.supplierData = { suppliers: [], orders: [] };
+      } else {
+        if (!Array.isArray(state.supplierData.suppliers)) state.supplierData.suppliers = [];
+        if (!Array.isArray(state.supplierData.orders)) state.supplierData.orders = [];
+      }
+      if (!state.permissions || typeof state.permissions !== "object") state.permissions = {};
+      if (!state.statistics || typeof state.statistics !== "object") state.statistics = {};
       const renderers = {
         overview: renderOverview,
         sale: renderSale,
