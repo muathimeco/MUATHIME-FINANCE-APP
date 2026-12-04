@@ -18,7 +18,6 @@ const ENV=(name,fallback="")=>Deno.env.get(name)||fallback;
 const APP_URL=ENV("SUPABASE_URL"), APP_KEY=ENV("SUPABASE_SECRET_KEY",ENV("SUPABASE_SERVICE_ROLE_KEY")), APP_PEPPER=ENV("MUATHIME_CODE_PEPPER"), APP_TZ=ENV("APP_TIME_ZONE","Africa/Nairobi");
 const PropertiesService={getScriptProperties:()=>({getProperty:name=>({SUPABASE_URL:APP_URL,SUPABASE_SECRET_KEY:APP_KEY,MUATHIME_CODE_PEPPER:APP_PEPPER,APP_TIME_ZONE:APP_TZ})[name]??null})};
 const Utilities={getUuid:()=>crypto.randomUUID(),DigestAlgorithm:{SHA_256:"SHA-256"},Charset:{UTF_8:"UTF-8"},computeDigest:(_a,v,_c)=>sha256Sync(v),formatDate:(date,tz,fmt)=>{if(fmt!=="yyyy-MM-dd")throw new Error("Unsupported date format.");const p=new Intl.DateTimeFormat("en-CA",{timeZone:tz||APP_TZ,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date),o={};for(const x of p)o[x.type]=x.value;return o.year+"-"+o.month+"-"+o.day;}};
-const LockService={getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})};
 const UrlFetchApp={fetch:async(url,opt={})=>{const headers=new Headers(opt.headers||{});if(opt.contentType&&!headers.has("Content-Type"))headers.set("Content-Type",opt.contentType);const r=await fetch(url,{method:String(opt.method||"get").toUpperCase(),headers,body:opt.payload===undefined?undefined:String(opt.payload)}),body=await r.text();return {getResponseCode:()=>r.status,getContentText:()=>body};}};
 const CacheService={getScriptCache:()=>({
  get:async key=>{const row=await sbOne_("security_rate_limits","select=attempts&key=eq."+enc_(key)+"&expires_at=gt."+enc_(nowIso_()));return row?String(row.attempts):null;},
@@ -84,32 +83,27 @@ async function recoverCeoCode(payload){
   const orgCode=cleanText_(payload.organisationCode||payload.orgCode,100).replace(/\s+/g,'').toUpperCase();
   const ceoName=cleanText_(payload.ceoName,100).replace(/\s+/g,' ').toLowerCase();
   if(!orgCode||!ceoName)throw new Error('Enter your organisation code and the CEO name used during registration.');
-
-  // Slow repeated guesses for a given organisation code.
   const throttleKey='MF_CEO_RECOVERY_'+hashSecret_(orgCode).slice(0,40);
   if(!await consumeRateLimit_(throttleKey,5,900))throw new Error('Too many recovery attempts. Wait 15 minutes and try again.');
 
-  const lock=LockService.getScriptLock();lock.waitLock(30000);
-  try{
-    const orgCodeHash=hashSecret_(orgCode);
-    const access=await sbOne_('access_codes','select=*&code_hash=eq.'+enc_(orgCodeHash)+'&code_kind=eq.ORGANISATION&status=eq.ACTIVE&limit=1');
-    if(!access)throw new Error('The organisation code or CEO details do not match. Check them and try again.');
-    const org=await sbOne_('organisations','select=*&id=eq.'+access.organisation_id+'&status=eq.ACTIVE');
-    if(!org)throw new Error('The organisation code or CEO details do not match. Check them and try again.');
-    const ceo=await sbOne_('members','select=*&organisation_id=eq.'+org.id+'&role=eq.ceo&status=eq.ACTIVE&limit=1');
-    if(!ceo||String(ceo.full_name||'').replace(/\s+/g,' ').trim().toLowerCase()!==ceoName){
-      throw new Error('The organisation code or CEO details do not match. Check them and try again.');
-    }
-
-    const newCode=await createUniqueCode_('CEO',10),newHash=hashSecret_(newCode),now=nowIso_();
-    // Create the replacement first, then make it the member's only active login code.
-    await sbInsert_('access_codes',{code_hash:newHash,organisation_id:org.id,member_id:ceo.id,code_kind:'MEMBER',status:'ACTIVE'});
-    await sbPatch_('members','id=eq.'+ceo.id+'&organisation_id=eq.'+org.id,{member_code:newHash,password_hash:newHash});
-    await sbPatch_('access_codes','organisation_id=eq.'+org.id+'&member_id=eq.'+ceo.id+'&code_kind=eq.MEMBER&status=eq.ACTIVE&code_hash=neq.'+enc_(newHash),{status:'REVOKED'});
-    await sbPatch_('sessions','organisation_id=eq.'+org.id+'&member_id=eq.'+ceo.id+'&status=eq.ACTIVE',{status:'REVOKED',ended_at:now});
-    await auditInsert_(org.id,ceo.id,'CEO_ACCESS_CODE_RECOVERED',{recoveredAt:now});
-    return {success:true,ceoCode:newCode,message:'A new CEO access code has been generated. Save it securely; it will only be shown once.'};
-  }finally{lock.releaseLock();}
+  const orgCodeHash=hashSecret_(orgCode);
+  const access=await sbOne_('access_codes','select=*&code_hash=eq.'+enc_(orgCodeHash)+'&code_kind=eq.ORGANISATION&status=eq.ACTIVE&limit=1');
+  if(!access)throw new Error('The organisation code or CEO details do not match. Check them and try again.');
+  const org=await sbOne_('organisations','select=*&id=eq.'+access.organisation_id+'&status=eq.ACTIVE');
+  if(!org)throw new Error('The organisation code or CEO details do not match. Check them and try again.');
+  const ceo=await sbOne_('members','select=*&organisation_id=eq.'+org.id+'&role=eq.ceo&status=eq.ACTIVE&limit=1');
+  if(!ceo||String(ceo.full_name||'').replace(/\s+/g,' ').trim().toLowerCase()!==ceoName){
+    throw new Error('The organisation code or CEO details do not match. Check them and try again.');
+  }
+  if(!await consumeRateLimit_('MF_MEMBER_CODE_CHANGE_'+org.id+'_'+ceo.id,1,30)){
+    throw new Error('A new CEO code was just generated. Wait 30 seconds before requesting another.');
+  }
+  const newCode=await createUniqueCode_('CEO',10);
+  await sbRpc_('mf_replace_member_code',{
+    p_organisation_id:org.id,p_member_id:ceo.id,p_actor_member_id:ceo.id,
+    p_new_code_hash:hashSecret_(newCode),p_action:'CEO_ACCESS_CODE_RECOVERED',p_revoke_sessions:true
+  });
+  return {success:true,ceoCode:newCode,message:'A new CEO access code has been generated. Save it securely; it will only be shown once.'};
 }
 
 async function loginWithCode(code, clientIp){
@@ -326,14 +320,16 @@ async function reissueMemberCode_(ctx,d){
   if(!id||id===ctx.memberId)throw new Error('Choose another team member.');
   const m=await sbOne_('members','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE');
   if(!m||String(m.role||'').toLowerCase()==='ceo')throw new Error('Employee not found or protected account.');
+  if(!await consumeRateLimit_('MF_MEMBER_CODE_CHANGE_'+ctx.orgId+'_'+id,1,30)){
+    throw new Error('A new code was just generated for this employee. Wait 30 seconds before trying again.');
+  }
   const role=String(m.role||'cashier').toUpperCase();
   const prefix=role==='ASSISTANT_CEO'?'ACE':role.slice(0,3);
-  const code=await createUniqueCode_(prefix,10),h=hashSecret_(code),now=nowIso_();
-  await sbInsert_('access_codes',{code_hash:h,organisation_id:ctx.orgId,member_id:id,code_kind:'MEMBER',status:'ACTIVE'});
-  await sbPatch_('members','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{member_code:h,password_hash:h,updated_at:now});
-  await sbPatch_('access_codes','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+id+'&code_kind=eq.MEMBER&status=eq.ACTIVE&code_hash=neq.'+enc_(h),{status:'REVOKED'});
-  await sbPatch_('sessions','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+id+'&status=eq.ACTIVE',{status:'REVOKED',ended_at:now});
-  await auditInsert_(ctx.orgId,ctx.memberId,'MEMBER_CODE_REISSUED',{memberId:id,name:m.full_name});
+  const code=await createUniqueCode_(prefix,10);
+  await sbRpc_('mf_replace_member_code',{
+    p_organisation_id:ctx.orgId,p_member_id:id,p_actor_member_id:ctx.memberId,
+    p_new_code_hash:hashSecret_(code),p_action:'MEMBER_CODE_REISSUED',p_revoke_sessions:true
+  });
   return {success:true,code:code,name:m.full_name,members:await listMembers_(ctx)};
 }
 
@@ -344,15 +340,16 @@ async function getMyCodes_(ctx){
   return {organisationCode:ctx.role==='CEO'&&org?org.organisation_code:'',organisationName:org?org.organisation_name:ctx.org.organisation_name,role:ctx.role,codeStatus:'For security, your current personal code is hidden. You can generate a replacement.'};
 }
 async function rotateMyCode_(ctx){
-  const lock=LockService.getScriptLock();lock.waitLock(30000);
-  try{
-    const code=await createUniqueCode_(ctx.role==='CEO'?'CEO':ctx.role==='ASSISTANT_CEO'?'ACE':ctx.role.slice(0,3),10),h=hashSecret_(code),now=nowIso_();
-    await sbInsert_('access_codes',{code_hash:h,organisation_id:ctx.orgId,member_id:ctx.memberId,code_kind:'MEMBER',status:'ACTIVE'});
-    await sbPatch_('members','id=eq.'+ctx.memberId+'&organisation_id=eq.'+ctx.orgId,{member_code:h,password_hash:h,updated_at:now});
-    await sbPatch_('access_codes','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&code_kind=eq.MEMBER&status=eq.ACTIVE&code_hash=neq.'+enc_(h),{status:'REVOKED'});
-    await auditInsert_(ctx.orgId,ctx.memberId,'PERSONAL_ACCESS_CODE_ROTATED',{at:now});
-    return {success:true,code:code,message:'Your new personal access code is shown once. Copy it and store it safely.'};
-  }finally{lock.releaseLock();}
+  if(!await consumeRateLimit_('MF_MEMBER_CODE_CHANGE_'+ctx.orgId+'_'+ctx.memberId,1,30)){
+    throw new Error('A new access code was just generated for your account. Wait 30 seconds before trying again.');
+  }
+  const prefix=ctx.role==='CEO'?'CEO':ctx.role==='ASSISTANT_CEO'?'ACE':ctx.role.slice(0,3);
+  const code=await createUniqueCode_(prefix,10);
+  await sbRpc_('mf_replace_member_code',{
+    p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_actor_member_id:ctx.memberId,
+    p_new_code_hash:hashSecret_(code),p_action:'PERSONAL_ACCESS_CODE_ROTATED',p_revoke_sessions:false
+  });
+  return {success:true,code:code,message:'Your new personal access code is shown once. Copy it and store it safely.'};
 }
 function redactFinancialFields_(value){
   const hidden=new Set(['total','amount','sales','profit','expenses','balance','balanceafter','cost','unitcost','costprice','revenue','openingcash','countedcash','expectedcash','cashsales','cashexpenses','variance','changedue','cashtendered','creditlimit','payments','paymentmethod','wholesaleprice']);
