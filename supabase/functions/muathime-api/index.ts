@@ -252,9 +252,10 @@ async function repayCredit_(ctx,d){
   const method=cleanText_(d.method||d.paymentMethod||'Cash',30);
   if(amount<=0)throw new Error('Repayment must be greater than zero.');
   if(['Cash','M-Pesa','Airtel Money','Card'].indexOf(method)<0)throw new Error('Choose a valid repayment method.');
+  const clientTxId=cleanText_(d.clientTxId||Utilities.getUuid(),100);
   await sbRpc_('mf_repay_credit',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_member_name:ctx.member.full_name,
-    p_credit_id:id,p_amount:amount,p_method:method
+    p_credit_id:id,p_amount:amount,p_method:method,p_client_tx_id:clientTxId
   });
   return {success:true,credits:await listCreditsWithPurchases_(ctx),statistics:await calculateStatistics_(ctx.orgId)};
 }
@@ -267,10 +268,11 @@ async function recordExpense_(ctx,d){
   const payments=normalizePayments_(d.payments||[{method:d.method||'Cash',amount:amount}],amount,d.mpesaCode);
   if(payments.some(p=>p.method==='Credit'))throw new Error('Expenses cannot be paid using customer credit.');
   const memo=cleanText_(d.memo||'',250),method=payments.map(p=>p.method).join(' + ');
+  const clientTxId=cleanText_(d.clientTxId||Utilities.getUuid(),100);
   const result=await sbRpc_('mf_record_expense',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_member_name:ctx.member.full_name,
     p_amount:amount,p_category:cleanText_(d.category||'General',60),p_memo:memo,
-    p_method:method,p_payments:payments,p_local_date:localDate_()
+    p_method:method,p_payments:payments,p_local_date:localDate_(),p_client_tx_id:clientTxId
   });
   const output={success:true,expense:result.expense};
   if(permissionsFor_(ctx.role).viewFinance)output.statistics=await calculateStatistics_(ctx.orgId);
