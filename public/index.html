@@ -3217,8 +3217,8 @@ html[data-mf-theme="dark"] #authentication .muted {
       const pairing=state.devicePairingResult;
       const pairingHtml=pairing?'<div class="device-code-label">ONE-TIME DEVICE CODE</div><div class="device-code">'+escapeHtml(pairing.pairCode)+'</div><p>On the new device, open Muathime login, choose <strong>Connect with a device code instead</strong>, enter this code and connect.</p><p class="tiny">This code expires in 5 minutes and can only be used once. Access: '+(pairing.accessMode==="dashboard"?"same dashboard role and permissions":"display information only")+'.</p><button class="btn secondary" onclick="copyPairedDeviceCode(\''+escapeHtml(pairing.pairCode)+'\')">Copy pairing code</button>':'';
       const rows=devices.length?devices.map(function(d){
-        const pending=Boolean(d.pairingPending),valid=d.status==="ACTIVE"&&new Date(d.expiresAt).getTime()>Date.now();
-        const status=pending?"Code ready":valid?(d.accessMode==="dashboard"?"Dashboard connected":"Display connected"):"Expired / disconnected";
+        const pending=Boolean(d.pairingPending),codeExpired=Boolean(d.pairingExpired),valid=d.status==="ACTIVE"&&Boolean(d.pairedAt)&&new Date(d.expiresAt).getTime()>Date.now();
+        const status=pending?"Code ready":valid?(d.accessMode==="dashboard"?"Dashboard connected":"Display connected"):codeExpired?"Pairing code expired":"Expired / disconnected";
         const tone=pending?"pending":valid?"connected":"expired";
         return '<article class="paired-device-row"><div class="paired-device-icon">'+(d.type==="phone"?"▯":d.type==="tablet"?"▤":d.type==="monitor"?"▣":"▱")+'</div><div class="paired-device-copy"><strong>'+escapeHtml(d.name||"Unnamed device")+'</strong><span>'+escapeHtml(String(d.type||"device").toUpperCase())+' · '+(d.accessMode==="dashboard"?"Dashboard access":"Display information only")+'</span><small>Added '+escapeHtml(new Date(d.createdAt).toLocaleString())+' · Expires '+escapeHtml(new Date(d.expiresAt).toLocaleString())+'</small></div><div class="paired-device-status '+tone+'">'+status+'</div><button class="btn secondary device-revoke" onclick="revokePairedDeviceUi(\''+escapeHtml(d.id)+'\')">Revoke</button></article>';
       }).join(""):'<div class="settings-empty"><strong>No devices connected yet</strong><p>Generate a secure code below to connect a phone, tablet or monitor.</p></div>';
@@ -4763,6 +4763,13 @@ async function receivePurchaseOrderUi(id){
       window.navigate = navigate;
       window.openMyShift = openMyShift;
       window.openSearchResult = openSearchResult;
+      window.openAddDeviceSettings = openAddDeviceSettings;
+      window.createPairedDeviceUi = createPairedDeviceUi;
+      window.refreshPairedDevices = refreshPairedDevices;
+      window.revokePairedDeviceUi = revokePairedDeviceUi;
+      window.copyPairedDeviceCode = copyPairedDeviceCode;
+      window.toggleLoginDevicePair = toggleLoginDevicePair;
+      window.pairDeviceFromLogin = pairDeviceFromLogin;
       window.printSavedReceipt = printSavedReceipt;
       window.receivePurchaseOrderUi = receivePurchaseOrderUi;
       window.recoverCeoAccess = recoverCeoAccess;
