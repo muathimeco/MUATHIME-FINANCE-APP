@@ -25,7 +25,18 @@ const CacheService={getScriptCache:()=>({
  put:async(key,value,seconds)=>{const expires=new Date(Date.now()+seconds*1000).toISOString(),old=await sbOne_("security_rate_limits","select=key&key=eq."+enc_(key));if(old)await sbPatch_("security_rate_limits","key=eq."+enc_(key),{attempts:Number(value),expires_at:expires,updated_at:nowIso_()});else await sbInsert_("security_rate_limits",{key,attempts:Number(value),expires_at:expires,updated_at:nowIso_()});},
  remove:async key=>{await sbRequest_("delete","security_rate_limits?key=eq."+enc_(key));}
 })};
-const MailApp={sendEmail:()=>{throw new Error("Email digests are not enabled on this deployment yet.");}};
+const RESEND_API_KEY=ENV("RESEND_API_KEY"), EMAIL_FROM=ENV("EMAIL_FROM");
+const MailApp={sendEmail:async(to,subject,body)=>{
+ if(!RESEND_API_KEY||!EMAIL_FROM)throw new Error("Email digests are not configured. Set RESEND_API_KEY and EMAIL_FROM in the Supabase Edge Function secrets, then try again.");
+ const response=await fetch("https://api.resend.com/emails",{
+  method:"POST",
+  headers:{"Authorization":"Bearer "+RESEND_API_KEY,"Content-Type":"application/json"},
+  body:JSON.stringify({from:EMAIL_FROM,to:[to],subject:subject,text:body})
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.message||"The email provider could not send the digest. Check the verified sender address and email settings.");
+ return result;
+}};
 const HtmlService={createHtmlOutputFromFile:()=>{throw new Error("HTML is served by GitHub Pages.");}};
 
 /**
