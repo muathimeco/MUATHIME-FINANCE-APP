@@ -253,11 +253,11 @@ async function repayCredit_(ctx,d){
   if(amount<=0)throw new Error('Repayment must be greater than zero.');
   if(['Cash','M-Pesa','Airtel Money','Card'].indexOf(method)<0)throw new Error('Choose a valid repayment method.');
   const clientTxId=cleanText_(d.clientTxId||Utilities.getUuid(),100);
-  await sbRpc_('mf_repay_credit',{
+  const saved=await sbRpc_('mf_repay_credit',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_member_name:ctx.member.full_name,
     p_credit_id:id,p_amount:amount,p_method:method,p_client_tx_id:clientTxId
   });
-  return {success:true,credits:await listCreditsWithPurchases_(ctx),statistics:await calculateStatistics_(ctx.orgId)};
+  return {success:true,duplicate:Boolean(saved&&saved.duplicate),credits:await listCreditsWithPurchases_(ctx),statistics:await calculateStatistics_(ctx.orgId)};
 }
 
 /* Expenses */
@@ -274,7 +274,7 @@ async function recordExpense_(ctx,d){
     p_amount:amount,p_category:cleanText_(d.category||'General',60),p_memo:memo,
     p_method:method,p_payments:payments,p_local_date:localDate_(),p_client_tx_id:clientTxId
   });
-  const output={success:true,expense:result.expense};
+  const output={success:true,duplicate:Boolean(result&&result.duplicate),expense:result.expense};
   if(permissionsFor_(ctx.role).viewFinance)output.statistics=await calculateStatistics_(ctx.orgId);
   return output;
 }
@@ -376,13 +376,13 @@ async function createPurchaseOrder_(ctx,d){
   const batchNumber=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
   if(expiryDate&&!validIsoDate_(expiryDate))throw new Error('Enter a real batch expiry date in YYYY-MM-DD format.');
   const clientTxId=cleanText_(d.clientTxId||Utilities.getUuid(),100);
-  await sbRpc_('mf_create_purchase_order',{
+  const saved=await sbRpc_('mf_create_purchase_order',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_supplier_id:supplierId,
     p_product_id:productId,p_quantity:qty,p_unit_cost:unitCost,
     p_batch_number:batchNumber||null,p_expiry_date:expiryDate||null,
     p_notes:cleanText_(d.notes||'',250),p_client_tx_id:clientTxId
   });
-  return await listSuppliers_(ctx);
+  return Object.assign(await listSuppliers_(ctx),{duplicate:Boolean(saved&&saved.duplicate)});
 }
 async function receivePurchaseOrder_(ctx,d){
   requirePermission_(ctx,'manageInventory');
