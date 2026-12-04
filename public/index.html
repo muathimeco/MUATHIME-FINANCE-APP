@@ -3204,6 +3204,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       callServer("logout").catch(function () {});
       state.token = "";
       storageRemove("mf_token");
+      storageRemove("mf_offline_snapshot");
       $("application").classList.add("hidden");
       $("authentication").classList.remove("hidden");
       showAuth("login");
