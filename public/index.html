@@ -3,7 +3,7 @@
 <head>
   <base target="_top">
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ef8c35">
   <meta name="description" content="Muathime Finance — secure business sales, stock and finance workspace.">
   <meta name="mobile-web-app-capable" content="yes">
@@ -2692,6 +2692,7 @@ html[data-mf-theme="dark"] #authentication .muted {
     function openOfflineSnapshot() {
       const snapshot = readOfflineSnapshot();
       if (!snapshot || !storageGet("mf_token", "")) return false;
+      state.token = storageGet("mf_token", "");
       state.user = snapshot.user; state.organisation = snapshot.organisation; state.statistics = snapshot.statistics || {}; state.dailySummary = snapshot.dailySummary || null;
       state.products = Array.isArray(snapshot.products) ? snapshot.products : []; state.credits = Array.isArray(snapshot.credits) ? snapshot.credits : []; state.permissions = snapshot.permissions || {};
       state.offlineMode = true; state.currentPage = "overview";
@@ -3254,6 +3255,10 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
 
     async function navigate(page) {
+      if (state.offlineMode && page !== "overview" && page !== "download") {
+        notify("This section needs a live connection. Your saved dashboard remains available offline.", true);
+        return;
+      }
       if (state.cameraStream && page !== state.currentPage) stopCameraScanner();
       if (state.receiptOpen) { notify("Choose PRINT, SAVE RECEIPT or DISCARD before continuing.", true); return; }
       state.currentPage = page;
