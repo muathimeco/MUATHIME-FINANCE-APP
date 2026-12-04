@@ -176,7 +176,7 @@ async function requireSession_(token){token=cleanText_(token,200);if(!token)thro
   const member=await sbOne_('members','select=*&id=eq.'+s.member_id+'&organisation_id=eq.'+org.id+'&status=eq.ACTIVE');if(!member)throw new Error('Your employee access has been revoked.');
   return {tokenHash:tokenHash,org:org,member:member,orgId:org.id,memberId:member.id,role:roleOut_(member.role)};
 }
-function permissionsFor_(role){const owner=role==='CEO'||role==='ASSISTANT_CEO',manager=role==='MANAGER',cashier=role==='CASHIER',stock=role==='STOCK';return {viewFinance:owner,viewSalesActivity:owner||manager,manageTeam:owner,viewAudit:owner,manageInventory:owner||manager||stock,makeSales:owner||manager||cashier,manageCredits:owner,createDeniSale:owner||cashier,manageExpenses:owner,manageShifts:owner||manager||cashier,sendDigest:owner};}
+function permissionsFor_(role){const owner=role==='CEO'||role==='ASSISTANT_CEO',manager=role==='MANAGER',cashier=role==='CASHIER',stock=role==='STOCK';return {viewFinance:owner,viewSalesActivity:owner||manager,manageTeam:owner,viewAudit:owner,manageInventory:owner||manager||stock,makeSales:owner||manager||cashier,manageCredits:owner,createDeniSale:owner||cashier,manageExpenses:owner||cashier,manageShifts:owner||manager||cashier,sendDigest:owner};}
 function requirePermission_(ctx,p){if(!permissionsFor_(ctx.role)[p])throw new Error('You do not have permission to perform this action.');}
 async function bootstrap_(ctx){
   const perms=permissionsFor_(ctx.role),org=ctx.org;const raw=await sbSelect_('products','select=*&organisation_id=eq.'+org.id+'&status=eq.ACTIVE&order=product_name.asc&limit=5000');
