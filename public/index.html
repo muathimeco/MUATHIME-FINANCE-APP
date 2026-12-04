@@ -3690,7 +3690,7 @@ function renderInventory() {
             <div><label>Batch / lot number (optional)</label><input id="productBatch" maxlength="80" placeholder="e.g. LOT-2026-04"></div>
             <div><label>Expiry date (optional)</label><input id="productExpiry" type="date"></div>
           </div>
-          <button class="btn full" onclick="saveProduct()">Save inventory item</button>
+          <button id="saveProductButton" class="btn full" onclick="saveProduct()">Save inventory item</button>
         </div>
         <div class="panel">
           <h3>Current stock</h3>
@@ -3744,9 +3744,11 @@ function renderInventory() {
     }
 
     async function saveProduct() {
+      if(state.productSaving)return;
+      const nameInput=$("productName");
       const payload = {
-        id: $("productName").dataset.productId || "",
-        name: $("productName").value,
+        id: nameInput.dataset.productId || "",
+        name: nameInput.value,
         sku: $("productSku").value,
         qty: $("productQty").value,
         reorderAt: $("productReorder").value,
@@ -3756,7 +3758,13 @@ function renderInventory() {
         batchNumber: $("productBatch") ? $("productBatch").value : "",
         expiryDate: $("productExpiry") ? $("productExpiry").value : ""
       };
-
+      if(!payload.id){
+        payload.id=window.crypto&&crypto.randomUUID?crypto.randomUUID():"MF-PRODUCT-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+        nameInput.dataset.productId=payload.id;
+      }
+      state.productSaving=true;
+      const button=$("saveProductButton");
+      if(button){button.disabled=true;button.textContent="Saving item…";}
       try {
         const result = await callServer("saveProduct", payload);
         state.products = result.products;
@@ -3766,10 +3774,13 @@ function renderInventory() {
         refreshStockBadge();
       } catch (error) {
         notify(error.message, true);
+      } finally {
+        state.productSaving=false;
+        if(button&&button.isConnected){button.disabled=false;button.textContent="Save inventory item";}
       }
     }
 
-    function renderCredits() {
+function renderCredits() {
       const rows = (state.credits || []).map(function (c) {
         const history = (c.purchases || []).map(function(p){const products=(p.products||[]).map(function(x){return escapeHtml(x.name)+" × "+Number(x.qty);}).join(", ");return `<div class="tiny" style="margin:4px 0"><strong>${escapeHtml(new Date(p.createdAt).toLocaleString())}</strong> · ${escapeHtml(formatMoney(p.total))}<br>${products}</div>`;}).join("") || `<span class="tiny muted">No Deni purchases yet</span>`;
         return `<tr><td>${escapeHtml(c.customerName)}</td><td>${escapeHtml(c.phone || "—")}</td><td>${formatMoney(c.creditLimit)}</td><td><strong>${formatMoney(c.balance)}</strong></td><td>${history}</td><td><input id="repay-${c.id}" type="number" min=".01" step=".01" placeholder="Amount" style="min-width:100px"></td><td><button id="repayButton-${c.id}" class="btn secondary" onclick="repayCreditAccount('${c.id}')">Record payment</button></td></tr>`;
