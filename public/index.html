@@ -2340,6 +2340,93 @@ html[data-mf-theme="dark"] #authentication .muted {
 
     .paired-device-shared{font-size:11px;color:var(--muted,#777);font-weight:700;padding:8px}
 
+
+    /* FINAL ACCESSIBILITY OVERRIDES — pairing codes, generated codes and errors */
+    #application .device-pairing-result,
+    #application .device-pairing-result * {
+      color: var(--text) !important;
+      -webkit-text-fill-color: var(--text) !important;
+      opacity: 1 !important;
+    }
+    #application .device-pairing-result {
+      background: var(--surface-soft) !important;
+      border: 2px solid var(--orange) !important;
+      text-align: left !important;
+      box-shadow: 0 8px 24px rgba(0,0,0,.08);
+    }
+    #application .device-pairing-result .device-code {
+      display: block; width: 100%; padding: 16px 12px;
+      border: 2px dashed var(--orange) !important; border-radius: 12px;
+      background: var(--surface) !important; color: var(--text) !important;
+      -webkit-text-fill-color: var(--text) !important;
+      font-size: clamp(30px,5vw,46px); font-weight: 950;
+      letter-spacing: .16em; line-height: 1.25; text-align: center;
+      overflow-wrap: anywhere; user-select: all;
+    }
+    #application .device-pairing-result .device-code-label,
+    #application .device-pairing-result p,
+    #application .device-pairing-result strong {
+      color: var(--text) !important; -webkit-text-fill-color: var(--text) !important;
+    }
+    #application .device-pairing-result .tiny {
+      color: var(--muted) !important; -webkit-text-fill-color: var(--muted) !important;
+    }
+    #application .device-pairing-result button.btn.secondary {
+      background: var(--surface) !important; color: var(--text) !important;
+      -webkit-text-fill-color: var(--text) !important;
+      border: 2px solid var(--orange) !important; font-weight: 900 !important;
+    }
+    #application .generated-code,
+    #application .member-code-result .generated-code {
+      background: var(--surface) !important; color: var(--text) !important;
+      -webkit-text-fill-color: var(--text) !important;
+      border: 2px dashed var(--orange) !important; font-weight: 900 !important;
+      user-select: all;
+    }
+    #toast.toast.error,
+    html[data-mf-theme="dark"] #toast.toast.error,
+    html[data-mf-theme="light"] #toast.toast.error {
+      background: #7f1d1d !important; color: #fff7f6 !important;
+      -webkit-text-fill-color: #fff7f6 !important;
+      border: 2px solid #ef7770 !important; font-weight: 800 !important;
+      text-shadow: none !important; box-shadow: 0 12px 34px rgba(0,0,0,.28) !important;
+    }
+    #toast.toast.error *,
+    #toast.toast.error span,
+    #toast.toast.error strong {
+      color: #fff7f6 !important; -webkit-text-fill-color: #fff7f6 !important;
+    }
+    html[data-mf-theme="dark"] [role="alert"],
+    html[data-mf-theme="dark"] .error-message,
+    html[data-mf-theme="dark"] .field-error,
+    html[data-mf-theme="dark"] .form-error,
+    html[data-mf-theme="dark"] .validation-error,
+    html[data-mf-theme="dark"] .notice.error,
+    html[data-mf-theme="dark"] .notice.is-error {
+      background: #48201f !important; color: #ffe2df !important;
+      -webkit-text-fill-color: #ffe2df !important;
+      border: 1px solid #b85a52 !important; font-weight: 750 !important;
+    }
+    html[data-mf-theme="light"] [role="alert"],
+    html[data-mf-theme="light"] .error-message,
+    html[data-mf-theme="light"] .field-error,
+    html[data-mf-theme="light"] .form-error,
+    html[data-mf-theme="light"] .validation-error,
+    html[data-mf-theme="light"] .notice.error,
+    html[data-mf-theme="light"] .notice.is-error {
+      background: #fff0ee !important; color: #8b1e18 !important;
+      -webkit-text-fill-color: #8b1e18 !important;
+      border: 1px solid #d98b84 !important; font-weight: 750 !important;
+    }
+    #mainContent .panel[style*="border:2px solid #c43b3b"] {
+      background: var(--surface) !important; color: var(--text) !important;
+    }
+    #mainContent .panel[style*="border:2px solid #c43b3b"] h2,
+    #mainContent .panel[style*="border:2px solid #c43b3b"] p,
+    #mainContent .panel[style*="border:2px solid #c43b3b"] pre {
+      color: var(--text) !important; -webkit-text-fill-color: var(--text) !important;
+    }
+
 </style>
 <script>
 (function () {
