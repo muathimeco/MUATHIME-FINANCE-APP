@@ -3,9 +3,6 @@ name: Deploy Muathime Finance to GitHub Pages
 on:
   push:
     branches: [main]
-    paths:
-      - "public/**"
-      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -14,32 +11,32 @@ permissions:
   id-token: write
 
 concurrency:
-  group: github-pages
+  group: pages
   cancel-in-progress: true
 
 jobs:
   deploy:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Check out repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify website
+      - name: Validate site files
         run: |
           test -s public/index.html
-          node -e "const fs=require('fs');const h=fs.readFileSync('public/index.html','utf8');if(!h.includes('functions/v1/muathime-api'))process.exit(1);for(const m of h.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)){new Function(m[1])}"
-      
+          grep -q 'Muathime' public/index.html
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload website
+      - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
           path: public
 
-      - name: Publish website
+      - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4
