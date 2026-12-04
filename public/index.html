@@ -2538,7 +2538,8 @@ html[data-mf-theme="dark"] #authentication .muted {
       customerDisplayBusy: false,
       localCustomerViewOpen: false,
       pairedDevices: [],
-      devicePairingBusy: false
+      devicePairingBusy: false,
+      devicePairingResult: null
     };
 
     const $ = function (id) {
@@ -2632,7 +2633,7 @@ html[data-mf-theme="dark"] #authentication .muted {
     function toggleLoginDevicePair(){const panel=$("loginDevicePairPanel");if(panel){panel.classList.toggle("hidden");if(!panel.classList.contains("hidden"))$("loginDevicePairCode").focus();}}
     async function pairDeviceFromLogin(){
       const input=$("loginDevicePairCode"),button=$("pairLoginDeviceButton"),code=input?input.value.trim():"";
-      if(!/^\\d{6}$/.test(code)){notify("Enter the six-digit device code.",true);if(input)input.focus();return;}
+      if(!/^\d{6}$/.test(code)){notify("Enter the six-digit device code.",true);if(input)input.focus();return;}
       if(button){button.disabled=true;button.textContent="Connecting device…";}
       try{
         const r=await callPublic("pairCustomerDisplay",{pairCode:code});
@@ -2640,7 +2641,7 @@ html[data-mf-theme="dark"] #authentication .muted {
           state.token=r.sessionToken;state.currentPage="overview";storageSet("mf_token",r.sessionToken);
           await loadApplication();notify("This device is now connected to the authorised dashboard.");
         }else if(r.accessMode==="display"&&r.displayToken){
-          storageSet("mf_customer_display_token",r.displayToken);pollCustomerDisplay();
+          storageSet("mf_customer_display_token",r.displayToken);openCustomerDisplayMode();
         }else throw new Error("The pairing service returned an incomplete device connection.");
       }catch(e){notify(e.message,true);}
       finally{if(button){button.disabled=false;button.textContent="Connect device";}}
@@ -3213,6 +3214,8 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     function renderSettings(){
       const p=readAppPreferences(),devices=Array.isArray(state.pairedDevices)?state.pairedDevices:[];
+      const pairing=state.devicePairingResult;
+      const pairingHtml=pairing?'<div class="device-code-label">ONE-TIME DEVICE CODE</div><div class="device-code">'+escapeHtml(pairing.pairCode)+'</div><p>On the new device, open Muathime login, choose <strong>Connect with a device code instead</strong>, enter this code and connect.</p><p class="tiny">This code expires in 5 minutes and can only be used once. Access: '+(pairing.accessMode==="dashboard"?"same dashboard role and permissions":"display information only")+'.</p><button class="btn secondary" onclick="copyPairedDeviceCode(\''+escapeHtml(pairing.pairCode)+'\')">Copy pairing code</button>':'';
       const rows=devices.length?devices.map(function(d){
         const pending=Boolean(d.pairingPending),valid=d.status==="ACTIVE"&&new Date(d.expiresAt).getTime()>Date.now();
         const status=pending?"Code ready":valid?(d.accessMode==="dashboard"?"Dashboard connected":"Display connected"):"Expired / disconnected";
@@ -3224,7 +3227,7 @@ html[data-mf-theme="dark"] #authentication .muted {
         '<section class="panel settings-section settings-devices"><div class="settings-section-heading"><span class="settings-section-icon">▣</span><div><h3>Devices & access</h3><p class="muted tiny">Connect another device without sharing your personal access code.</p></div></div>'+
           '<div class="settings-form-grid"><div><label for="newDeviceName">DEVICE NAME</label><input id="newDeviceName" maxlength="60" placeholder="e.g. Front counter tablet"></div><div><label for="newDeviceType">DEVICE TYPE</label><select id="newDeviceType"><option value="phone">Phone</option><option value="tablet">Tablet</option><option value="monitor">Monitor</option><option value="computer">Computer / laptop</option></select></div></div>'+
           '<label for="newDeviceAccess">WHAT SHOULD THIS DEVICE DO?</label><select id="newDeviceAccess"><option value="dashboard">Access dashboard — same role and permissions as this account</option><option value="display">Display information only — no staff dashboard access</option></select>'+
-          '<button class="btn full device-generate" type="button" onclick="createPairedDeviceUi()">Generate secure pairing code</button><div id="devicePairingResult" class="device-pairing-result hidden" aria-live="polite"></div>'+
+          '<button class="btn full device-generate" type="button" onclick="createPairedDeviceUi()">Generate secure pairing code</button><div id="devicePairingResult" class="device-pairing-result '+(pairing?'':'hidden')+'" aria-live="polite">'+pairingHtml+'</div>'+
           '<div class="settings-subheading"><h4>Connected devices</h4><button class="btn secondary" type="button" onclick="refreshPairedDevices()">Refresh</button></div><div class="paired-device-list">'+rows+'</div>'+
           '<p class="tiny muted">Pairing codes are single-use and expire after 5 minutes. Dashboard sessions inherit this account’s permissions and expire automatically. Revoke a device here to end its access.</p>'+
         '</section>'+
@@ -3261,9 +3264,8 @@ html[data-mf-theme="dark"] #authentication .muted {
       const button=document.querySelector(".device-generate");if(button){button.disabled=true;button.textContent="Creating secure code…";}
       try{
         const r=await callServer("createPairedDevice",{deviceName:name,deviceType:type,accessMode:mode});
-        const box=$("devicePairingResult");
-        if(box){box.classList.remove("hidden");box.innerHTML='<div class="device-code-label">ONE-TIME DEVICE CODE</div><div class="device-code">'+escapeHtml(r.pairCode)+'</div><p>On the new device, open Muathime login, choose <strong>Connect with device code</strong>, enter this code and connect.</p><p class="tiny">This code expires in 5 minutes and can only be used once. Access: '+(mode==="dashboard"?"same dashboard role and permissions":"display information only")+'.</p><button class="btn secondary" onclick="copyPairedDeviceCode(\''+escapeHtml(r.pairCode)+'\')">Copy pairing code</button>';}
-        await loadPairedDevices(false);notify("Device pairing code created.");
+        state.devicePairingResult={pairCode:r.pairCode,accessMode:mode,expiresAt:r.pairCodeExpiresAt};
+        await loadPairedDevices(false);renderPage();notify("Device pairing code created.");
       }catch(e){notify(e.message,true);}
       finally{state.devicePairingBusy=false;if(button){button.disabled=false;button.textContent="Generate secure pairing code";}}
     }
