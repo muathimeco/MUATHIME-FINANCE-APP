@@ -3170,7 +3170,18 @@ html[data-mf-theme="dark"] #authentication .muted {
       if(customerDisplayTimer){clearInterval(customerDisplayTimer);customerDisplayTimer=null;}
       displayScreen('<main class="customer-display-page"><div class="customer-display-brand">MUATHIME <span>CUSTOMER DISPLAY</span></div><section class="customer-display-card"><div class="eyebrow">SECURE DEVICE PAIRING</div><h1>Connect customer screen</h1><p>Ask the cashier for the six-digit pairing code.</p><label for="customerPairCode">PAIRING CODE</label><input id="customerPairCode" inputmode="numeric" maxlength="6" placeholder="000000"><button class="btn full" onclick="pairCustomerDisplayUi()">Connect this device</button><p class="tiny">Works in a browser on Android, iPhone, iPad, Windows and Mac.</p><a href="'+location.pathname+'">Back to Muathime login</a></section></main>');
     }
-    async function pairCustomerDisplayUi(){try{const r=await callPublic('pairCustomerDisplay',{pairCode:$("customerPairCode").value.trim()});storageSet('mf_customer_display_token',r.displayToken);pollCustomerDisplay();}catch(e){const card=document.querySelector('.customer-display-card');if(card){const p=document.createElement('p');p.className='display-error';p.textContent=e.message;card.appendChild(p);}}}
+    async function pairCustomerDisplayUi(){
+      try{
+        const r=await callPublic('pairCustomerDisplay',{pairCode:$("customerPairCode").value.trim()});
+        if(r.accessMode==="dashboard"&&r.sessionToken){
+          const root=$("customerDisplayRoot");if(root)root.remove();
+          state.token=r.sessionToken;state.currentPage="overview";storageSet("mf_token",r.sessionToken);
+          await loadApplication();notify("This device is now connected to the authorised dashboard.");
+        }else if(r.accessMode==="display"&&r.displayToken){
+          storageSet('mf_customer_display_token',r.displayToken);pollCustomerDisplay();
+        }else throw new Error("The pairing service returned an incomplete device connection.");
+      }catch(e){const card=document.querySelector('.customer-display-card');if(card){const p=document.createElement('p');p.className='display-error';p.textContent=e.message;card.appendChild(p);}}
+    }
     async function pollCustomerDisplay(){
       const token=storageGet('mf_customer_display_token','');if(!token){renderCustomerDisplayPairForm();return;}
       async function refresh(){try{const r=await callPublic('readCustomerDisplay',{displayToken:token});if(!r.success||r.closed){storageRemove('mf_customer_display_token');if(customerDisplayTimer)clearInterval(customerDisplayTimer);customerDisplayTimer=null;displayScreen('<main class="customer-display-page"><section class="customer-display-card"><h1>Display disconnected</h1><p>Ask the cashier to create a new pairing code.</p><button class="btn full" onclick="renderCustomerDisplayPairForm()">Pair again</button></section></main>');return;}renderCustomerDisplayData(r);}catch(_){displayScreen('<main class="customer-display-page"><section class="customer-display-card"><h1>Reconnecting…</h1><p>Checking the cashier connection.</p></section></main>');}}
@@ -4795,6 +4806,7 @@ async function receivePurchaseOrderUi(id){
       window.copyPairedDeviceCode = copyPairedDeviceCode;
       window.toggleLoginDevicePair = toggleLoginDevicePair;
       window.pairDeviceFromLogin = pairDeviceFromLogin;
+      window.pairCustomerDisplayUi = pairCustomerDisplayUi;
       window.printSavedReceipt = printSavedReceipt;
       window.receivePurchaseOrderUi = receivePurchaseOrderUi;
       window.recoverCeoAccess = recoverCeoAccess;
