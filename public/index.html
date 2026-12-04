@@ -3117,15 +3117,13 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
 
     function buildNavigation() {
-      // Keep the daily workflow short. Advanced and occasional tools remain available under More.
-      const primaryLinks = [
+      // Keep the original direct navigation: every permitted section is visible without a More menu.
+      const links = [
         ["overview", "◫", "Overview", true],
         ["sale", "＋", "Sales", state.permissions.makeSales],
         ["inventory", "▤", "Products & stock", state.permissions.manageInventory],
         ["expense", "−", "Expenses", state.permissions.manageExpenses],
-        ["team", "♙", "Team", state.permissions.manageTeam]
-      ];
-      const moreLinks = [
+        ["team", "♙", "Team", state.permissions.manageTeam],
         ["credits", "◉", "Credit accounts", state.permissions.manageCredits],
         ["audit", "⌁", "Audit & finance", state.permissions.viewAudit],
         ["salesActivity", "▣", "Sales activity", state.permissions.viewSalesActivity],
@@ -3134,22 +3132,10 @@ html[data-mf-theme="dark"] #authentication .muted {
         ["activity", "◷", "My activity", true],
         ["closing", "▤", "Daily closing", state.permissions.manageShifts]
       ];
-      const button = function(link) {
+      $("navigation").innerHTML = links.filter(function(link){ return link[3]; }).map(function(link) {
         return `<button class="nav-button ${link[0] === state.currentPage ? "active" : ""}"
           onclick="navigate('${link[0]}')" aria-label="${link[2]}" title="${link[2]}"><span aria-hidden="true">${link[1]}</span><small>${link[2]}</small></button>`;
-      };
-      const visibleMore = moreLinks.filter(function(link){ return link[3]; });
-      const moreOpen = Boolean(state.moreNavigationOpen || visibleMore.some(function(link){ return link[0] === state.currentPage; }));
-      $("navigation").innerHTML = primaryLinks.filter(function(link){ return link[3]; }).map(button).join("") +
-        (visibleMore.length ? `<button class="nav-button nav-more-toggle ${moreOpen ? "active" : ""}" type="button"
-          onclick="toggleMoreNavigation()" aria-expanded="${moreOpen}" aria-controls="moreNavigationItems">
-          <span aria-hidden="true">⋯</span><small>More</small></button>
-          <div id="moreNavigationItems" class="nav-more-items ${moreOpen ? "" : "hidden"}">${visibleMore.map(button).join("")}</div>` : "");
-    }
-
-    function toggleMoreNavigation() {
-      state.moreNavigationOpen = !state.moreNavigationOpen;
-      buildNavigation();
+      }).join("");
     }
 
     async function navigate(page) {
@@ -3296,13 +3282,14 @@ html[data-mf-theme="dark"] #authentication .muted {
       try{return JSON.parse(storageGet("mf_app_preferences","{}"))||{};}catch(_){return {};}
     }
     function saveAppPreferences(){
-      const p={
+      // Merge with existing preferences so receipt options are never erased by saving Settings.
+      const p=Object.assign({},readAppPreferences(),{
         density:$("prefDensity")?$("prefDensity").value:"comfortable",
         theme:$("prefTheme")?$("prefTheme").value:(document.documentElement.dataset.mfTheme||"light"),
         defaultPayment:$("prefPayment")?$("prefPayment").value:"Cash",
         showPaymentDetails:$("prefShowPaymentDetails")?$("prefShowPaymentDetails").checked:false,
         deviceName:$("prefDeviceName")?$("prefDeviceName").value.trim():""
-      };
+      });
       storageSet("mf_app_preferences",JSON.stringify(p));
       document.body.classList.toggle("mf-compact",p.density==="compact");
       document.documentElement.classList.toggle("mf-compact",p.density==="compact");
@@ -4119,7 +4106,7 @@ html[data-mf-theme="dark"] #authentication .muted {
           currency: result.currency || state.organisation.currency,
           customer: result.customerName || customerName,
           customerPhone: $("saleCustomerPhone") ? $("saleCustomerPhone").value.trim() : "",
-          cashier: result.cashierName || state.user.name,
+          cashier: result.cashierName || (state.user && (state.user.displayName || state.user.name)) || "Cashier",
           showCashier: receiptCashierPreference(),
           items: Array.isArray(result.items) ? result.items : state.saleItems.map(function(item){return {name:item.name,qty:Number(item.qty),price:Number(item.price),lineTotal:Number(item.qty)*Number(item.price)};}),
           total: Number(result.total == null ? total : result.total),
@@ -4195,15 +4182,7 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
 
 
-    /* Compact primary navigation; secondary tools stay one click away. */
-    .nav-more-toggle { margin-top: 8px; border-top: 1px solid var(--border); border-radius: 0 0 11px 11px; }
-    .nav-more-items { display: grid; gap: 2px; padding-top: 4px; }
-    .nav-more-items .nav-button { padding-left: 18px; font-size: 13px; }
-    @media (max-width: 980px) {
-      .nav-more-toggle { margin-top: 0; border-top: 0; border-radius: 11px; }
-      .nav-more-items { display: flex; flex: 0 0 auto; gap: 4px; padding: 0; }
-      .nav-more-items .nav-button { padding-left: 8px; }
-    }
+    /* All permitted sections remain directly visible in the existing navigation style. */
 </style></head><body><div class="actions"><button onclick="window.print()">Print</button><button onclick="downloadReceipt()">Save copy</button></div><main class="receipt"><div class="center"><div class="brand">${escapeHtml(r.organisation || "MUATHIME")}</div><div class="muted">SALES RECEIPT</div></div><hr class="rule"><div class="line"><span>Receipt</span><strong>${escapeHtml(r.number)}</strong></div><div class="line"><span>Date/time</span><span>${escapeHtml(r.dateText)}</span></div><div class="line"><span>Customer</span><span>${escapeHtml(r.customer || "Walk-in")}</span></div>${r.showCashier!==false&&r.cashier?'<div class="line"><span>Cashier</span><span>'+escapeHtml(r.cashier)+'</span></div>':''}<hr class="rule"><table><tbody>${rows}</tbody></table><div class="line total"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></div><hr class="rule">${payments}${r.mpesaCode?`<div class="line"><span>M-Pesa ref.</span><strong>${escapeHtml(r.mpesaCode)}</strong></div>`:""}${Number(r.changeDue)>0?`<div class="line"><span>Change</span><strong>${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</strong></div>`:""}${r.memo?`<p>Note: ${escapeHtml(r.memo)}</p>`:""}<div class="foot">Thank you.</div></main>\x3cscript>function downloadReceipt(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.documentElement.outerHTML],{type:'text/html'}));a.download='Muathime-Receipt-${escapeHtml(r.number).replace(/[^A-Za-z0-9_-]/g,'-')}.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}\x3c/script></body></html>`;
     }
 
