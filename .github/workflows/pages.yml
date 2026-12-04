@@ -105,6 +105,7 @@ jobs:
               "redactFinancialFields_(a.details||{})",
               "p_client_tx_id:clientTxId",
               "await sbRpc_('mf_save_product'",
+              "await sbRpc_('mf_create_credit_account'",
               "await sbRpc_('mf_open_shift'",
               "await sbRpc_('mf_close_shift'",
               "await sbRpc_('mf_replace_member_code'",
@@ -126,7 +127,7 @@ jobs:
               raise SystemExit("Organisation recovery codes must not be returned to ordinary employees.")
           if 'state.permissions.viewFinance?"<th>Total</th>":""' not in source:
               raise SystemExit("Purchase-order totals are not hidden for non-finance roles.")
-          frontend_guards = ["state.expenseAttempt", "state.repaymentAttempts", "state.purchaseOrderAttempt", "state.productSaving", "function storageGet(key, fallback)", "function storageSet(key, value)", "async function fetchApi_(url, options)"]
+          frontend_guards = ["state.expenseAttempt", "state.repaymentAttempts", "state.purchaseOrderAttempt", "state.productSaving", "state.creditAccountAttempt", "function storageGet(key, fallback)", "function storageSet(key, value)", "async function fetchApi_(url, options)"]
           frontend_missing = [item for item in frontend_guards if item not in source]
           if frontend_missing:
               raise SystemExit("Duplicate-submission guard failed; missing: " + ", ".join(frontend_missing))
