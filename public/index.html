@@ -3461,13 +3461,18 @@ html[data-mf-theme="dark"] #authentication .muted {
       try{
         const durationDays=Number($("newDeviceDuration")?$("newDeviceDuration").value:30);
         const r=await callServer("createPairedDevice",{deviceName:name,deviceType:type,accessMode:mode,durationDays:durationDays});
+        if(!r||r.success!==true||!r.pairCode||!r.deviceId)throw new Error("The server did not return a complete device pairing code.");
+        // Once the server creates the device, never let a secondary refresh failure hide its one-time code.
         state.devicePairingResult={pairCode:r.pairCode,accessMode:mode,expiresAt:r.pairCodeExpiresAt};
+        let followUpWarning="";
         if(mode==="display"){
           state.customerDisplayIds=Array.from(new Set([...(state.customerDisplayIds||[]),r.deviceId]));
           state.customerDisplayId=r.deviceId;
-          await syncCustomerDisplay();
+          try{await syncCustomerDisplay();}catch(syncError){followUpWarning="Device code created. The customer display will refresh when the connection is available.";}
         }
-        await loadPairedDevices(false);state.currentPage="settings";buildNavigation();renderPage();notify("Device code is ready in Settings.");
+        try{await loadPairedDevices(false);}catch(refreshError){followUpWarning="Device code created. The connected-device list could not refresh; use Refresh in Settings.";}
+        state.currentPage="settings";buildNavigation();renderPage();
+        notify(followUpWarning||"Device code is ready in Settings.",Boolean(followUpWarning));
       }catch(e){
         const message=String(e&&e.message||e||"");
         if(/already added|duplicate device|reading ['"]length['"]|reading length/i.test(message)){
