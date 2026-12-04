@@ -2160,7 +2160,27 @@ html[data-mf-theme="dark"] select option {
   opacity: 1 !important;
 }
 
-  </style>
+  
+    .customer-display-control{margin-bottom:18px}
+    .customer-display-page{min-height:100vh;background:#f5f2ed;color:#171717;padding:clamp(18px,4vw,54px);font-family:inherit}
+    .customer-display-brand{font-weight:900;letter-spacing:.16em;font-size:14px;margin:0 auto 28px;max-width:900px;color:#171717}
+    .customer-display-brand span{display:block;font-size:10px;letter-spacing:.22em;color:#a35a22;margin-top:6px}
+    .customer-display-card,.customer-display-live{max-width:900px;margin:0 auto;background:#fff;border:1px solid #e6dfd5;border-radius:24px;padding:clamp(22px,5vw,54px);box-shadow:0 18px 60px #1c17100d}
+    .customer-display-card h1{font-size:clamp(28px,5vw,46px);margin:10px 0}
+    .customer-display-card p{color:#5e5a54;line-height:1.6}
+    .customer-display-card input{font-size:30px!important;letter-spacing:.2em;text-align:center!important;font-weight:800!important}
+    .customer-display-live{text-align:center}
+    .customer-display-shop{font-size:18px;font-weight:700;color:#514b43}
+    .customer-display-label{font-size:13px;letter-spacing:.2em;color:#7d756b;margin-top:44px}
+    .customer-display-total{font-size:clamp(42px,9vw,92px);font-weight:900;letter-spacing:-.05em;margin:8px 0 38px;color:#171717}
+    .customer-display-items,.customer-display-payments{max-width:650px;margin:0 auto;text-align:left;border-top:1px solid #e8e1d8;padding-top:14px}
+    .customer-display-item{display:flex;justify-content:space-between;gap:18px;padding:13px 0;border-bottom:1px solid #eee9e2;font-size:clamp(15px,2vw,20px)}
+    .customer-display-item small{color:#777}
+    .customer-display-payments{margin-top:22px}
+    .customer-display-payments h3{font-size:15px;letter-spacing:.1em}
+    .customer-display-footer{margin-top:36px;color:#8b8175;font-size:13px;letter-spacing:.08em}
+
+</style>
 <script>
 (function () {
   try {
@@ -2326,7 +2346,10 @@ html[data-mf-theme="dark"] select option {
       batches: [],
       supplierData: { suppliers: [], orders: [] },
       dailyClose: null,
-      archivedReceipt: null
+      archivedReceipt: null,
+      customerDisplayId: "",
+      customerDisplayLink: "",
+      customerDisplayBusy: false
     };
 
     const $ = function (id) {
@@ -2879,6 +2902,45 @@ html[data-mf-theme="dark"] select option {
       if (page === "sale") { updatePaymentInputs(); }
     }
 
+    function customerDisplayPanelHtml(){
+      return '<div class="panel customer-display-control"><div class="panel-head"><div><h3>Customer-facing screen</h3><p class="muted tiny">Show the live basket and amount due on a second phone, tablet or computer.</p></div></div><label class="remember-row"><input id="showCustomerPaymentDetails" type="checkbox" onchange="syncCustomerDisplay()"> <span>Also show payment method and split amounts</span></label><button class="btn secondary full" type="button" onclick="createCustomerDisplayUi()">Connect a second device</button><div id="customerDisplayConnectResult" class="hidden notice"></div></div>';
+    }
+    async function createCustomerDisplayUi(){
+      if(state.customerDisplayBusy)return;state.customerDisplayBusy=true;
+      try{const r=await callServer('createCustomerDisplay');state.customerDisplayId=r.displayId;state.customerDisplayLink=location.origin+location.pathname+'?display=1';const box=$("customerDisplayConnectResult");box.classList.remove('hidden');box.innerHTML='<strong>Pairing code: <span style="font-size:24px;letter-spacing:4px">'+escapeHtml(r.pairCode)+'</span></strong><p>Open <a href="'+escapeHtml(state.customerDisplayLink)+'" target="_blank" rel="noopener">customer display</a> on the other device and enter this code.</p><p class="tiny">The code expires in 8 hours. The customer screen shows only the basket and amount due.</p><button class="btn secondary" onclick="copyCustomerDisplayLink()">Copy display link</button>';await syncCustomerDisplay();notify('Customer display pairing code created.');}
+      catch(e){notify(e.message,true);}finally{state.customerDisplayBusy=false;}
+    }
+    async function copyCustomerDisplayLink(){try{await navigator.clipboard.writeText(state.customerDisplayLink);notify('Display link copied.');}catch(_){notify('Copy is unavailable. Use the link shown on screen.');}}
+    async function syncCustomerDisplay(){
+      if(!state.customerDisplayId||!state.token||!$("saleBasket"))return;
+      const show=Boolean($("showCustomerPaymentDetails")&&$("showCustomerPaymentDetails").checked),method=$("saleMethod")?$("saleMethod").value:'',payments=[];
+      if(show&&method){if(method.indexOf(' + ')!==-1){payments.push({method:'Cash',amount:Number($("cashPart")&&$("cashPart").value||0)},{method:method.split(' + ')[1],amount:Number($("otherPart")&&$("otherPart").value||0)});}else{payments.push({method:method,amount:saleTotal()});}}
+      try{await callServer('updateCustomerDisplay',{displayId:state.customerDisplayId,items:state.saleItems.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments});}catch(_){}
+    }
+    let customerDisplayTimer=null;
+    function displayScreen(content){let root=$("customerDisplayRoot");if(!root){root=document.createElement('div');root.id='customerDisplayRoot';document.body.appendChild(root);}root.innerHTML=content;}
+    function openCustomerDisplayMode(){
+      $("authentication").classList.add('hidden');if($("application"))$("application").classList.add('hidden');
+      const token=storageGet('mf_customer_display_token','');if(token){pollCustomerDisplay();return;}renderCustomerDisplayPairForm();
+    }
+    function renderCustomerDisplayPairForm(){
+      if(customerDisplayTimer){clearInterval(customerDisplayTimer);customerDisplayTimer=null;}
+      displayScreen('<main class="customer-display-page"><div class="customer-display-brand">MUATHIME <span>CUSTOMER DISPLAY</span></div><section class="customer-display-card"><div class="eyebrow">SECURE DEVICE PAIRING</div><h1>Connect customer screen</h1><p>Ask the cashier for the six-digit pairing code.</p><label for="customerPairCode">PAIRING CODE</label><input id="customerPairCode" inputmode="numeric" maxlength="6" placeholder="000000"><button class="btn full" onclick="pairCustomerDisplayUi()">Connect this device</button><p class="tiny">Works in a browser on Android, iPhone, iPad, Windows and Mac.</p><a href="'+location.pathname+'">Back to Muathime login</a></section></main>');
+    }
+    async function pairCustomerDisplayUi(){try{const r=await callPublic('pairCustomerDisplay',{pairCode:$("customerPairCode").value.trim()});storageSet('mf_customer_display_token',r.displayToken);pollCustomerDisplay();}catch(e){const card=document.querySelector('.customer-display-card');if(card){const p=document.createElement('p');p.className='display-error';p.textContent=e.message;card.appendChild(p);}}}
+    async function pollCustomerDisplay(){
+      const token=storageGet('mf_customer_display_token','');if(!token){renderCustomerDisplayPairForm();return;}
+      async function refresh(){try{const r=await callPublic('readCustomerDisplay',{displayToken:token});if(!r.success||r.closed){storageRemove('mf_customer_display_token');if(customerDisplayTimer)clearInterval(customerDisplayTimer);customerDisplayTimer=null;displayScreen('<main class="customer-display-page"><section class="customer-display-card"><h1>Display disconnected</h1><p>Ask the cashier to create a new pairing code.</p><button class="btn full" onclick="renderCustomerDisplayPairForm()">Pair again</button></section></main>');return;}renderCustomerDisplayData(r);}catch(_){displayScreen('<main class="customer-display-page"><section class="customer-display-card"><h1>Reconnecting…</h1><p>Checking the cashier connection.</p></section></main>');}}
+      await refresh();if(customerDisplayTimer)clearInterval(customerDisplayTimer);customerDisplayTimer=setInterval(refresh,1600);
+    }
+    function renderCustomerDisplayData(r){
+      const d=r.display||{},items=Array.isArray(d.items)?d.items:[],currency=escapeHtml(r.currency||'KES');
+      let rows=items.map(x=>'<div class="customer-display-item"><span>'+escapeHtml(x.name)+' <small>× '+Number(x.qty)+'</small></span><strong>'+currency+' '+(Number(x.price)*Number(x.qty)).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong></div>').join('');
+      let pay='';if(d.showPaymentDetails&&Array.isArray(d.payments)){pay='<div class="customer-display-payments"><h3>PAYMENT DETAILS</h3>'+d.payments.map(p=>'<div class="customer-display-item"><span>'+escapeHtml(p.method)+'</span><strong>'+currency+' '+Number(p.amount||0).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong></div>').join('')+'</div>';}
+      displayScreen('<main class="customer-display-page"><div class="customer-display-brand">MUATHIME <span>YOUR PURCHASE</span></div><section class="customer-display-live"><div class="customer-display-shop">'+escapeHtml(r.organisation||'Welcome')+'</div><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+currency+' '+Number(d.total||0).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2})+'</div><div class="customer-display-items">'+(rows||'<p class="muted">Your items will appear here as they are scanned.</p>')+'</div>'+pay+'<p class="customer-display-footer">Thank you for shopping with us</p></section></main>');
+    }
+    if(new URLSearchParams(location.search).get('display')==='1')window.addEventListener('load',openCustomerDisplayMode);
+
     function renderPage() {
       const renderers = {
         overview: renderOverview,
@@ -3054,7 +3116,7 @@ html[data-mf-theme="dark"] select option {
 
     function renderSale() {
       return heading("Point of sale", "Scan products into a draft basket, review everything, then complete checkout to save the sale.") +
-        receiptActionsHtml() +
+        receiptActionsHtml() + customerDisplayPanelHtml() +
         `<div class="sale-layout">
           <div class="panel">
             <h3>Add products</h3>
@@ -3157,6 +3219,7 @@ html[data-mf-theme="dark"] select option {
       }
 
       $("saleBasket").innerHTML = renderBasket();
+      syncCustomerDisplay();
       state.selectedSaleProductId = "";
       if ($("saleProductSearch")) $("saleProductSearch").value = "";
       if ($("selectedSaleProduct")) $("selectedSaleProduct").textContent = "Choose another product.";
@@ -3334,6 +3397,7 @@ html[data-mf-theme="dark"] select option {
       state.saleItems.splice(index, 1);
       $("saleBasket").innerHTML = renderBasket();
       updatePaymentInputs();
+      syncCustomerDisplay();
     }
 
     function updatePaymentInputs() {
@@ -3359,6 +3423,7 @@ html[data-mf-theme="dark"] select option {
       $("paymentInputs").innerHTML += `<p id="changeText" class="orange"></p>`;
       $("paymentInputs").innerHTML += `<p class="tiny">Payment methods are recorded for bookkeeping. This version does not initiate M-Pesa STK Push or automatically verify M-Pesa/card payments.</p>`;
       calculateChange();
+      syncCustomerDisplay();
     }
 
     function calculateChange() {
