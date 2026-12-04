@@ -125,6 +125,80 @@ async function loginWithCode(code, clientIp){
   await sbPatch_('members','id=eq.'+member.id+'&organisation_id=eq.'+org.id,{last_login_at:nowIso_()});
   return {token:token,expiresAt:expires,user:{id:member.id,name:member.full_name,role:roleOut_(member.role)},organisation:publicOrg_(org)};
 }
+
+/* Customer display pairing and email-based code recovery */
+function validEmail_(v){return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v||''));}
+async function sendSecureEmail_(to,subject,body){
+ if(!RESEND_API_KEY||!EMAIL_FROM)throw new Error("Email delivery is not configured. Add RESEND_API_KEY and EMAIL_FROM to the Supabase Edge Function secrets.");
+ const r=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:EMAIL_FROM,to:[to],subject,text:body})});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||"Email delivery failed. Check the verified sender address.");return j;
+}
+function newEmailOtp_(){return String(Math.floor(Math.random()*1000000)).padStart(6,'0');}
+async function createEmailOtp_(memberId,email,purpose){
+ const otp=newEmailOtp_(),expires=new Date(Date.now()+600000).toISOString();
+ await sbPatch_('member_email_otps','member_id=eq.'+enc_(memberId)+'&purpose=eq.'+purpose+'&consumed_at=is.null',{consumed_at:nowIso_()});
+ await sbInsert_('member_email_otps',{member_id:memberId,email:email,otp_hash:hashSecret_(memberId+'|'+purpose+'|'+otp),purpose:purpose,attempts:0,expires_at:expires});
+ await sendSecureEmail_(email,'Muathime Finance verification code','Your one-time code is '+otp+'. It expires in 10 minutes. If you did not request it, ignore this email.');
+}
+async function saveMyEmail_(ctx,d){
+ const email=cleanText_(d.email,150).toLowerCase();if(!validEmail_(email))throw new Error('Enter a valid email address.');
+ const other=await sbOne_('members','select=id&email=ilike.'+enc_(email)+'&email_verified_at=not.is.null&status=eq.ACTIVE&limit=1');
+ if(other&&other.id!==ctx.memberId)throw new Error('That email is already verified on another active account.');
+ if(!await consumeRateLimit_('MF_EMAIL_VERIFY_'+hashSecret_(email).slice(0,32),3,900))throw new Error('Too many verification emails. Wait 15 minutes.');
+ await createEmailOtp_(ctx.memberId,email,'VERIFY_EMAIL');return {success:true,message:'A six-digit verification code has been sent. It expires in 10 minutes.'};
+}
+async function verifyMyEmail_(ctx,d){
+ const email=cleanText_(d.email,150).toLowerCase(),otp=cleanText_(d.otp,6);if(!validEmail_(email)||!/^\d{6}$/.test(otp))throw new Error('Enter your email and six-digit code.');
+ const row=await sbOne_('member_email_otps','select=*&member_id=eq.'+ctx.memberId+'&email=eq.'+enc_(email)+'&purpose=eq.VERIFY_EMAIL&consumed_at=is.null&order=created_at.desc&limit=1');
+ if(!row||new Date(row.expires_at).getTime()<Date.now()||Number(row.attempts)>=5||row.otp_hash!==hashSecret_(ctx.memberId+'|VERIFY_EMAIL|'+otp)){if(row)await sbPatch_('member_email_otps','id=eq.'+row.id,{attempts:Number(row.attempts||0)+1});throw new Error('Incorrect or expired code. Request a new one.');}
+ const other=await sbOne_('members','select=id&email=ilike.'+enc_(email)+'&email_verified_at=not.is.null&status=eq.ACTIVE&limit=1');
+ if(other&&other.id!==ctx.memberId)throw new Error('That email is already verified on another active account.');
+ await sbPatch_('members','id=eq.'+ctx.memberId,{email:email,email_verified_at:nowIso_()});await sbPatch_('member_email_otps','id=eq.'+row.id,{consumed_at:nowIso_()});return {success:true,email:email,emailVerified:true};
+}
+async function requestCodeRecovery_(d){
+ const email=cleanText_(d.email,150).toLowerCase();if(!validEmail_(email))throw new Error('Enter the verified email address saved on your account.');
+ if(!await consumeRateLimit_('MF_EMAIL_RECOVERY_'+hashSecret_(email).slice(0,32),3,900))throw new Error('Too many recovery requests. Wait 15 minutes.');
+ const m=await sbOne_('members','select=id&email=ilike.'+enc_(email)+'&email_verified_at=not.is.null&status=eq.ACTIVE&limit=1');
+ if(m)await createEmailOtp_(m.id,email,'RECOVER_CODE');
+ return {success:true,message:'If this email is verified on an active Muathime account, a recovery code has been sent.'};
+}
+async function verifyCodeRecovery_(d){
+ const email=cleanText_(d.email,150).toLowerCase(),otp=cleanText_(d.otp,6);if(!validEmail_(email)||!/^\d{6}$/.test(otp))throw new Error('Enter the email and six-digit recovery code.');
+ const row=await sbOne_('member_email_otps','select=*&email=eq.'+enc_(email)+'&purpose=eq.RECOVER_CODE&consumed_at=is.null&order=created_at.desc&limit=1');
+ if(!row||new Date(row.expires_at).getTime()<Date.now()||Number(row.attempts)>=5||row.otp_hash!==hashSecret_(row.member_id+'|RECOVER_CODE|'+otp)){if(row)await sbPatch_('member_email_otps','id=eq.'+row.id,{attempts:Number(row.attempts||0)+1});throw new Error('Incorrect or expired recovery code. Request a new one.');}
+ const m=await sbOne_('members','select=*&id=eq.'+row.member_id+'&email=eq.'+enc_(email)+'&email_verified_at=not.is.null&status=eq.ACTIVE');if(!m)throw new Error('This email is no longer linked to an active account.');
+ const prefix=m.role==='ceo'?'CEO':m.role==='assistant_ceo'?'ACE':String(m.role||'EMP').slice(0,3).toUpperCase(),newCode=await createUniqueCode_(prefix,10);
+ await sbRpc_('mf_replace_member_code',{p_organisation_id:m.organisation_id,p_member_id:m.id,p_actor_member_id:m.id,p_new_code_hash:hashSecret_(newCode),p_action:'EMAIL_ACCESS_CODE_RECOVERED',p_revoke_sessions:true});
+ await sbPatch_('member_email_otps','id=eq.'+row.id,{consumed_at:nowIso_()});
+ let emailSent=false;try{await sendSecureEmail_(email,'Muathime Finance — new sign-in code','Your old sign-in code has been revoked. Your new personal access code is '+newCode+'. Store it securely.');emailSent=true;}catch(_){}
+ return {success:true,code:newCode,emailSent:emailSent,message:'Your old code has been revoked. Your new personal access code is shown once.'};
+}
+async function createCustomerDisplay_(ctx){
+ requirePermission_(ctx,'makeSales');
+ await sbPatch_('customer_displays','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&status=eq.ACTIVE',{status:'CLOSED',updated_at:nowIso_()});
+ let pairCode='',row=null;
+ for(let i=0;i<10;i++){pairCode=String(Math.floor(Math.random()*1000000)).padStart(6,'0');const exists=await sbOne_('customer_displays','select=id&pair_code=eq.'+pairCode+'&status=eq.ACTIVE&limit=1');if(!exists){const token=randomToken_();row=(await sbInsert_('customer_displays',{organisation_id:ctx.orgId,member_id:ctx.memberId,pair_code:pairCode,display_token_hash:hashSecret_(token),expires_at:new Date(Date.now()+28800000).toISOString(),display_data:{items:[],total:0,showPaymentDetails:false,payments:[]}}))[0];break;}}
+ if(!row)throw new Error('Could not create a display connection. Try again.');return {success:true,displayId:row.id,pairCode:pairCode,expiresAt:row.expires_at};
+}
+async function updateCustomerDisplay_(ctx,d){
+ requirePermission_(ctx,'makeSales');const id=cleanText_(d.displayId,80),row=await sbOne_('customer_displays','select=id&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&id=eq.'+enc_(id)+'&status=eq.ACTIVE');if(!row)return {success:false,closed:true};
+ const items=(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>({name:cleanText_(x.name,100),qty:integer_(x.qty,'Quantity',1,1000000),price:moneyNumber_(x.price,'Price')}));
+ const total=roundMoney_(items.reduce((s,x)=>s+x.qty*x.price,0)),show=Boolean(d.showPaymentDetails),payments=show&&Array.isArray(d.payments)?d.payments.slice(0,5).map(x=>({method:cleanText_(x.method,30),amount:moneyNumber_(x.amount,'Payment amount')})):[];
+ await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId,{display_data:{items,total,showPaymentDetails:show,payments},updated_at:nowIso_()});return {success:true,total};
+}
+async function closeCustomerDisplay_(ctx,d){await sbPatch_('customer_displays','id=eq.'+enc_(cleanText_(d.displayId,80))+'&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId,{status:'CLOSED',updated_at:nowIso_()});return {success:true};}
+async function pairCustomerDisplay_(d){
+ const code=cleanText_(d.pairCode,6);if(!/^\d{6}$/.test(code))throw new Error('Enter the six-digit pairing code.');
+ if(!await consumeRateLimit_('MF_DISPLAY_PAIR_'+hashSecret_(code).slice(0,32),10,900))throw new Error('Too many pairing attempts. Wait 15 minutes.');
+ const row=await sbOne_('customer_displays','select=id,expires_at,status&pair_code=eq.'+code+'&status=eq.ACTIVE&expires_at=gt.'+enc_(nowIso_())+'&limit=1');if(!row)throw new Error('Pairing code invalid or expired. Ask the cashier for a new code.');
+ const token=randomToken_();await sbPatch_('customer_displays','id=eq.'+row.id,{display_token_hash:hashSecret_(token),pair_code:null,updated_at:nowIso_()});return {success:true,displayToken:token};
+}
+async function readCustomerDisplay_(d){
+ const token=cleanText_(d.displayToken,200);if(!token)throw new Error('Display connection missing.');
+ const row=await sbOne_('customer_displays','select=id,organisation_id,display_data,expires_at,status&display_token_hash=eq.'+enc_(hashSecret_(token))+'&status=eq.ACTIVE&expires_at=gt.'+enc_(nowIso_())+'&limit=1');if(!row)return {success:false,closed:true};
+ const org=await sbOne_('organisations','select=organisation_name,currency&id=eq.'+row.organisation_id);return {success:true,organisation:org?org.organisation_name:'',currency:org?org.currency:'KES',display:row.display_data||{items:[],total:0,showPaymentDetails:false,payments:[]}};
+}
+
 async function api(sessionToken,action,payload){
   payload=payload||{};action=cleanText_(action,50);const ctx=await requireSession_(sessionToken);
   switch(action){
@@ -150,6 +224,11 @@ async function api(sessionToken,action,payload){
     case 'exportBackup':return await exportBackup_(ctx);
     case 'myCodes':return await getMyCodes_(ctx);
     case 'rotateMyCode':return await rotateMyCode_(ctx);
+    case 'saveMyEmail':return await saveMyEmail_(ctx,payload);
+    case 'verifyMyEmail':return await verifyMyEmail_(ctx,payload);
+    case 'createCustomerDisplay':return await createCustomerDisplay_(ctx);
+    case 'updateCustomerDisplay':return await updateCustomerDisplay_(ctx,payload);
+    case 'closeCustomerDisplay':return await closeCustomerDisplay_(ctx,payload);
     case 'myActivity':return await getMyActivity_(ctx);
     case 'batches':return await listBatches_(ctx);
     case 'suppliers':return await listSuppliers_(ctx);
@@ -346,7 +425,7 @@ async function reissueMemberCode_(ctx,d){
    An authenticated member can rotate their own code and receive it once. */
 async function getMyCodes_(ctx){
   const org=await sbOne_('organisations','select=id,organisation_name,organisation_code,category&id=eq.'+ctx.orgId);
-  return {organisationCode:ctx.role==='CEO'&&org?org.organisation_code:'',organisationName:org?org.organisation_name:ctx.org.organisation_name,role:ctx.role,codeStatus:'For security, your current personal code is hidden. You can generate a replacement.'};
+  return {organisationCode:ctx.role==='CEO'&&org?org.organisation_code:'',organisationName:org?org.organisation_name:ctx.org.organisation_name,role:ctx.role,email:ctx.member.email||'',emailVerified:Boolean(ctx.member.email_verified_at),codeStatus:'For security, your current personal code is hidden. You can generate a replacement.'};
 }
 async function rotateMyCode_(ctx){
   if(!await consumeRateLimit_('MF_MEMBER_CODE_CHANGE_'+ctx.orgId+'_'+ctx.memberId,1,30)){
@@ -552,6 +631,10 @@ Deno.serve(async req=>{
  try{const body=await readJsonBody_(req,1048576);let result;
   if(body.action==="registerOrganisation"){const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")||"unknown";result=await registerOrganisation(body.payload||{},clientIp);}
   else if(body.action==="recoverCeoCode")result=await recoverCeoCode(body.payload||{});
+  else if(body.action==="requestCodeRecovery")result=await requestCodeRecovery_(body.payload||{});
+  else if(body.action==="verifyCodeRecovery")result=await verifyCodeRecovery_(body.payload||{});
+  else if(body.action==="pairCustomerDisplay")result=await pairCustomerDisplay_(body.payload||{});
+  else if(body.action==="readCustomerDisplay")result=await readCustomerDisplay_(body.payload||{});
   else if(body.action==="loginWithCode"){const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")||"unknown";result=await loginWithCode(body.payload,clientIp);}
   else if(body.action==="api")result=await api(body.token,body.apiAction,body.payload||{});
   else return apiResponse({error:"Unknown API action."},400,origin);
