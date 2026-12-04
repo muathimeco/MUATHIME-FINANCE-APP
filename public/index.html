@@ -4112,8 +4112,14 @@ function renderTeam() {
         `<div class="panel"><h3>Recent activity</h3>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Action</th><th>Details</th><th>Date</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${escapeHtml(a.action)}</td><td>${escapeHtml(JSON.stringify(a.details||{}))}</td><td>${escapeHtml(a.at||"")}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No activity has been recorded for your account yet.</div>`}</div>`;
     }
     function renderSuppliers(){
-      const d=state.supplierData||{suppliers:[],orders:[]};
-      const products=state.products||[];
+      // The API can return a partial/empty payload after a fresh workspace or
+      // interrupted request. Always normalise collections before reading .length
+      // or calling .map(), so this screen cannot take down the whole dashboard.
+      const raw=state.supplierData&&typeof state.supplierData==="object"?state.supplierData:{};
+      const suppliers=Array.isArray(raw.suppliers)?raw.suppliers:[];
+      const orders=Array.isArray(raw.orders)?raw.orders:[];
+      const d={suppliers:suppliers,orders:orders};
+      const products=Array.isArray(state.products)?state.products:[];
       return heading("Suppliers & purchase orders","Keep supplier contacts and record incoming stock.")+
         `<div class="panel"><h3>Add supplier</h3><div class="form-grid"><div><label>Supplier name</label><input id="supplierName" placeholder="Supplier / wholesaler"></div><div><label>Phone</label><input id="supplierPhone" placeholder="Phone number"></div><div><label>Email (optional)</label><input id="supplierEmail" type="email" placeholder="Email"></div></div><button class="btn full" onclick="saveSupplierUi()">Save supplier</button></div>
         <div class="panel"><h3>Create purchase order</h3>${d.suppliers.length?`<div class="form-grid"><div><label>Supplier</label><select id="poSupplier">${d.suppliers.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="poProduct">${products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("")}</select></div><div><label>Quantity</label><input id="poQty" type="number" min="1" value="1"></div><div><label>Unit cost</label><input id="poCost" type="number" min="0" step=".01" value="0"></div><div><label>Batch / lot number</label><input id="poBatch" placeholder="Optional batch number"></div><div><label>Expiry date</label><input id="poExpiry" type="date"></div></div><button id="createPurchaseOrderButton" class="btn full" onclick="createPurchaseOrderUi()">Create purchase order</button>`:`<p class="notice">Add a supplier before creating a purchase order.</p>`}</div>
