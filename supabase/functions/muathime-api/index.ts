@@ -194,7 +194,7 @@ async function createPairedDevice_(ctx,d){
  if(!await consumeRateLimit_(ipKey,5,900))throw new Error('Too many device codes created. Wait 15 minutes and try again.');
  let pairCode='',row=null;
  for(let i=0;i<20;i++){
-   const n=new Uint32Array(1);crypto.getRandomValues(n);pairCode=String(n[0]%1000000).padStart(6,'0');
+   const n=new Uint32Array(1);crypto.getRandomValues(n);pairCode=String(n[0]%100000000).padStart(8,'0');
    const exists=await sbOne_('customer_displays','select=id&pair_code=eq.'+pairCode+'&status=eq.ACTIVE&limit=1');
    if(exists)continue;
    const token=randomToken_(),expires=new Date(Date.now()+durationDays*86400000).toISOString();
