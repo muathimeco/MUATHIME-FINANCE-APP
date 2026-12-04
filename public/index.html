@@ -2338,6 +2338,8 @@ html[data-mf-theme="dark"] #authentication .muted {
     html[data-mf-theme="dark"] .device-pairing-result{background:#fff5e9;color:#2a1c0f}
     @media(max-width:760px){.settings-layout{grid-template-columns:1fr}.settings-devices{grid-column:auto}.settings-form-grid{grid-template-columns:1fr}.paired-device-row{grid-template-columns:38px minmax(0,1fr) auto}.paired-device-status{grid-column:2;white-space:normal}.device-revoke{grid-column:3;grid-row:1/3}.app-header .header-actions{gap:6px}.app-header .header-actions .btn{padding:8px 10px;font-size:12px}}
 
+    .paired-device-shared{font-size:11px;color:var(--muted,#777);font-weight:700;padding:8px}
+
 </style>
 <script>
 (function () {
@@ -3229,7 +3231,9 @@ html[data-mf-theme="dark"] #authentication .muted {
         const pending=Boolean(d.pairingPending),codeExpired=Boolean(d.pairingExpired),valid=d.status==="ACTIVE"&&Boolean(d.pairedAt)&&new Date(d.expiresAt).getTime()>Date.now();
         const status=pending?"Code ready":valid?(d.accessMode==="dashboard"?"Dashboard connected":"Display connected"):codeExpired?"Pairing code expired":"Expired / disconnected";
         const tone=pending?"pending":valid?"connected":"expired";
-        return '<article class="paired-device-row"><div class="paired-device-icon">'+(d.type==="phone"?"▯":d.type==="tablet"?"▤":d.type==="monitor"?"▣":"▱")+'</div><div class="paired-device-copy"><strong>'+escapeHtml(d.name||"Unnamed device")+'</strong><span>'+escapeHtml(String(d.type||"device").toUpperCase())+' · '+(d.accessMode==="dashboard"?"Dashboard access":"Display information only")+'</span><small>Added '+escapeHtml(new Date(d.createdAt).toLocaleString())+' · Expires '+escapeHtml(new Date(d.expiresAt).toLocaleString())+'</small></div><div class="paired-device-status '+tone+'">'+status+'</div><button class="btn secondary device-revoke" onclick="revokePairedDeviceUi(\''+escapeHtml(d.id)+'\')">Revoke</button></article>';
+        const ownerNote=d.accessMode==="display"?" · Shared with team · "+escapeHtml(d.ownerName||"Team member"):"";
+        const action=d.canRevoke?'<button class="btn secondary device-revoke" onclick="revokePairedDeviceUi(\''+escapeHtml(d.id)+'\')">Revoke</button>':'<span class="paired-device-shared">Shared</span>';
+        return '<article class="paired-device-row"><div class="paired-device-icon">'+(d.type==="phone"?"▯":d.type==="tablet"?"▤":d.type==="monitor"?"▣":"▱")+'</div><div class="paired-device-copy"><strong>'+escapeHtml(d.name||"Unnamed device")+'</strong><span>'+escapeHtml(String(d.type||"device").toUpperCase())+' · '+(d.accessMode==="dashboard"?"Dashboard access":"Display information only")+ownerNote+'</span><small>Added '+escapeHtml(new Date(d.createdAt).toLocaleString())+' · Expires '+escapeHtml(new Date(d.expiresAt).toLocaleString())+'</small></div><div class="paired-device-status '+tone+'">'+status+'</div>'+action+'</article>';
       }).join(""):'<div class="settings-empty"><strong>No devices connected yet</strong><p>Generate a secure code below to connect a phone, tablet or monitor.</p></div>';
       return heading("Settings","Manage connected devices, workspace appearance and checkout behaviour.")+
       '<div class="settings-layout">'+
