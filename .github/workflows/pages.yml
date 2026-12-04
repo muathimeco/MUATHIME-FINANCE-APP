@@ -95,7 +95,11 @@ jobs:
           missing = [item for item in required if item not in source]
           if missing:
               raise SystemExit("Theme visibility contract failed; missing: " + ", ".join(missing))
-          print("Global light/dark text rules and all top-bar control hooks are present.")
+          recovery_ids = ["emailRecoveryPane", "emailRecoveryAddress", "emailRecoveryOtp", "emailRecoveryResult"]
+          duplicate_recovery = [item for item in recovery_ids if source.count(f'id="{item}"') != 1]
+          if duplicate_recovery:
+              raise SystemExit("Email recovery screen contains duplicate or missing elements: " + ", ".join(duplicate_recovery))
+          print("Global light/dark text rules, top-bar controls, and unique email recovery elements are present.")
 
           api = Path("supabase/functions/muathime-api/index.ts").read_text(encoding="utf-8")
           api_required = [
