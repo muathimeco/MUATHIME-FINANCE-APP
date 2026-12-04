@@ -75,6 +75,7 @@ jobs:
           done
           cp supabase/functions/muathime-api/index.ts /tmp/muathime-api.mjs
           node --check /tmp/muathime-api.mjs
+          node --check public/service-worker.js
 
       - name: Enforce global theme visibility contract
         shell: bash
@@ -158,7 +159,35 @@ jobs:
           missing_actions = sorted(frontend_actions - backend_actions)
           if missing_actions:
               raise SystemExit("Frontend actions missing backend handlers: " + ", ".join(missing_actions))
-          print("Role privacy, idempotency, device placement, recovery handlers, sale initialization and API action coverage passed.")
+          # PWA, offline-mode and financial-colour regression checks.
+          pwa_required = [
+              "function renderDownload()",
+              "download: renderDownload",
+              "id=\"downloadTopButton\"",
+              "aria-label=\"Download or install Muathime\"",
+              "function saveOfflineSnapshot()",
+              "function openOfflineSnapshot()",
+              "mf_offline_snapshot",
+              "Last saved information only",
+              "You are offline. Muathime is showing saved information only",
+              "metric-profit",
+              "metric-loss",
+              "formatMoney(Math.max(0, netResult))",
+              "formatMoney(Math.max(0, -netResult))",
+              "./icons/muathime-192.svg"
+          ]
+          pwa_missing = [item for item in pwa_required if item not in source]
+          if pwa_missing:
+              raise SystemExit("PWA/offline/finance contract failed; missing: " + ", ".join(pwa_missing))
+          if '["download", "⬇", "Download", true]' in source:
+              raise SystemExit("Download must use the compact app/login buttons, not occupy a main navigation slot.")
+          sw = Path("public/service-worker.js").read_text(encoding="utf-8")
+          if "muathime-shell-v3" not in sw or "Never cache authentication, financial APIs" not in sw:
+              raise SystemExit("Offline shell cache version or API cache-exclusion guard is missing.")
+          manifest = json.loads(Path("public/manifest.webmanifest").read_text(encoding="utf-8"))
+          if manifest.get("display") != "standalone" or not manifest.get("icons"):
+              raise SystemExit("PWA manifest must declare standalone display and app icons.")
+          print("PWA install entry points, offline snapshot safety, separate profit/loss cards, cache exclusions and manifest passed.")
           PY
 
       - name: Check Supabase API readiness and safe POST smoke test
