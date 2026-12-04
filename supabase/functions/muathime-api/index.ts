@@ -200,8 +200,8 @@ async function createPairedDevice_(ctx,d){
  return {success:true,deviceId:row.id,pairCode:pairCode,accessMode:accessMode,deviceName:deviceName,deviceType:deviceType,expiresAt:row.expires_at,pairCodeExpiresAt:row.pair_code_expires_at};
 }
 async function listPairedDevices_(ctx){
- const rows=await sbSelect_('customer_displays','select=id,device_name,device_type,access_mode,status,expires_at,created_at,pair_code,pair_code_expires_at&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&order=created_at.desc&limit=100');
- return {success:true,devices:rows.map(r=>({id:r.id,name:r.device_name||'Customer display',type:r.device_type||'monitor',accessMode:r.access_mode||'display',status:r.status,expiresAt:r.expires_at,createdAt:r.created_at,pairingPending:Boolean(r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()>Date.now())}))};
+ const rows=await sbSelect_('customer_displays','select=id,device_name,device_type,access_mode,status,expires_at,created_at,paired_at,pair_code,pair_code_expires_at&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&order=created_at.desc&limit=100');
+ return {success:true,devices:rows.map(r=>({id:r.id,name:r.device_name||'Customer display',type:r.device_type||'monitor',accessMode:r.access_mode||'display',status:r.status,expiresAt:r.expires_at,createdAt:r.created_at,pairedAt:r.paired_at,pairingPending:Boolean(r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()>Date.now()),pairingExpired:Boolean(r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()<=Date.now())}))};
 }
 async function revokePairedDevice_(ctx,d){
  const id=cleanText_(d.deviceId,80);
@@ -231,7 +231,7 @@ async function pairCustomerDisplay_(d,clientIp){
 async function readCustomerDisplay_(d){
  const token=cleanText_(d.displayToken,200);if(!token)throw new Error('Display connection missing.');
  const row=await sbOne_('customer_displays','select=id,organisation_id,display_data,expires_at,status&access_mode=eq.display&display_token_hash=eq.'+enc_(hashSecret_(token))+'&status=eq.ACTIVE&expires_at=gt.'+enc_(nowIso_())+'&limit=1');if(!row)return {success:false,closed:true};
- const org=await sbOne_('organisations','select=organisation_name,currency&id=eq.'+row.organisation_id);return {success:true,organisation:org?org.organisation_name:'',currency:org?org.currency:'KES',display:row.display_data||{items:[],total:0,showPaymentDetails:false,payments:[]}};
+ const org=await sbOne_('organisations','select=organisation_name,currency&id=eq.'+row.organisation_id+'&status=eq.ACTIVE');if(!org)return {success:false,closed:true};return {success:true,organisation:org.organisation_name||'',currency:org.currency||'KES',display:row.display_data||{items:[],total:0,showPaymentDetails:false,payments:[]}};
 }
 
 async function api(sessionToken,action,payload){
