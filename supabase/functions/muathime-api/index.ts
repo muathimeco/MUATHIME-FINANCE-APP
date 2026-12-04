@@ -223,8 +223,8 @@ async function pairCustomerDisplay_(d,clientIp){
  const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100);if(!await consumeRateLimit_('MF_DISPLAY_PAIR_IP_'+hashSecret_(ip).slice(0,32),20,900))throw new Error('Too many pairing attempts from this network. Wait 15 minutes.');
  const row=await sbOne_('customer_displays','select=id,organisation_id,member_id,access_mode,expires_at,status&pair_code=eq.'+code+'&status=eq.ACTIVE&pair_code_expires_at=gt.'+enc_(nowIso_())+'&limit=1');if(!row)throw new Error('Pairing code invalid or expired. Ask the cashier for a new code.');
  const token=randomToken_(),tokenHash=hashSecret_(token);
- const org=await sbOne_('organisations','select=id&eq.id='+row.organisation_id+'&status=eq.ACTIVE');
- const member=await sbOne_('members','select=id&eq.id='+row.member_id+'&organisation_id=eq.'+row.organisation_id+'&status=eq.ACTIVE');
+ const org=await sbOne_('organisations','select=id&id=eq.'+row.organisation_id+'&status=eq.ACTIVE');
+ const member=await sbOne_('members','select=id&id=eq.'+row.member_id+'&organisation_id=eq.'+row.organisation_id+'&status=eq.ACTIVE');
  if(!org||!member)throw new Error('The account connected to this code is no longer active.');
  await sbPatch_('customer_displays','id=eq.'+row.id,{display_token_hash:tokenHash,pair_code:null,updated_at:nowIso_()});
  if(row.access_mode==='dashboard'){
