@@ -2644,7 +2644,9 @@ html[data-mf-theme="dark"] #authentication .muted {
           state.token=r.sessionToken;state.currentPage="overview";storageSet("mf_token",r.sessionToken);
           await loadApplication();notify("This device is now connected to the authorised dashboard.");
         }else if(r.accessMode==="display"&&r.displayToken){
-          storageSet("mf_customer_display_token",r.displayToken);openCustomerDisplayMode();
+          storageSet("mf_customer_display_token",r.displayToken);
+          try{window.history.replaceState(null,"",location.pathname+"?display=1");}catch(_){}
+          openCustomerDisplayMode();
         }else throw new Error("The pairing service returned an incomplete device connection.");
       }catch(e){notify(e.message,true);}
       finally{if(button){button.disabled=false;button.textContent="Connect device";}}
