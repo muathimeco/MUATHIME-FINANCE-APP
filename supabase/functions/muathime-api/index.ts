@@ -185,6 +185,10 @@ async function createPairedDevice_(ctx,d){
  if(!['dashboard','display'].includes(accessMode))throw new Error('Choose dashboard access or display information only.');
  if(!['phone','tablet','monitor','computer','other'].includes(deviceType))throw new Error('Choose a supported device type.');
  if(deviceName.length<2)throw new Error('Give this device a name.');
+ // Do not create duplicate active connections for the same named device.
+ // Treat a repeated add as an already-completed action rather than a crash.
+ const duplicate=await sbOne_('customer_displays','select=id&organisation_id=eq.'+enc_(ctx.orgId)+'&member_id=eq.'+enc_(ctx.memberId)+'&device_name=ilike.'+enc_(deviceName)+'&device_type=eq.'+enc_(deviceType)+'&access_mode=eq.'+enc_(accessMode)+'&status=eq.ACTIVE&expires_at=gt.'+enc_(nowIso_())+'&limit=1');
+ if(duplicate)throw new Error('Device already added. You do not need to add it again.');
  const ipKey='MF_DEVICE_CREATE_'+ctx.memberId;
  if(!await consumeRateLimit_(ipKey,12,900))throw new Error('Too many device codes created. Wait 15 minutes and try again.');
  let pairCode='',row=null;
