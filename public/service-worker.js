@@ -1,5 +1,5 @@
 "use strict";
-const CACHE_NAME = "muathime-shell-v2";
+const CACHE_NAME = "muathime-shell-v3";
 const APP_SHELL = [
   "./index.html",
   "./manifest.webmanifest",
@@ -36,8 +36,9 @@ self.addEventListener("fetch", event => {
       fetch(request).then(response => {
         if (!response || !response.ok) return response;
         const copy = response.clone();
-        event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy)));
-        return response;
+        return caches.open(CACHE_NAME)
+          .then(cache => cache.put("./index.html", copy))
+          .then(() => response);
       }).catch(() => caches.match("./index.html"))
     );
     return;
@@ -53,11 +54,11 @@ self.addEventListener("fetch", event => {
       caches.match(request).then(cached => {
         if (cached) return cached;
         return fetch(request).then(response => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(request, copy)));
-          }
-          return response;
+          if (!response || !response.ok) return response;
+          const copy = response.clone();
+          return caches.open(CACHE_NAME)
+            .then(cache => cache.put(request, copy))
+            .then(() => response);
         });
       })
     );
