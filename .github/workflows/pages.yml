@@ -105,6 +105,8 @@ jobs:
               "redactFinancialFields_(a.details||{})",
               "p_client_tx_id:clientTxId",
               "await sbRpc_('mf_save_product'",
+              "await sbRpc_('mf_open_shift'",
+              "await sbRpc_('mf_close_shift'",
               "consumeRateLimit_(throttleKey,600,900)",
               "MF_LOGIN_CODE_"
           ]
