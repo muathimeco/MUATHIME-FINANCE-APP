@@ -3115,7 +3115,8 @@ html[data-mf-theme="dark"] #authentication .muted {
       if(!name){notify("Give this device a name first.",true);return;}
       const devices=getRegisteredDevices();
       const id="device-"+Date.now();
-      devices.push({id:id,name:name,kind:"This device",addedAt:new Date().toISOString()});
+      if(devices.some(d=>String(d.name||"").toLowerCase()===name.toLowerCase())){notify("A device with that name is already on this list.",true);return;}
+      devices.push({id:id,name:name,kind:"This browser",addedAt:new Date().toISOString()});
       storageSet("mf_registered_devices",JSON.stringify(devices));
       saveAppPreferences();
       renderPage();
@@ -3136,12 +3137,12 @@ html[data-mf-theme="dark"] #authentication .muted {
       '<section class="panel settings-panel"><div class="panel-head"><div><h3>Appearance & layout</h3><p class="muted tiny">Choose the look and spacing that feels right.</p></div></div>'+
       '<label for="prefTheme">COLOUR THEME</label><select id="prefTheme"><option value="light" '+((p.theme||document.documentElement.dataset.mfTheme)!=="dark"?"selected":"")+'>Light</option><option value="dark" '+((p.theme||document.documentElement.dataset.mfTheme)==="dark"?"selected":"")+'>Dark</option></select>'+
       '<label for="prefDensity">DASHBOARD SPACING</label><select id="prefDensity"><option value="comfortable" '+(p.density!=="compact"?"selected":"")+'>Comfortable</option><option value="compact" '+(p.density==="compact"?"selected":"")+'>Compact — fit more on screen</option></select>'+
-      '<label for="prefPayment">DEFAULT PAYMENT METHOD</label><select id="prefPayment"><option>Cash</option><option>M-Pesa</option><option>Card</option><option>Bank transfer</option></select>'+
+      '<label for="prefPayment">DEFAULT PAYMENT METHOD</label><select id="prefPayment"><option '+((p.defaultPayment||"Cash")==="Cash"?"selected":"")+'>Cash</option><option '+(p.defaultPayment==="M-Pesa"?"selected":"")+'>M-Pesa</option><option '+(p.defaultPayment==="Card"?"selected":"")+'>Card</option><option '+(p.defaultPayment==="Bank transfer"?"selected":"")+'>Bank transfer</option></select>'+
       '<label class="remember-row"><input id="prefShowPaymentDetails" type="checkbox" '+(p.showPaymentDetails?"checked":"")+'> <span>Show payment details on customer display by default</span></label>'+
       '<button class="btn full" onclick="saveAppPreferences()">Save my preferences</button></section>'+
       '<section class="panel settings-panel"><div class="panel-head"><div><h3>Devices</h3><p class="muted tiny">Name the devices you use and connect a customer-facing screen.</p></div></div>'+
       '<label for="prefDeviceName">DEVICE NAME</label><input id="prefDeviceName" value="'+escapeHtml(p.deviceName||"")+'" placeholder="e.g. Front counter tablet">'+
-      '<button class="btn secondary full" onclick="addLocalDevice()">Add this device to my list</button><div class="settings-device-list">'+deviceRows+'</div>'+
+      '<button class="btn secondary full" onclick="addLocalDevice()">Save this device name</button><p class="tiny muted">Named devices are saved in this browser. Customer display pairing is managed separately below.</p><div class="settings-device-list">'+deviceRows+'</div>'+
       '<div class="settings-divider"></div><h3>Customer-facing display</h3><p class="muted">Connect an Android, iPhone, iPad or Windows device. If you do not have a second screen, use the customer view on this same device from Record Sale.</p>'+
       '<button class="btn full" onclick="createCustomerDisplayUi()">Generate a pairing code for another device</button><div id="customerDisplayConnectResult" class="hidden notice"></div></section>'+
       '<section class="panel settings-panel"><h3>Workspace information</h3><div class="settings-device-row"><div><strong>'+escapeHtml(state.organisation.name)+'</strong><small>'+escapeHtml(state.organisation.category)+' · '+escapeHtml(state.organisation.currency||"KES")+'</small></div><span class="pill">Organisation settings</span></div><p class="muted tiny">Your organisation identity, currency and access permissions are controlled by your organisation account.</p></section>';
