@@ -2295,6 +2295,10 @@ html[data-mf-theme="dark"] select option {
       saleItems: [],
       selectedSaleProductId: "",
       saleSubmitting: false,
+      expenseSubmitting: false,
+      expenseAttempt: null,
+      repaymentBusy: {},
+      repaymentAttempts: {},
       receiptOpen: false,
       saleClientTxId: "",
       barcodeRepeatEnabled: true,
@@ -3626,7 +3630,7 @@ html[data-mf-theme="dark"] select option {
             <div id="expenseMpesaWrap" class="hidden"><label>M-Pesa confirmation code</label><input id="expenseMpesaCode" maxlength="30" placeholder="e.g. QAB12CD34"></div>
             <div class="span-two"><label>Description / reference</label><input id="expenseNote"></div>
           </div>
-          <button class="btn full" onclick="submitExpense()">Save expense</button>
+          <button id="saveExpenseButton" class="btn full" onclick="submitExpense()">Save expense</button>
         </div>`;
     }
 
@@ -3635,31 +3639,40 @@ html[data-mf-theme="dark"] select option {
     }
 
     async function submitExpense() {
+      if (state.expenseSubmitting) return;
       const amount = Number($("expenseAmount").value);
-      if (!Number.isFinite(amount) || amount <= 0) {
-        notify("Enter a valid expense amount.", true);
-        return;
-      }
-
+      if (!Number.isFinite(amount) || amount <= 0) { notify("Enter a valid expense amount.", true); return; }
       const method = $("expenseMethod").value;
+      const mpesaCode = $("expenseMpesaCode") ? $("expenseMpesaCode").value.trim().toUpperCase() : "";
+      const category = $("expenseCategory").value;
+      const memo = $("expenseNote").value;
+      const fingerprint = JSON.stringify([amount, method, mpesaCode, category, memo]);
+      if (!state.expenseAttempt || state.expenseAttempt.fingerprint !== fingerprint) {
+        const id = window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2);
+        state.expenseAttempt = { fingerprint: fingerprint, clientTxId: "EXP-" + id };
+      }
+      state.expenseSubmitting = true;
+      const button = $("saveExpenseButton");
+      if (button) { button.disabled = true; button.textContent = "Saving expense…"; }
       try {
         const result = await callServer("expense", {
-          amount: amount,
-          payments: [{ method: method, amount: amount }],
-          mpesaCode: $("expenseMpesaCode") ? $("expenseMpesaCode").value.trim().toUpperCase() : "",
-          category: $("expenseCategory").value,
-          memo: $("expenseNote").value
+          clientTxId: state.expenseAttempt.clientTxId, amount: amount,
+          payments: [{ method: method, amount: amount }], mpesaCode: mpesaCode,
+          category: category, memo: memo
         });
-
-        state.statistics = result.statistics;
-        notify("Expense recorded.");
+        state.statistics = result.statistics || state.statistics;
+        state.expenseAttempt = null;
+        notify(result.duplicate ? "This expense was already saved; no duplicate was created." : "Expense recorded.");
         await navigate("overview");
       } catch (error) {
         notify(error.message, true);
+      } finally {
+        state.expenseSubmitting = false;
+        if (button && button.isConnected) { button.disabled = false; button.textContent = "Save expense"; }
       }
     }
 
-    function renderInventory() {
+function renderInventory() {
       return heading("Inventory", "Add products, update stock and monitor reorder thresholds.") +
         `<div class="panel">
           <h3>Add / edit product</h3>
@@ -3756,7 +3769,7 @@ html[data-mf-theme="dark"] select option {
     function renderCredits() {
       const rows = (state.credits || []).map(function (c) {
         const history = (c.purchases || []).map(function(p){const products=(p.products||[]).map(function(x){return escapeHtml(x.name)+" × "+Number(x.qty);}).join(", ");return `<div class="tiny" style="margin:4px 0"><strong>${escapeHtml(new Date(p.createdAt).toLocaleString())}</strong> · ${escapeHtml(formatMoney(p.total))}<br>${products}</div>`;}).join("") || `<span class="tiny muted">No Deni purchases yet</span>`;
-        return `<tr><td>${escapeHtml(c.customerName)}</td><td>${escapeHtml(c.phone || "—")}</td><td>${formatMoney(c.creditLimit)}</td><td><strong>${formatMoney(c.balance)}</strong></td><td>${history}</td><td><input id="repay-${c.id}" type="number" min=".01" step=".01" placeholder="Amount" style="min-width:100px"></td><td><button class="btn secondary" onclick="repayCreditAccount('${c.id}')">Record payment</button></td></tr>`;
+        return `<tr><td>${escapeHtml(c.customerName)}</td><td>${escapeHtml(c.phone || "—")}</td><td>${formatMoney(c.creditLimit)}</td><td><strong>${formatMoney(c.balance)}</strong></td><td>${history}</td><td><input id="repay-${c.id}" type="number" min=".01" step=".01" placeholder="Amount" style="min-width:100px"></td><td><button id="repayButton-${c.id}" class="btn secondary" onclick="repayCreditAccount('${c.id}')">Record payment</button></td></tr>`;
       }).join("");
       return heading("Credit accounts", "Manage customer balances and record repayments.") +
         `<div class="panel"><h3>Create customer credit account</h3><div class="form-grid">
@@ -3778,17 +3791,37 @@ html[data-mf-theme="dark"] select option {
     }
 
     async function repayCreditAccount(id) {
+      if (state.repaymentBusy[id]) return;
       const amount = Number($("repay-" + id).value);
       if (!Number.isFinite(amount) || amount <= 0) { notify("Enter a valid repayment amount.", true); return; }
+      const method = "Cash";
+      const fingerprint = JSON.stringify([id, amount, method]);
+      const previous = state.repaymentAttempts[id];
+      if (!previous || previous.fingerprint !== fingerprint) {
+        const requestId = window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2);
+        state.repaymentAttempts[id] = { fingerprint: fingerprint, clientTxId: "REP-" + requestId };
+      }
+      state.repaymentBusy[id] = true;
+      const button = $("repayButton-" + id);
+      if (button) { button.disabled = true; button.textContent = "Saving…"; }
       try {
-        const result = await callServer("repayCredit", { id: id, amount: amount, method: "Cash" });
+        const result = await callServer("repayCredit", {
+          id: id, amount: amount, method: method,
+          clientTxId: state.repaymentAttempts[id].clientTxId
+        });
         state.credits = result.credits || [];
+        delete state.repaymentAttempts[id];
         notify("Repayment recorded.");
         renderPage();
-      } catch (error) { notify(error.message, true); }
+      } catch (error) {
+        notify(error.message, true);
+      } finally {
+        state.repaymentBusy[id] = false;
+        if (button && button.isConnected) { button.disabled = false; button.textContent = "Record payment"; }
+      }
     }
 
-    function renderTeam() {
+function renderTeam() {
       return heading("Team access", "Add employees, assign roles and remove access when someone leaves.") +
         `<div class="panel team-create-panel">
           <div class="panel-head"><div><h3>Add team member</h3><p class="tiny">Create a unique sign-in code for each employee.</p></div><span class="pill">CEO / Assistant CEO</span></div>
