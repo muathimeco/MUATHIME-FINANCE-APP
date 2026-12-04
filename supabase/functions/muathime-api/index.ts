@@ -239,10 +239,36 @@ async function saleResponse_(sale,ctx){const products=(await sbSelect_('products
 async function listCredits_(ctx){requirePermission_(ctx,'manageCredits');return await listCreditsWithPurchases_(ctx);}
 async function listCreditsWithPurchases_(ctx){const rows=await sbSelect_('credits','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=created_at.desc&limit=500');const details=await sbSelect_('credit_sale_details','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=2000');const byCredit={};details.forEach(x=>{(byCredit[x.credit_id]||(byCredit[x.credit_id]=[])).push({receiptNumber:x.receipt_number,customerName:x.customer_name,phone:x.customer_phone,total:Number(x.total||0),createdAt:x.created_at,products:Array.isArray(x.products)?x.products:[]});});return rows.map(c=>{const out=publicCredit_(c);out.purchases=byCredit[c.id]||[];return out;});}
 async function saveCreditAccount_(ctx,d){requirePermission_(ctx,'manageCredits');const name=cleanText_(d.customerName||d.name,100);if(!name)throw new Error('Customer name is required.');const row={organisation_id:ctx.orgId,customer_name:name,ledger_type:d.ledgerType==='SUPPLIER_DUE'?'SUPPLIER_DUE':'CUSTOMER_DENI',phone:cleanText_(d.phone||'',30),credit_limit:moneyNumber_(d.creditLimit||0,'Credit limit'),balance:moneyNumber_(d.balance||0,'Opening balance'),status:'ACTIVE'};const saved=(await sbInsert_('credits',row))[0];await auditInsert_(ctx.orgId,ctx.memberId,'CREDIT_ACCOUNT_CREATED',{creditId:saved.id,name:name});return {success:true,credits:await listCreditsWithPurchases_(ctx)};}
-async function repayCredit_(ctx,d){requirePermission_(ctx,'manageCredits');const id=String(d.id||d.creditId||''),amount=moneyNumber_(d.amount,'Repayment amount'),method=cleanText_(d.method||d.paymentMethod||'Cash',30);if(amount<=0)throw new Error('Repayment must be greater than zero.');const c=await sbOne_('credits','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE');if(!c)throw new Error('Credit account not found.');const balance=roundMoney_(Number(c.balance)-amount);if(balance<-.001)throw new Error('Repayment cannot exceed the outstanding balance.');await sbPatch_('credits','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{balance:Math.max(0,balance),updated_at:nowIso_()});await sbInsert_('repayments',{organisation_id:ctx.orgId,credit_id:id,amount:amount,payment_method:method,member_id:ctx.memberId});await sbInsert_('transactions',{organisation_id:ctx.orgId,transaction_type:'CREDIT_REPAYMENT',amount:amount,payment_method:method,actor_id:ctx.memberId,actor_name:ctx.member.full_name,reference_id:id});await auditInsert_(ctx.orgId,ctx.memberId,'CREDIT_REPAYMENT',{creditId:id,amount:amount});return {success:true,credits:await listCreditsWithPurchases_(ctx),statistics:await calculateStatistics_(ctx.orgId)};}
+async function repayCredit_(ctx,d){
+  requirePermission_(ctx,'manageCredits');
+  const id=cleanText_(d.id||d.creditId||'',80),amount=moneyNumber_(d.amount,'Repayment amount');
+  const method=cleanText_(d.method||d.paymentMethod||'Cash',30);
+  if(amount<=0)throw new Error('Repayment must be greater than zero.');
+  if(['Cash','M-Pesa','Airtel Money','Card'].indexOf(method)<0)throw new Error('Choose a valid repayment method.');
+  await sbRpc_('mf_repay_credit',{
+    p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_member_name:ctx.member.full_name,
+    p_credit_id:id,p_amount:amount,p_method:method
+  });
+  return {success:true,credits:await listCreditsWithPurchases_(ctx),statistics:await calculateStatistics_(ctx.orgId)};
+}
 
 /* Expenses */
-async function recordExpense_(ctx,d){requirePermission_(ctx,'manageExpenses');const amount=moneyNumber_(d.amount,'Expense amount');if(amount<=0)throw new Error('Expense amount must be greater than zero.');const payments=normalizePayments_(d.payments||[{method:d.method||'Cash',amount:amount}],amount,d.mpesaCode);if(payments.some(p=>p.method==='Credit'))throw new Error('Expenses cannot be paid using customer credit.');const now=nowIso_(),memo=cleanText_(d.memo||'',250),method=payments.map(p=>p.method).join(' + ');const expense=(await sbInsert_('expenses',{organisation_id:ctx.orgId,recorded_by:ctx.memberId,actor_name:ctx.member.full_name,expense_name:memo||'Expense',category:cleanText_(d.category||'General',60),amount:amount,payment_method:method,payments:payments,memo:memo,notes:memo,expense_date:localDate_(),created_at:now}))[0];await sbInsert_('transactions',{organisation_id:ctx.orgId,transaction_type:'EXPENSE',amount:amount,payment_method:method,actor_id:ctx.memberId,actor_name:ctx.member.full_name,reference_id:expense.id});const shift=await sbOne_('shifts','select=*&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&status=eq.OPEN&limit=1'),cash=sumMethod_(payments,'Cash');if(shift&&cash>0)await sbPatch_('shifts','id=eq.'+shift.id+'&organisation_id=eq.'+ctx.orgId,{cash_expenses:Number(shift.cash_expenses||0)+cash,expected_cash:Number(shift.expected_cash||0)-cash});await auditInsert_(ctx.orgId,ctx.memberId,'EXPENSE_RECORDED',{expenseId:expense.id,amount:amount});const result={success:true,expense:expense};if(permissionsFor_(ctx.role).viewFinance)result.statistics=await calculateStatistics_(ctx.orgId);return result;}
+async function recordExpense_(ctx,d){
+  requirePermission_(ctx,'manageExpenses');
+  const amount=moneyNumber_(d.amount,'Expense amount');
+  if(amount<=0)throw new Error('Expense amount must be greater than zero.');
+  const payments=normalizePayments_(d.payments||[{method:d.method||'Cash',amount:amount}],amount,d.mpesaCode);
+  if(payments.some(p=>p.method==='Credit'))throw new Error('Expenses cannot be paid using customer credit.');
+  const memo=cleanText_(d.memo||'',250),method=payments.map(p=>p.method).join(' + ');
+  const result=await sbRpc_('mf_record_expense',{
+    p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_member_name:ctx.member.full_name,
+    p_amount:amount,p_category:cleanText_(d.category||'General',60),p_memo:memo,
+    p_method:method,p_payments:payments,p_local_date:localDate_()
+  });
+  const output={success:true,expense:result.expense};
+  if(permissionsFor_(ctx.role).viewFinance)output.statistics=await calculateStatistics_(ctx.orgId);
+  return output;
+}
 
 /* Cash shifts */
 async function openShift_(ctx,d){requirePermission_(ctx,'manageShifts');const active=await sbOne_('shifts','select=id&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&status=eq.OPEN&limit=1');if(active)throw new Error('You already have an open shift.');const opening=moneyNumber_(d.openingCash||0,'Opening cash'),s=(await sbInsert_('shifts',{organisation_id:ctx.orgId,member_id:ctx.memberId,opening_cash:opening,cash_sales:0,cash_expenses:0,expected_cash:opening,status:'OPEN'}))[0];await auditInsert_(ctx.orgId,ctx.memberId,'SHIFT_OPENED',{shiftId:s.id,openingCash:opening});return {success:true,activeShift:publicShift_(s)};}
