@@ -4706,22 +4706,38 @@ async function receivePurchaseOrderUi(id){
     }
 
     async function downloadWorkspaceBackup() {
+      let objectUrl = "";
       try {
         notify("Preparing your secure workspace backup…");
-        const backup = await callServer("exportBackup");
-        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
+        const response = await callServer("exportBackup");
+        // The API may return an empty or partial response during a network or
+        // permission failure. Never pass an undefined value into the download flow.
+        if (!response || typeof response !== "object" || Array.isArray(response)) {
+          throw new Error("The server returned an invalid backup response. Please try again.");
+        }
+        const backup = response;
+        const backupText = JSON.stringify(backup, function (key, value) {
+          return value === undefined ? null : value;
+        }, 2);
+        if (typeof backupText !== "string" || backupText.length < 2) {
+          throw new Error("The server returned an empty backup. No file was downloaded.");
+        }
+        const blob = new Blob([backupText], { type: "application/json;charset=utf-8" });
+        objectUrl = URL.createObjectURL(blob);
         const link = document.createElement("a");
-        const safeName = String(state.organisation.name || "muathime").replace(/[^a-z0-9_-]+/gi, "-").toLowerCase();
-        link.href = url;
+        const organisationName = state.organisation && state.organisation.name
+          ? state.organisation.name : "muathime";
+        const safeName = String(organisationName).replace(/[^a-z0-9_-]+/gi, "-").toLowerCase() || "muathime";
+        link.href = objectUrl;
         link.download = safeName + "-backup-" + new Date().toISOString().slice(0, 10) + ".json";
         document.body.appendChild(link);
         link.click();
         link.remove();
-        URL.revokeObjectURL(url);
         notify("Backup downloaded. Store a copy somewhere secure.");
       } catch (error) {
-        notify(error.message || "Backup could not be created.", true);
+        notify(error && error.message ? error.message : "Backup could not be created.", true);
+      } finally {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
       }
     }
 
