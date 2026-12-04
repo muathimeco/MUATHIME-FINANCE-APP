@@ -2243,6 +2243,15 @@ html[data-mf-theme="dark"] select option {
           <button class="btn secondary full" type="button" onclick="hideCeoRecovery()">Cancel</button>
           <div id="recoveryResult" class="hidden" aria-live="polite"></div>
         </div>
+        <button class="recovery-link" type="button" onclick="showEmailRecovery()">Forgot your access code? Recover by email</button>
+        <div id="emailRecoveryPane" class="hidden recovery-panel">
+          <h3>Recover personal access code</h3><p class="muted">Enter the verified email saved on your account. A one-time code will be sent to you.</p>
+          <label for="emailRecoveryAddress">VERIFIED EMAIL</label><input id="emailRecoveryAddress" type="email" placeholder="you@example.com" autocomplete="email">
+          <button class="btn full" type="button" onclick="requestEmailRecovery()">Send one-time code</button>
+          <label for="emailRecoveryOtp">ONE-TIME CODE</label><input id="emailRecoveryOtp" inputmode="numeric" maxlength="6" placeholder="6-digit code">
+          <button class="btn full" type="button" onclick="verifyEmailRecovery()">Verify and replace access code</button>
+          <div id="emailRecoveryResult" class="hidden" aria-live="polite"></div>
+        </div>
         <div class="connection-card" id="connectionStatus" aria-live="polite">
           <span class="connection-indicator checking"></span>
           <span class="connection-copy"><strong>Checking secure connection</strong><small>Connecting to the Muathime service…</small></span>
@@ -2429,6 +2438,11 @@ html[data-mf-theme="dark"] select option {
       const reason = event.reason;
       showClientFailure(reason && reason.message ? reason.message : String(reason || "Unhandled promise rejection"), reason && reason.stack ? reason.stack : "");
     });
+
+    function showEmailRecovery(){const p=$("emailRecoveryPane");if(p)p.classList.toggle("hidden");}
+    async function requestEmailRecovery(){try{const r=await callPublic("requestCodeRecovery",{email:$("emailRecoveryAddress").value.trim()});notify(r.message||"If the email is verified, a code has been sent.");}catch(e){notify(e.message,true);}}
+    async function verifyEmailRecovery(){try{const r=await callPublic("verifyCodeRecovery",{email:$("emailRecoveryAddress").value.trim(),otp:$("emailRecoveryOtp").value.trim()});const box=$("emailRecoveryResult");box.classList.remove("hidden");box.innerHTML='<strong>Your new personal access code</strong><div class="generated-code">'+escapeHtml(r.code)+'</div><p>'+escapeHtml(r.message||"Save this code securely.")+'</p><p class="tiny">'+(r.emailSent?"A copy was also sent to your email.":"Email delivery of the new code was unavailable; copy the code above now.")+'</p><button class="btn secondary full" onclick="copyRecoveryCode()">Copy new code</button>';window.recoveredAccessCode=r.code;}catch(e){notify(e.message,true);}}
+    async function copyRecoveryCode(){try{await navigator.clipboard.writeText(window.recoveredAccessCode||"");notify("New access code copied.");}catch(_){notify("Copy unavailable. Select and copy the code manually.");}}
 
     function showAuth(mode) {
       const loginMode = mode === "login";
@@ -4159,12 +4173,13 @@ function renderTeam() {
     }
     function renderMyCodes(){
       const c=state.myCodes||{};
-      return heading("My access code","Manage your own sign-in code. Existing codes are hidden because they are stored securely as hashes.")+
+      return heading("My access code","Manage your sign-in code and add a verified email for secure recovery.")+
         `<div class="panel"><h3>Your account</h3><div class="insight-row"><span class="muted">Name</span><strong>${escapeHtml(state.user.name)}</strong></div><div class="insight-row"><span class="muted">Role</span><strong>${escapeHtml(state.user.role)}</strong></div><div class="insight-row"><span class="muted">Organisation</span><strong>${escapeHtml(c.organisationName||state.organisation.name)}</strong></div>${state.user.role==="CEO"?`<div class="insight-row"><span class="muted">Organisation code</span><strong>${escapeHtml(c.organisationCode||"Unavailable")}</strong></div>`:""}
-          <p class="notice">Your personal access code cannot be recovered from its hash. Generate a replacement below; it will immediately replace your old code.</p>
-          <button class="btn full" onclick="rotateMyAccessCode()">Generate new personal access code</button>
-          <div id="myCodeResult" class="member-code-result hidden"></div></div>`;
+          <div class="panel-subsection"><h3>Email recovery</h3><p class="muted">${c.emailVerified?"Verified email: "+escapeHtml(c.email):"Add and verify an email address. It can be used to recover a forgotten access code."}</p><label for="myRecoveryEmail">EMAIL ADDRESS</label><input id="myRecoveryEmail" type="email" value="${escapeHtml(c.email||"")}" placeholder="you@example.com" autocomplete="email"><button class="btn secondary full" onclick="sendMyEmailVerification()">Send verification code</button><label for="myRecoveryOtp">VERIFICATION CODE</label><input id="myRecoveryOtp" inputmode="numeric" maxlength="6" placeholder="6-digit code"><button class="btn full" onclick="verifyMyEmailAddress()">Verify email address</button></div>
+          <p class="notice">Your current access code is never shown again. If you lose it, use your verified email to replace it.</p><button class="btn full" onclick="rotateMyAccessCode()">Generate new personal access code</button><div id="myCodeResult" class="member-code-result hidden"></div></div>`;
     }
+    async function sendMyEmailVerification(){try{const r=await callServer("saveMyEmail",{email:$("myRecoveryEmail").value.trim()});notify(r.message||"Verification code sent.");}catch(e){notify(e.message,true);}}
+    async function verifyMyEmailAddress(){try{await callServer("verifyMyEmail",{email:$("myRecoveryEmail").value.trim(),otp:$("myRecoveryOtp").value.trim()});notify("Email verified successfully.");state.myCodes=await callServer("myCodes");renderPage();}catch(e){notify(e.message,true);}}
     async function rotateMyAccessCode(){
       if(!confirm("Generate a new sign-in code? Your current personal code will stop working immediately."))return;
       try{const r=await callServer("rotateMyCode");const box=$("myCodeResult");box.classList.remove("hidden");box.innerHTML=`<strong>New personal access code — copy it now</strong><div class="generated-code" id="myNewCode">${escapeHtml(r.code)}</div><button class="btn secondary" onclick="copyMyNewCode()">Copy code</button><p class="tiny">For security, this code will not be shown again.</p>`;notify("New access code generated.");}
