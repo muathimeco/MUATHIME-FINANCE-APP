@@ -2936,7 +2936,7 @@ html[data-mf-theme="dark"] select option {
     }
     async function createCustomerDisplayUi(){
       if(state.customerDisplayBusy)return;state.customerDisplayBusy=true;
-      try{const r=await callServer('createCustomerDisplay');state.customerDisplayId=r.displayId;state.customerDisplayLink=location.origin+location.pathname+'?display=1';const box=$("customerDisplayConnectResult");box.classList.remove('hidden');box.innerHTML='<strong>Pairing code: <span style="font-size:24px;letter-spacing:4px">'+escapeHtml(r.pairCode)+'</span></strong><p>Open <a href="'+escapeHtml(state.customerDisplayLink)+'" target="_blank" rel="noopener">customer display</a> on the other device and enter this code.</p><p class="tiny">The code expires in 8 hours. The customer screen shows only the basket and amount due.</p><button class="btn secondary" onclick="copyCustomerDisplayLink()">Copy display link</button>';await syncCustomerDisplay();notify('Customer display pairing code created.');}
+      try{const r=await callServer('createCustomerDisplay');state.customerDisplayId=r.displayId;state.customerDisplayLink=location.origin+location.pathname+'?display=1';const box=$("customerDisplayConnectResult");box.classList.remove('hidden');box.innerHTML='<strong>Pairing code: <span style="font-size:24px;letter-spacing:4px">'+escapeHtml(r.pairCode)+'</span></strong><p>Open <a href="'+escapeHtml(state.customerDisplayLink)+'" target="_blank" rel="noopener">customer display</a> on the other device and enter this code.</p><p class="tiny">The pairing code expires in 5 minutes. The customer screen shows only the basket and amount due.</p><button class="btn secondary" onclick="copyCustomerDisplayLink()">Copy display link</button>';await syncCustomerDisplay();notify('Customer display pairing code created.');}
       catch(e){notify(e.message,true);}finally{state.customerDisplayBusy=false;}
     }
     async function copyCustomerDisplayLink(){try{await navigator.clipboard.writeText(state.customerDisplayLink);notify('Display link copied.');}catch(_){notify('Copy is unavailable. Use the link shown on screen.');}}
@@ -3483,6 +3483,7 @@ html[data-mf-theme="dark"] select option {
       if (method.indexOf(" + ") !== -1 && Math.abs(cashApplied + otherApplied - total) > 0.01) {
         $("changeText").textContent += " · Split must equal sale total.";
       }
+      syncCustomerDisplay();
     }
 
     async function submitSale() {
