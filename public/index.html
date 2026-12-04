@@ -3125,6 +3125,40 @@ html[data-mf-theme="dark"] #authentication .muted {
       showAuth("login");
     }
 
+
+    let muathimeInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", function(event) {
+      event.preventDefault();
+      muathimeInstallPrompt = event;
+    });
+    window.addEventListener("appinstalled", function() {
+      muathimeInstallPrompt = null;
+      if (typeof notify === "function") notify("Muathime Finance installed successfully.");
+    });
+
+    async function downloadApp() {
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
+        notify("Muathime Finance is already installed on this device.");
+        return;
+      }
+      if (muathimeInstallPrompt) {
+        muathimeInstallPrompt.prompt();
+        const choice = await muathimeInstallPrompt.userChoice;
+        muathimeInstallPrompt = null;
+        if (choice && choice.outcome === "accepted") notify("Muathime Finance installation started.");
+        return;
+      }
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (isIOS) {
+        alert("To install Muathime Finance on iPhone or iPad:\\n\\n1. Open this website in Safari.\\n2. Tap the Share button.\\n3. Choose Add to Home Screen.\\n4. Tap Add.");
+        return;
+      }
+      if (location.protocol !== "https:") {
+        alert("Installation requires the secure HTTPS website. Open https://muathimeco.github.io/MUATHIME-FINANCE-APP/");
+        return;
+      }
+      alert("To install Muathime Finance, open your browser menu and choose Install app or Add to Home screen. If the option is missing, reload the page and try again.");
+    }
     function buildNavigation() {
       // Keep the original direct navigation: every permitted section is visible without a More menu.
       const links = [
@@ -3139,7 +3173,8 @@ html[data-mf-theme="dark"] #authentication .muted {
         ["suppliers", "♧", "Suppliers & orders", state.permissions.manageInventory],
         ["codes", "▣", "My access code", true],
         ["activity", "◷", "My activity", true],
-        ["closing", "▤", "Daily closing", state.permissions.manageShifts]
+        ["closing", "▤", "Daily closing", state.permissions.manageShifts],
+        ["download", "⬇", "Download", true]
       ];
       $("navigation").innerHTML = links.filter(function(link){ return link[3]; }).map(function(link) {
         return `<button class="nav-button ${link[0] === state.currentPage ? "active" : ""}"
@@ -5045,6 +5080,7 @@ async function receivePurchaseOrderUi(id){
       window.hideCeoRecovery = hideCeoRecovery;
       window.loadDailyClose = loadDailyClose;
       window.navigate = navigate;
+      window.downloadApp = downloadApp;
       window.openMyShift = openMyShift;
       window.openSearchResult = openSearchResult;
       window.openAddDeviceSettings = openAddDeviceSettings;
