@@ -84,6 +84,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import re
+          import json
           source = Path("public/index.html").read_text(encoding="utf-8")
           required = [
               'function applyTheme(theme, persist)',
