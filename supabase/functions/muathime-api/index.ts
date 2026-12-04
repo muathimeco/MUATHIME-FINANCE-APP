@@ -212,7 +212,7 @@ async function revokePairedDevice_(ctx,d){
  if(!row)throw new Error('Device not found.');
  if(row.member_id!==ctx.memberId&&!permissionsFor_(ctx.role).manageTeam)throw new Error('You can only revoke your own devices unless you are authorised to manage the team.');
  if(row.access_mode==='dashboard')await sbPatch_('sessions','token_hash=eq.'+enc_(row.display_token_hash),{status:'REVOKED',ended_at:nowIso_()});
- await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId,{status:'CLOSED',pair_code:null,updated_at:nowIso_()});
+ await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId,{status:'CLOSED',pair_code:null,updated_at:nowIso_()});
  return {success:true};
 }
 async function updateCustomerDisplay_(ctx,d){
