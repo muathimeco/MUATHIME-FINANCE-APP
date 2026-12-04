@@ -2436,6 +2436,28 @@ html[data-mf-theme="dark"] #authentication .muted {
       color: var(--text) !important; -webkit-text-fill-color: var(--text) !important;
     }
 
+    /* Muathime usability, financial semantics and touch targets */
+    .metric-profit { border-color: rgba(22,145,88,.42) !important; background: linear-gradient(145deg,var(--surface),rgba(22,145,88,.10)) !important; }
+    .metric-profit .metric-value { color: #168653 !important; }
+    .metric-loss { border-color: rgba(205,55,55,.42) !important; background: linear-gradient(145deg,var(--surface),rgba(205,55,55,.10)) !important; }
+    .metric-loss .metric-value { color: #c93636 !important; }
+    body.dark .metric-profit .metric-value { color: #73dda7 !important; }
+    body.dark .metric-loss .metric-value { color: #ff8580 !important; }
+    .mf-install-compact { min-height:38px !important; padding:7px 12px !important; white-space:nowrap; font-size:12px !important; }
+    .offline-mode-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 16px; padding:12px 15px; border:1px solid #d18a31; border-radius:13px; background:#fff4df; color:#653b0b; font-size:13px; }
+    .offline-mode-banner strong { white-space:nowrap; }
+    body.dark .offline-mode-banner { background:#3b2c18; color:#ffe2ae; border-color:#a87937; }
+    .download-hero { display:flex; align-items:center; gap:22px; padding:26px; margin-bottom:16px; background:linear-gradient(130deg,var(--surface),var(--surface-soft)); }
+    .download-mark { display:grid; place-items:center; flex:0 0 76px; width:76px; height:76px; border-radius:22px; background:linear-gradient(145deg,#ffb96b,#d96820); color:#24150b; font-size:42px; font-weight:950; box-shadow:0 10px 25px rgba(190,91,26,.2); }
+    .download-hero h2 { margin:5px 0 8px; }
+    .download-instructions ol { padding-left:24px; }
+    .download-instructions li { padding:5px 0; }
+    button,.btn,.nav-button,input,select,textarea { touch-action:manipulation; }
+    button,.btn { min-height:42px; }
+    input,select,textarea { min-height:44px; }
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible { outline:3px solid var(--orange); outline-offset:3px; }
+    @media (hover:none) { .panel:hover,.metric:hover,.action-tile:hover,.btn:hover { transform:none !important; box-shadow:var(--shadow); } }
+    @media (max-width:650px) { .auth-topline { align-items:center; } .auth-topline .mf-install-compact { min-height:36px !important; } .app-header .header-actions { flex-wrap:wrap; } .offline-mode-banner { align-items:flex-start; flex-direction:column; gap:3px; } .download-hero { align-items:flex-start; flex-direction:column; padding:20px; } .download-mark { width:58px; height:58px; flex-basis:58px; font-size:32px; border-radius:17px; } }
 </style>
 <script>
 (function () {
@@ -2579,6 +2601,7 @@ html[data-mf-theme="dark"] #authentication .muted {
 
     const state = {
       token: "",
+      offlineMode: false,
       user: null,
       organisation: null,
       permissions: {},
@@ -2650,6 +2673,31 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     function storageRemove(key) {
       try { window.localStorage.removeItem(key); } catch (_) {}
+    }
+    function saveOfflineSnapshot() {
+      if (!state.token || storageGet("mf_token", "") !== state.token) return;
+      const snapshot = { savedAt: Date.now(), user: state.user, organisation: state.organisation, statistics: state.statistics || {}, dailySummary: state.dailySummary || null, products: Array.isArray(state.products) ? state.products : [], credits: Array.isArray(state.credits) ? state.credits : [], permissions: state.permissions || {} };
+      try { storageSet("mf_offline_snapshot", JSON.stringify(snapshot)); } catch (_) {}
+    }
+    function readOfflineSnapshot() {
+      try {
+        const snapshot = JSON.parse(storageGet("mf_offline_snapshot", "null"));
+        if (!snapshot || !snapshot.savedAt || Date.now() - Number(snapshot.savedAt) > 7 * 24 * 60 * 60 * 1000) return null;
+        if (!snapshot.user || !snapshot.organisation || !snapshot.permissions) return null;
+        return snapshot;
+      } catch (_) { return null; }
+    }
+    function openOfflineSnapshot() {
+      const snapshot = readOfflineSnapshot();
+      if (!snapshot || !storageGet("mf_token", "")) return false;
+      state.user = snapshot.user; state.organisation = snapshot.organisation; state.statistics = snapshot.statistics || {}; state.dailySummary = snapshot.dailySummary || null;
+      state.products = Array.isArray(snapshot.products) ? snapshot.products : []; state.credits = Array.isArray(snapshot.credits) ? snapshot.credits : []; state.permissions = snapshot.permissions || {};
+      state.offlineMode = true; state.currentPage = "overview";
+      $("authentication").classList.add("hidden"); $("application").classList.remove("hidden");
+      $("organisationLabel").textContent = state.organisation.name + " · " + state.organisation.category + " · OFFLINE VIEW";
+      buildNavigation(); renderPage(); refreshStockBadge(); refreshNotificationBadge();
+      notify("Offline mode: showing your last saved dashboard. Changes are disabled until you reconnect.", true);
+      return true;
     }
 
     function escapeHtml(value) {
@@ -2793,6 +2841,9 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
 
     async function callServer(action, payload) {
+      if (state.offlineMode || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+        throw new Error("You are offline. Muathime is showing saved information only. Reconnect before making or changing business records.");
+      }
       const response = await fetchApi_("https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api", {
         method: "POST",
         // text/plain is a CORS-safelisted content type. The function parses JSON
@@ -3031,6 +3082,15 @@ html[data-mf-theme="dark"] #authentication .muted {
       }
     }
     window.addEventListener("load", checkConnectionStatus);
+    window.addEventListener("online", function () {
+      if (state.offlineMode && state.token) {
+        notify("Connection restored. Reconnecting to your secure workspace…");
+        loadApplication().catch(function () { notify("Could not reconnect yet. Your saved offline view is still available after reload.", true); });
+      }
+    });
+    window.addEventListener("offline", function () {
+      if (state.token && !state.offlineMode) notify("Internet connection lost. New changes are paused until you reconnect.", true);
+    });
     async function signIn() {
       const code = $("loginCode").value.replace(/\s+/g, "").toUpperCase();
       const button = $("loginPane").querySelector("button.btn.full");
@@ -3064,6 +3124,7 @@ html[data-mf-theme="dark"] #authentication .muted {
         await loadApplication();
         if (loginAudio) loginAudio.ready.then(() => playLoginSound(loginAudio));
       } catch (error) {
+        if (typeof navigator !== "undefined" && navigator.onLine === false && openOfflineSnapshot()) return;
         notify(error && error.message ? error.message : "Sign-in failed. Please try again.", true);
       } finally {
         if (button) {
@@ -3094,6 +3155,8 @@ html[data-mf-theme="dark"] #authentication .muted {
         state.products = result.products || [];
         state.credits = result.credits || [];
         state.permissions = result.permissions || {};
+        state.offlineMode = false;
+        saveOfflineSnapshot();
 
         $("authentication").classList.add("hidden");
         $("application").classList.remove("hidden");
@@ -3108,6 +3171,7 @@ html[data-mf-theme="dark"] #authentication .muted {
         refreshStockBadge();
         refreshNotificationBadge();
       } catch (error) {
+        if (typeof navigator !== "undefined" && navigator.onLine === false && openOfflineSnapshot()) return;
         storageRemove("mf_token");
         state.token = "";
         state.user = null;
@@ -3539,7 +3603,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       try {
         if (!main) throw new Error("The dashboard container #mainContent is missing from index.html.");
         main.classList.remove("is-entering");
-        main.innerHTML = renderer();
+        main.innerHTML = (state.offlineMode ? '<div class="offline-mode-banner" role="status"><strong>Offline mode</strong><span>Last saved information only · changes are paused until internet returns</span></div>' : "") + renderer();
         requestAnimationFrame(function () { main.classList.add("is-entering"); });
       } catch (error) {
         showClientFailure(error && error.message ? error.message : error, error && error.stack ? error.stack : "");
@@ -5067,6 +5131,8 @@ async function receivePurchaseOrderUi(id){
           state.products = result.products || [];
           state.credits = result.credits || [];
           state.permissions = result.permissions || {};
+          state.offlineMode = false;
+          saveOfflineSnapshot();
           $("authentication").classList.add("hidden");
           $("application").classList.remove("hidden");
           $("organisationLabel").textContent =
@@ -5078,6 +5144,7 @@ async function receivePurchaseOrderUi(id){
           refreshNotificationBadge();
         })
         .catch(function () {
+          if (typeof navigator !== "undefined" && navigator.onLine === false && openOfflineSnapshot()) return;
           storageRemove("mf_token");
           state.token = "";
           $("application").classList.add("hidden");
