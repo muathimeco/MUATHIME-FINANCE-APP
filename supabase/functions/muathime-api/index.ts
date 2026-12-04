@@ -528,5 +528,14 @@ Deno.serve(async req=>{
   else if(body.action==="api")result=await api(body.token,body.apiAction,body.payload||{});
   else return apiResponse({error:"Unknown API action."},400,origin);
   return apiResponse(result,200,origin);
- }catch(error){const message=error instanceof Error?error.message:"Request failed.";const status=/session has expired|access code was not found|inactive|permission/i.test(message)?401:400;return apiResponse({error:message},status,origin);}
+ }catch(error){
+  const message=error instanceof Error?error.message:"Request failed.";
+  let status=400;
+  if(/too many|rate limit|wait 15 minutes|wait 30 seconds/i.test(message))status=429;
+  else if(/permission|not allowed|forbidden/i.test(message))status=403;
+  else if(/session has expired|access code was not found|inactive|unauthorized/i.test(message))status=401;
+  else if(/not found|does not exist/i.test(message))status=404;
+  else if(/already|cannot be received|duplicate|conflict|in use/i.test(message))status=409;
+  return apiResponse({error:message},status,origin);
+}
 });
