@@ -74,6 +74,30 @@ jobs:
             node --check "$script"
           done
 
+      - name: Enforce global theme visibility contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("public/index.html").read_text(encoding="utf-8")
+          required = [
+              'function applyTheme(theme, persist)',
+              'document.documentElement.dataset.mfTheme',
+              'document.body.dataset.mfTheme',
+              'html[data-mf-theme="dark"] body *',
+              'html[data-mf-theme="light"] body *',
+              'id="notificationButton"',
+              'id="themeButton"',
+              'id="signOutButton"',
+              'applyTheme(savedTheme, false)'
+          ]
+          missing = [item for item in required if item not in source]
+          if missing:
+              raise SystemExit("Theme visibility contract failed; missing: " + ", ".join(missing))
+          print("Global light/dark text rules and all top-bar control hooks are present.")
+          PY
+
       - name: Check Supabase API readiness and safe POST smoke test
         shell: bash
         run: |
