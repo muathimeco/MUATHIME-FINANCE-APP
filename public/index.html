@@ -2681,7 +2681,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       try { window.localStorage.removeItem(key); } catch (_) {}
     }
     function saveOfflineSnapshot() {
-      if (!state.token || storageGet("mf_token", "") !== state.token) return;
+      if (state.offlineMode || !state.token || storageGet("mf_token", "") !== state.token) return;
       const snapshot = { savedAt: Date.now(), user: state.user, organisation: state.organisation, statistics: state.statistics || {}, dailySummary: state.dailySummary || null, products: Array.isArray(state.products) ? state.products : [], credits: Array.isArray(state.credits) ? state.credits : [], permissions: state.permissions || {} };
       try { storageSet("mf_offline_snapshot", JSON.stringify(snapshot)); } catch (_) {}
     }
@@ -2848,7 +2848,7 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
 
     async function callServer(action, payload) {
-      if (state.offlineMode || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
         throw new Error("You are offline. Muathime is showing saved information only. Reconnect before making or changing business records.");
       }
       const response = await fetchApi_("https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api", {
