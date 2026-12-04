@@ -182,14 +182,14 @@ async function bootstrap_(ctx){
 
 /* Inventory */
 async function saveProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const name=cleanText_(d.name,120),sku=cleanText_(d.sku||'',50).toUpperCase(),qty=integer_(d.qty,'Stock quantity',0,100000000),cost=moneyNumber_(d.cost,'Unit cost'),price=moneyNumber_(d.price,'Retail price'),wholesale=d.wholesalePrice==null||d.wholesalePrice===''?0:moneyNumber_(d.wholesalePrice,'Wholesale price'),reorder=integer_(d.reorderAt,'Reorder threshold',0,100000000);if(!name||price<=0)throw new Error('Product name and a selling price greater than zero are required.');
+  const batchNo=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
+  if(expiryDate&&!validIsoDate_(expiryDate))throw new Error('Enter a real batch expiry date in YYYY-MM-DD format.');
   const id=d.id?String(d.id):Utilities.getUuid();let old=null;if(d.id)old=await sbOne_('products','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId);if(d.id&&!old)throw new Error('Product not found in this organisation.');
   if(sku){const dup=await sbOne_('products','select=id&organisation_id=eq.'+ctx.orgId+'&sku=eq.'+enc_(sku)+'&id=neq.'+id+'&limit=1');if(dup)throw new Error('That SKU is already in use.');}
   const row={organisation_id:ctx.orgId,product_name:name,sku:sku||null,category:cleanText_(d.category||'General',60),unit:cleanText_(d.unit||'unit',20),cost_price:cost,selling_price:price,wholesale_price:wholesale,quantity:qty,reorder_level:reorder,status:'ACTIVE',updated_at:nowIso_(),updated_by:ctx.memberId};
   let saved;if(old)saved=(await sbPatch_('products','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,row))[0];else{row.id=id;row.created_by=ctx.memberId;saved=(await sbInsert_('products',row))[0];}
   if(!old||Number(old.quantity)!==qty)await sbInsert_('inventory_movements',{organisation_id:ctx.orgId,product_id:id,member_id:ctx.memberId,movement_type:old?'adjustment':'purchase',quantity_change:old?qty-Number(old.quantity):qty,product_name:name,quantity_after:qty,notes:old?'Stock quantity updated':'Opening stock'});
-  const batchNo=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
   if(batchNo||expiryDate){
-    if(expiryDate&&!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate))throw new Error('Enter a valid batch expiry date.');
     const existingBatch=batchNo?await sbOne_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&product_id=eq.'+id+'&batch_number=eq.'+enc_(batchNo)+'&status=eq.ACTIVE&limit=1'):null;
     if(existingBatch)await sbPatch_('product_batches','id=eq.'+existingBatch.id+'&organisation_id=eq.'+ctx.orgId,{expiry_date:expiryDate||null,quantity:qty,updated_at:nowIso_()});
     else await sbInsert_('product_batches',{organisation_id:ctx.orgId,product_id:id,batch_number:batchNo||null,expiry_date:expiryDate||null,quantity:qty,created_by:ctx.memberId,status:'ACTIVE'});
@@ -336,33 +336,25 @@ async function saveSupplier_(ctx,d){
 }
 async function createPurchaseOrder_(ctx,d){
   requirePermission_(ctx,'manageInventory');
-  const supplierId=cleanText_(d.supplierId,80),productId=cleanText_(d.productId,80),qty=integer_(d.quantity,'Order quantity',1,10000000),unitCost=moneyNumber_(d.unitCost,'Unit cost');
-  const supplier=await sbOne_('suppliers','select=id&organisation_id=eq.'+ctx.orgId+'&id=eq.'+supplierId+'&status=eq.ACTIVE');
-  const product=await sbOne_('products','select=id,product_name&organisation_id=eq.'+ctx.orgId+'&id=eq.'+productId+'&status=eq.ACTIVE');
-  if(!supplier||!product)throw new Error('Choose a valid supplier and product.');
-  const orderNo='PO-'+Utilities.getUuid().replace(/-/g,'').slice(0,10).toUpperCase(),total=roundMoney_(qty*unitCost);
-  const order=(await sbInsert_('purchase_orders',{organisation_id:ctx.orgId,supplier_id:supplierId,order_number:orderNo,status:'ORDERED',total_amount:total,created_by:ctx.memberId,notes:cleanText_(d.notes||'',250)}))[0];
+  const supplierId=cleanText_(d.supplierId,80),productId=cleanText_(d.productId,80);
+  const qty=integer_(d.quantity,'Order quantity',1,10000000),unitCost=moneyNumber_(d.unitCost,'Unit cost');
   const batchNumber=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
-  if(expiryDate&&!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate))throw new Error('Enter a valid batch expiry date.');
-  await sbInsert_('purchase_order_items',{organisation_id:ctx.orgId,purchase_order_id:order.id,product_id:productId,quantity_ordered:qty,unit_cost:unitCost,quantity_received:0,batch_number:batchNumber||null,expiry_date:expiryDate||null});
-  await auditInsert_(ctx.orgId,ctx.memberId,'PURCHASE_ORDER_CREATED',{orderId:order.id,orderNumber:orderNo,product:product.product_name,quantity:qty,total:total});
+  if(expiryDate&&!validIsoDate_(expiryDate))throw new Error('Enter a real batch expiry date in YYYY-MM-DD format.');
+  await sbRpc_('mf_create_purchase_order',{
+    p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_supplier_id:supplierId,
+    p_product_id:productId,p_quantity:qty,p_unit_cost:unitCost,
+    p_batch_number:batchNumber||null,p_expiry_date:expiryDate||null,
+    p_notes:cleanText_(d.notes||'',250)
+  });
   return await listSuppliers_(ctx);
 }
 async function receivePurchaseOrder_(ctx,d){
   requirePermission_(ctx,'manageInventory');
-  const orderId=cleanText_(d.orderId,80),order=await sbOne_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&id=eq.'+orderId);
-  if(!order||order.status==='RECEIVED'||order.status==='CANCELLED')throw new Error('This purchase order cannot be received.');
-  const item=await sbOne_('purchase_order_items','select=*&organisation_id=eq.'+ctx.orgId+'&purchase_order_id=eq.'+orderId);
-  if(!item)throw new Error('Purchase order item not found.');
-  const product=await sbOne_('products','select=*&organisation_id=eq.'+ctx.orgId+'&id=eq.'+item.product_id);
-  if(!product)throw new Error('The ordered product no longer exists.');
-  const qty=Number(item.quantity_ordered),newQty=Number(product.quantity||0)+qty;
-  await sbPatch_('products','id=eq.'+product.id+'&organisation_id=eq.'+ctx.orgId,{quantity:newQty,cost_price:Number(item.unit_cost),updated_at:nowIso_(),updated_by:ctx.memberId});
-  await sbPatch_('purchase_order_items','id=eq.'+item.id+'&organisation_id=eq.'+ctx.orgId,{quantity_received:qty});
-  await sbPatch_('purchase_orders','id=eq.'+order.id+'&organisation_id=eq.'+ctx.orgId,{status:'RECEIVED',received_at:nowIso_(),received_by:ctx.memberId});
-  if(item.batch_number||item.expiry_date)await sbInsert_('product_batches',{organisation_id:ctx.orgId,product_id:product.id,batch_number:item.batch_number||null,expiry_date:item.expiry_date||null,quantity:qty,created_by:ctx.memberId,status:'ACTIVE'});
-  await sbInsert_('inventory_movements',{organisation_id:ctx.orgId,product_id:product.id,member_id:ctx.memberId,movement_type:'purchase',quantity_change:qty,product_name:product.product_name,quantity_after:newQty,notes:'Received '+order.order_number});
-  await auditInsert_(ctx.orgId,ctx.memberId,'PURCHASE_ORDER_RECEIVED',{orderId:order.id,orderNumber:order.order_number,quantity:qty});
+  const orderId=cleanText_(d.orderId,80);
+  if(!orderId)throw new Error('Choose a purchase order to receive.');
+  await sbRpc_('mf_receive_purchase_order',{
+    p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_order_id:orderId
+  });
   return {success:true,...(await listSuppliers_(ctx)),products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
 }
 
@@ -432,6 +424,11 @@ async function createUniqueCode_(prefix,length){const chars='ABCDEFGHJKLMNPQRSTU
 function cleanText_(v,max){return String(v==null?'':v).replace(/[<>\u0000-\u001f]/g,' ').trim().slice(0,max||500);}
 function moneyNumber_(v,label){const n=Number(v);if(!Number.isFinite(n)||n<0)throw new Error((label||'Amount')+' must be a valid non-negative number.');return roundMoney_(n);}
 function integer_(v,label,min,max){const n=Number(v);if(!Number.isInteger(n)||n<min||n>max)throw new Error((label||'Value')+' must be a whole number between '+min+' and '+max+'.');return n;}
+function validIsoDate_(value){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value||'')))return false;
+  const date=new Date(String(value)+'T00:00:00.000Z');
+  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===String(value);
+}
 function roundMoney_(n){return Math.round((Number(n)||0)*100)/100;}
 function nowIso_(){return new Date().toISOString();}
 function localDate_(){return Utilities.formatDate(new Date(),PropertiesService.getScriptProperties().getProperty('APP_TIME_ZONE')||MF.TIME_ZONE,'yyyy-MM-dd');}
