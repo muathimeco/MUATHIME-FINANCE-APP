@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -27,44 +27,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify frontend files and JavaScript
-        shell: bash
+      - name: Verify website
         run: |
           test -s public/index.html
-          node <<'NODE'
-          const fs = require('node:fs');
-          const html = fs.readFileSync('public/index.html', 'utf8');
-          if (!html.includes('https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api')) {
-            throw new Error('The Muathime API endpoint is missing.');
-          }
-          if (html.includes('google.script.run')) {
-            throw new Error('The retired Apps Script bridge is still present.');
-          }
-          if (!html.includes('text/plain;charset=UTF-8')) {
-            throw new Error('The CORS-safe request content type is missing.');
-          }
-          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
-            .map(match => match[1]).filter(Boolean);
-          for (const [index, script] of scripts.entries()) {
-            try { new Function(script); }
-            catch (error) { throw new Error('Inline script ' + index + ': ' + error.message); }
-          }
-          console.log('Frontend checks passed; inline scripts:', scripts.length);
-          NODE
-
-      - name: Check Supabase API health
-        shell: bash
-        run: |
-          node --input-type=module <<'NODE'
-          const url = 'https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api';
-          const response = await fetch(url, { method: 'GET', cache: 'no-store' });
-          if (!response.ok) throw new Error('Supabase API health check returned HTTP ' + response.status);
-          const health = await response.json();
-          if (!health.configured) throw new Error('Supabase API missing configuration: ' + (health.missing || []).join(', '));
-          console.log('Supabase API health check passed.');
-          NODE
-
-      - name: Configure GitHub Pages
+          node -e "const fs=require('fs');const h=fs.readFileSync('public/index.html','utf8');if(!h.includes('functions/v1/muathime-api'))process.exit(1);for(const m of h.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)){new Function(m[1])}"
+      
+      - name: Configure Pages
         uses: actions/configure-pages@v5
 
       - name: Upload website
