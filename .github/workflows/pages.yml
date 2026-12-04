@@ -73,6 +73,8 @@ jobs:
           for script in /tmp/muathime-inline-*.js; do
             node --check "$script"
           done
+          cp supabase/functions/muathime-api/index.ts /tmp/muathime-api.mjs
+          node --check /tmp/muathime-api.mjs
 
       - name: Enforce global theme visibility contract
         shell: bash
@@ -135,7 +137,27 @@ jobs:
           frontend_missing = [item for item in frontend_guards if item not in source]
           if frontend_missing:
               raise SystemExit("Duplicate-submission guard failed; missing: " + ", ".join(frontend_missing))
-          print("Role-based finance visibility and duplicate-safe request hooks are present.")
+          # Keep the key high-risk UI and request-order guarantees from regressing.
+          if 'id="addDeviceTopButton"' in source:
+              raise SystemExit("Add Device must remain inside Settings, not the dashboard header.")
+          if "Devices & access" not in source or 'state.currentPage="settings";buildNavigation();renderPage();' not in source:
+              raise SystemExit("Device management must remain available in Settings after pairing.")
+          if "The connected-device list could not refresh; use Refresh in Settings." not in source:
+              raise SystemExit("A successful device pairing must remain visible if its follow-up refresh fails.")
+          for handler in ["showEmailRecovery", "requestEmailRecovery", "verifyEmailRecovery", "copyRecoveryCode"]:
+              if source.count(f"function {handler}(") != 1 and source.count(f"async function {handler}(") != 1:
+                  raise SystemExit("Duplicate or missing email-recovery handler: " + handler)
+          sale_start = source.index("async function submitSale()")
+          phone_declaration = source.index("const savedCustomerPhone =", sale_start)
+          sale_payload = source.index("customerPhone: savedCustomerPhone", sale_start)
+          if phone_declaration > sale_payload:
+              raise SystemExit("Customer phone must be initialized before the sale request.")
+          frontend_actions = set(re.findall(r'callServer\\(\\s*["\\']([^"\\']+)["\\']', source))
+          backend_actions = set(re.findall(r'case\\s+["\\']([^"\\']+)["\\']\\s*:', api))
+          missing_actions = sorted(frontend_actions - backend_actions)
+          if missing_actions:
+              raise SystemExit("Frontend actions missing backend handlers: " + ", ".join(missing_actions))
+          print("Role privacy, idempotency, device placement, recovery handlers, sale initialization and API action coverage passed.")
           PY
 
       - name: Check Supabase API readiness and safe POST smoke test
