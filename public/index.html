@@ -2098,6 +2098,61 @@ body.dark .auth-card{background:#12242b!important;border-color:#29434a!important
     body.dark input::placeholder,
     body.dark textarea::placeholder { color: #ffffff !important; opacity: 1 !important; }
 
+  
+    /* MUATHIME GLOBAL TEXT VISIBILITY — HEADER + EVERY APP SCREEN
+       Apply theme colours to every visible text node, including header controls,
+       dynamically rendered panels, labels, table content and form controls. */
+    html body:not(.dark),
+    html body:not(.dark) #application,
+    html body:not(.dark) #application * {
+      color: #000000 !important;
+      -webkit-text-fill-color: #000000 !important;
+    }
+    html body.dark,
+    html body.dark #application,
+    html body.dark #application * {
+      color: #ffffff !important;
+      -webkit-text-fill-color: #ffffff !important;
+    }
+    html body:not(.dark) #application .app-header .header-actions button,
+    html body:not(.dark) #application .app-header .header-actions button *,
+    html body:not(.dark) #application .app-header .global-search input,
+    html body:not(.dark) #application .app-header .global-search input::placeholder,
+    html body:not(.dark) #application .app-header #organisationLabel {
+      color: #000000 !important;
+      -webkit-text-fill-color: #000000 !important;
+      opacity: 1 !important;
+    }
+    html body.dark #application .app-header .header-actions button,
+    html body.dark #application .app-header .header-actions button *,
+    html body.dark #application .app-header .global-search input,
+    html body.dark #application .app-header .global-search input::placeholder,
+    html body.dark #application .app-header #organisationLabel {
+      color: #ffffff !important;
+      -webkit-text-fill-color: #ffffff !important;
+      opacity: 1 !important;
+    }
+    html body:not(.dark) #application .notification-panel *,
+    html body:not(.dark) #application .search-results *,
+    html body:not(.dark) #application .panel *,
+    html body:not(.dark) #application .content * {
+      color: #000000 !important;
+      -webkit-text-fill-color: #000000 !important;
+    }
+    html body.dark #application .notification-panel *,
+    html body.dark #application .search-results *,
+    html body.dark #application .panel *,
+    html body.dark #application .content * {
+      color: #ffffff !important;
+      -webkit-text-fill-color: #ffffff !important;
+    }
+    html body:not(.dark) #application input::placeholder,
+    html body:not(.dark) #application textarea::placeholder { color:#000000 !important; -webkit-text-fill-color:#000000 !important; opacity:1 !important; }
+    html body.dark #application input::placeholder,
+    html body.dark #application textarea::placeholder { color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; opacity:1 !important; }
+    /* Keep status badges legible while retaining their coloured backgrounds. */
+    #application .notification-dot { background:var(--danger) !important; }
+
   </style>
 <script>
 (function () {
