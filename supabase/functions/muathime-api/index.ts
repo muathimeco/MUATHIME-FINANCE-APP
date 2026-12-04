@@ -200,19 +200,23 @@ async function createPairedDevice_(ctx,d){
  return {success:true,deviceId:row.id,pairCode:pairCode,accessMode:accessMode,deviceName:deviceName,deviceType:deviceType,expiresAt:row.expires_at,pairCodeExpiresAt:row.pair_code_expires_at};
 }
 async function listPairedDevices_(ctx){
- const rows=await sbSelect_('customer_displays','select=id,device_name,device_type,access_mode,status,expires_at,created_at,paired_at,pair_code,pair_code_expires_at&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&order=created_at.desc&limit=100');
- return {success:true,devices:rows.map(r=>({id:r.id,name:r.device_name||'Customer display',type:r.device_type||'monitor',accessMode:r.access_mode||'display',status:r.status,expiresAt:r.expires_at,createdAt:r.created_at,pairedAt:r.paired_at,pairingPending:Boolean(r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()>Date.now()),pairingExpired:Boolean(r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()<=Date.now())}))};
+ const rows=await sbSelect_('customer_displays','select=id,member_id,device_name,device_type,access_mode,status,expires_at,created_at,paired_at,pair_code,pair_code_expires_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=200');
+ const visible=rows.filter(r=>(r.access_mode||'display')==='display'||r.member_id===ctx.memberId);
+ const members=await sbSelect_('members','select=id,full_name&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&limit=500');
+ const names={};members.forEach(m=>{names[m.id]=m.full_name;});
+ return {success:true,devices:visible.map(r=>({id:r.id,name:r.device_name||'Customer display',type:r.device_type||'monitor',accessMode:r.access_mode||'display',status:r.status,expiresAt:r.expires_at,createdAt:r.created_at,pairedAt:r.paired_at,ownerName:names[r.member_id]||'Former team member',canRevoke:r.member_id===ctx.memberId||permissionsFor_(ctx.role).manageTeam,pairingPending:Boolean(r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()>Date.now()),pairingExpired:Boolean(r.pair_code&&r.pair_code_expires_at&&new Date(r.pair_code_expires_at).getTime()<=Date.now())}))};
 }
 async function revokePairedDevice_(ctx,d){
  const id=cleanText_(d.deviceId,80);
- const row=await sbOne_('customer_displays','select=id,display_token_hash,access_mode&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&id=eq.'+enc_(id)+'&limit=1');
+ const row=await sbOne_('customer_displays','select=id,member_id,display_token_hash,access_mode&organisation_id=eq.'+ctx.orgId+'&id=eq.'+enc_(id)+'&limit=1');
  if(!row)throw new Error('Device not found.');
+ if(row.member_id!==ctx.memberId&&!permissionsFor_(ctx.role).manageTeam)throw new Error('You can only revoke your own devices unless you are authorised to manage the team.');
  if(row.access_mode==='dashboard')await sbPatch_('sessions','token_hash=eq.'+enc_(row.display_token_hash),{status:'REVOKED',ended_at:nowIso_()});
  await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId,{status:'CLOSED',pair_code:null,updated_at:nowIso_()});
  return {success:true};
 }
 async function updateCustomerDisplay_(ctx,d){
- requirePermission_(ctx,'makeSales');const id=cleanText_(d.displayId,80),row=await sbOne_('customer_displays','select=id&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&id=eq.'+enc_(id)+'&access_mode=eq.display&status=eq.ACTIVE');if(!row)return {success:false,closed:true};
+ requirePermission_(ctx,'makeSales');const id=cleanText_(d.displayId,80),row=await sbOne_('customer_displays','select=id&organisation_id=eq.'+ctx.orgId+'&id=eq.'+enc_(id)+'&access_mode=eq.display&status=eq.ACTIVE');if(!row)return {success:false,closed:true};
  const items=(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>({name:cleanText_(x.name,100),qty:integer_(x.qty,'Quantity',1,1000000),price:moneyNumber_(x.price,'Price')}));
  const total=roundMoney_(items.reduce((s,x)=>s+x.qty*x.price,0)),show=Boolean(d.showPaymentDetails),payments=show&&Array.isArray(d.payments)?d.payments.slice(0,5).map(x=>({method:cleanText_(x.method,30),amount:moneyNumber_(x.amount,'Payment amount')})):[];
  await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId,{display_data:{items,total,showPaymentDetails:show,payments},updated_at:nowIso_()});return {success:true,total};
