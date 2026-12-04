@@ -2506,15 +2506,6 @@ html[data-mf-theme="dark"] #authentication .muted {
           <button class="btn full" type="button" onclick="verifyEmailRecovery()">Verify and replace access code</button>
           <div id="emailRecoveryResult" class="hidden" aria-live="polite"></div>
         </div>
-        <button class="recovery-link" type="button" onclick="showEmailRecovery()">Forgot your access code? Recover by email</button>
-        <div id="emailRecoveryPane" class="hidden recovery-panel">
-          <h3>Recover personal access code</h3><p class="muted">Enter the verified email saved on your account. A one-time code will be sent to you.</p>
-          <label for="emailRecoveryAddress">VERIFIED EMAIL</label><input id="emailRecoveryAddress" type="email" placeholder="you@example.com" autocomplete="email">
-          <button class="btn full" type="button" onclick="requestEmailRecovery()">Send one-time code</button>
-          <label for="emailRecoveryOtp">ONE-TIME CODE</label><input id="emailRecoveryOtp" inputmode="numeric" maxlength="6" placeholder="6-digit code">
-          <button class="btn full" type="button" onclick="verifyEmailRecovery()">Verify and replace access code</button>
-          <div id="emailRecoveryResult" class="hidden" aria-live="polite"></div>
-        </div>
         <button class="recovery-link" type="button" onclick="location.href=location.pathname+'?display=1'">Optional: use this device as customer display</button>
         <div class="connection-card" id="connectionStatus" aria-live="polite">
           <span class="connection-indicator checking"></span>
