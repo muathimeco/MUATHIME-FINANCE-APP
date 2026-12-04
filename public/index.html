@@ -2703,7 +2703,7 @@ html[data-mf-theme="dark"] select option {
         state.organisation = result.organisation;
 
         if ($("rememberMe").checked) {
-          storageSet("mf_token", state.token);
+          if (!storageSet("mf_token", state.token)) notify("Your browser blocked Remember Me. You can still sign in, but may need to enter your code again next visit.");
         } else {
           storageRemove("mf_token");
         }
