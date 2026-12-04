@@ -463,7 +463,7 @@ Deno.serve(async req=>{
  try{const body=await req.json();let result;
   if(body.action==="registerOrganisation")result=await registerOrganisation(body.payload||{});
   else if(body.action==="recoverCeoCode")result=await recoverCeoCode(body.payload||{});
-  else if(body.action==="loginWithCode")result=await loginWithCode(body.payload);
+  else if(body.action==="loginWithCode"){const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")||("code:"+String(body.payload||"").slice(0,100));result=await loginWithCode(body.payload,clientIp);}
   else if(body.action==="api")result=await api(body.token,body.apiAction,body.payload||{});
   else return apiResponse({error:"Unknown API action."},400,origin);
   return apiResponse(result,200,origin);
