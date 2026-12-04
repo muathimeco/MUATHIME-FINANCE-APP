@@ -2299,6 +2299,8 @@ html[data-mf-theme="dark"] select option {
       expenseAttempt: null,
       repaymentBusy: {},
       repaymentAttempts: {},
+      creditAccountBusy: false,
+      creditAccountAttempt: null,
       purchaseOrderBusy: false,
       purchaseOrderAttempt: null,
       productSaving: false,
@@ -3816,21 +3818,37 @@ function renderCredits() {
           <div><label>Customer name</label><input id="creditName" placeholder="Customer full name"></div>
           <div><label>Phone</label><input id="creditPhone" placeholder="Optional phone number"></div>
           <div><label>Credit limit</label><input id="creditLimit" type="number" min="0" step=".01" value="0"></div>
-        </div><button class="btn full" onclick="createCreditAccount()">Create account</button></div>
+        </div><button id="createCreditAccountButton" class="btn full" onclick="createCreditAccount()">Create account</button></div>
         <div class="panel"><h3>Customer balances</h3><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Limit</th><th>Balance due</th><th>Purchases / time</th><th>Repayment</th><th>Action</th></tr></thead><tbody>${rows || `<tr><td colspan="7" class="empty">No credit accounts yet.</td></tr>`}</tbody></table></div></div>`;
     }
 
     async function createCreditAccount() {
-      const customerName = $("creditName").value.trim();
-      if (!customerName) { notify("Enter the customer's name.", true); return; }
-      try {
-        state.credits = await callServer("saveCreditAccount", { customerName: customerName, phone: $("creditPhone").value, creditLimit: Number($("creditLimit").value || 0) }).then(function(r){return r.credits || [];});
-        notify("Credit account created.");
+      if(state.creditAccountBusy)return;
+      const customerName=$("creditName").value.trim();
+      if(!customerName){notify("Enter the customer's name.",true);return;}
+      const payload={customerName:customerName,phone:$("creditPhone").value,creditLimit:Number($("creditLimit").value||0)};
+      const fingerprint=JSON.stringify(payload);
+      if(!state.creditAccountAttempt||state.creditAccountAttempt.fingerprint!==fingerprint){
+        const id=window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
+        state.creditAccountAttempt={fingerprint:fingerprint,clientTxId:"CREDIT-"+id};
+      }
+      state.creditAccountBusy=true;
+      const button=$("createCreditAccountButton");
+      if(button){button.disabled=true;button.textContent="Creating account…";}
+      try{
+        const result=await callServer("saveCreditAccount",Object.assign({},payload,{clientTxId:state.creditAccountAttempt.clientTxId}));
+        state.credits=result.credits||[];
+        state.creditAccountAttempt=null;
+        notify(result.duplicate?"This credit account was already saved; no duplicate was created.":"Credit account created.");
         renderPage();
-      } catch (error) { notify(error.message, true); }
+      }catch(error){notify(error.message,true);}
+      finally{
+        state.creditAccountBusy=false;
+        if(button&&button.isConnected){button.disabled=false;button.textContent="Create account";}
+      }
     }
 
-    async function repayCreditAccount(id) {
+async function repayCreditAccount(id) {
       if (state.repaymentBusy[id]) return;
       const amount = Number($("repay-" + id).value);
       if (!Number.isFinite(amount) || amount <= 0) { notify("Enter a valid repayment amount.", true); return; }
