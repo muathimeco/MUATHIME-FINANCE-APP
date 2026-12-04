@@ -2180,6 +2180,9 @@ html[data-mf-theme="dark"] select option {
     .customer-display-payments h3{font-size:15px;letter-spacing:.1em}
     .customer-display-footer{margin-top:36px;color:#8b8175;font-size:13px;letter-spacing:.08em}
 
+    .customer-display-page,.customer-display-page *{color:#171717!important}
+    .customer-display-page .customer-display-brand span,.customer-display-page .customer-display-item small,.customer-display-page .customer-display-footer{color:#777!important}
+    .customer-display-page .muted{color:#6c665f!important}
 </style>
 <script>
 (function () {
@@ -2225,7 +2228,7 @@ html[data-mf-theme="dark"] select option {
         <button id="registerTab" class="tab" type="button" onclick="showAuth('register')">Create workspace</button>
       </div>
       <div id="loginPane">
-        <div class="form-heading"><div class="eyebrow light-eyebrow">WELCOME BACK</div><h2>Your business,<br>right where you left it.</h2><p class="muted">Enter your personal access code to continue.</p></div>
+        <div class="form-heading"><div class="eyebrow light-eyebrow">WELCOME BACK</div><h2>Your business,<br>right where you left it.</h2><p class="muted">Choose this device mode: sign in below for <strong>INPUT — Staff dashboard</strong>, or select <strong>OUTPUT — Customer display</strong> further down.</p></div>
         <label for="loginCode">PERSONAL ACCESS CODE</label>
         <input id="loginCode" class="code-input" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" autocorrect="off" placeholder="CEO-XXXXXXXXXX" autocomplete="current-password" aria-describedby="loginCodeHelp" onkeydown="if(event.key==='Enter') signIn()">
         <p id="loginCodeHelp" class="tiny">Use the code assigned to you by your organisation.</p>
