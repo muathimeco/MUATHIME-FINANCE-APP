@@ -37,7 +37,7 @@ self.addEventListener("fetch", event => {
         if (!response || !response.ok) return response;
         const copy = response.clone();
         return caches.open(CACHE_NAME)
-          .then(cache => cache.put("./index.html", copy))
+          .then(cache => cache.put("./index.html", copy).catch(() => {}))
           .then(() => response);
       }).catch(() => caches.match("./index.html"))
     );
@@ -57,7 +57,7 @@ self.addEventListener("fetch", event => {
           if (!response || !response.ok) return response;
           const copy = response.clone();
           return caches.open(CACHE_NAME)
-            .then(cache => cache.put(request, copy))
+            .then(cache => cache.put(request, copy).catch(() => {}))
             .then(() => response);
         });
       })
