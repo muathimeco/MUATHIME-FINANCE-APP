@@ -2331,6 +2331,20 @@ html[data-mf-theme="dark"] select option {
       return document.getElementById(id);
     };
 
+    // Browser storage can be blocked in private mode or restricted environments.
+    // Storage failures must not prevent sign-in or normal app use.
+    function storageGet(key, fallback) {
+      try { const value = window.localStorage.getItem(key); return value === null ? fallback : value; }
+      catch (_) { return fallback; }
+    }
+    function storageSet(key, value) {
+      try { window.localStorage.setItem(key, value); return true; }
+      catch (_) { return false; }
+    }
+    function storageRemove(key) {
+      try { window.localStorage.removeItem(key); } catch (_) {}
+    }
+
     function escapeHtml(value) {
       return String(value === undefined || value === null ? "" : value)
         .replace(/[&<>"']/g, function (character) {
@@ -2413,7 +2427,7 @@ html[data-mf-theme="dark"] select option {
       document.body.dataset.mfTheme = dark ? "dark" : "light";
       document.documentElement.dataset.mfTheme = dark ? "dark" : "light";
       if (persist !== false) {
-        try { localStorage.setItem("mf_theme", dark ? "dark" : "light"); } catch (error) {}
+        storageSet("mf_theme", dark ? "dark" : "light");
       }
     }
 
@@ -2422,7 +2436,7 @@ html[data-mf-theme="dark"] select option {
     }
 
     let savedTheme = "light";
-    try { savedTheme = localStorage.getItem("mf_theme") === "dark" ? "dark" : "light"; } catch (error) {}
+    savedTheme = storageGet("mf_theme", "light") === "dark" ? "dark" : "light";
     applyTheme(savedTheme, false);
 
     async function callServer(action, payload) {
@@ -2689,9 +2703,9 @@ html[data-mf-theme="dark"] select option {
         state.organisation = result.organisation;
 
         if ($("rememberMe").checked) {
-          localStorage.setItem("mf_token", state.token);
+          storageSet("mf_token", state.token);
         } else {
-          localStorage.removeItem("mf_token");
+          storageRemove("mf_token");
         }
 
         await loadApplication();
@@ -2735,7 +2749,7 @@ html[data-mf-theme="dark"] select option {
         refreshStockBadge();
         refreshNotificationBadge();
       } catch (error) {
-        localStorage.removeItem("mf_token");
+        storageRemove("mf_token");
         state.token = "";
         state.user = null;
         state.organisation = null;
@@ -2752,7 +2766,7 @@ html[data-mf-theme="dark"] select option {
       stopCameraScanner();
       callServer("logout").catch(function () {});
       state.token = "";
-      localStorage.removeItem("mf_token");
+      storageRemove("mf_token");
       $("application").classList.add("hidden");
       $("authentication").classList.remove("hidden");
       showAuth("login");
@@ -2913,7 +2927,7 @@ html[data-mf-theme="dark"] select option {
     }
     function getReadNotificationIds(){
       try {
-        const saved = JSON.parse(localStorage.getItem(notificationStorageKey()) || "[]");
+        const saved = JSON.parse(storageGet(notificationStorageKey(), "[]"));
         return new Set(Array.isArray(saved) ? saved : []);
       } catch (error) { return new Set(); }
     }
@@ -2923,7 +2937,7 @@ html[data-mf-theme="dark"] select option {
     function markNotificationsRead(notes){
       const read = getReadNotificationIds();
       (notes || buildNotifications()).forEach(function(note){ read.add(notificationIdentity(note)); });
-      try { localStorage.setItem(notificationStorageKey(), JSON.stringify(Array.from(read))); } catch (error) {}
+      storageSet(notificationStorageKey(), JSON.stringify(Array.from(read)));
       refreshNotificationBadge();
     }
     function toggleNotifications(){
@@ -4251,7 +4265,7 @@ async function receivePurchaseOrderUi(id){
     })();
 
     // Restore only a session the user explicitly asked the browser to remember.
-    const rememberedToken = localStorage.getItem("mf_token");
+    const rememberedToken = storageGet("mf_token", "");
     if (rememberedToken) {
       state.token = rememberedToken;
       callServer("bootstrap")
@@ -4274,7 +4288,7 @@ async function receivePurchaseOrderUi(id){
           refreshNotificationBadge();
         })
         .catch(function () {
-          localStorage.removeItem("mf_token");
+          storageRemove("mf_token");
           state.token = "";
           $("application").classList.add("hidden");
           $("authentication").classList.remove("hidden");
