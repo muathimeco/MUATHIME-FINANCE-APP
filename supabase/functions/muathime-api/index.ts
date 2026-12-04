@@ -54,21 +54,29 @@ function doGet(){return HtmlService.createHtmlOutputFromFile(MF.HTML_FILE).setTi
 function include(filename){if(!/^[A-Za-z0-9_-]+$/.test(String(filename||'')))throw new Error('Invalid partial name.');return HtmlService.createHtmlOutputFromFile(filename).getContent();}
 
 /* Public methods called by the browser */
-async function registerOrganisation(payload){
-  payload=payload||{};const name=cleanText_(payload.name,100),ceoName=cleanText_(payload.ceoName,100),category=cleanText_(payload.category,30),currency=cleanText_(payload.currency||'KES',8).toUpperCase(),ownerEmail=cleanText_(payload.ownerEmail||'',150);
+async function registerOrganisation(payload,clientIp){
+  payload=payload||{};
+  const name=cleanText_(payload.name,100),ceoName=cleanText_(payload.ceoName,100);
+  const category=cleanText_(payload.category,30),currency=cleanText_(payload.currency||'KES',8).toUpperCase();
+  const ownerEmail=cleanText_(payload.ownerEmail||'',150);
   if(!name||!ceoName)throw new Error('Organisation name and CEO name are required.');
   if(['Business','Company'].indexOf(category)<0)throw new Error('Choose Business or Company.');
   if(!/^[A-Z]{3,8}$/.test(currency))throw new Error('Enter a valid currency code.');
-  const lock=LockService.getScriptLock();lock.waitLock(30000);
-  try{
-    const orgId=Utilities.getUuid(),ceoId=Utilities.getUuid(),orgCode=await createUniqueCode_(category==='Business'?'BIZ':'COM',10),ceoCode=await createUniqueCode_('CEO',10),now=nowIso_();
-    const org=(await sbInsert_('organisations',{id:orgId,organisation_name:name,organisation_code:orgCode,category:category.toLowerCase(),status:'ACTIVE',currency:currency,owner_email:ownerEmail,created_at:now,updated_at:now}))[0];
-    const member=(await sbInsert_('members',{id:ceoId,organisation_id:orgId,full_name:ceoName,member_code:hashSecret_(ceoCode),password_hash:hashSecret_(ceoCode),role:'ceo',status:'ACTIVE',created_at:now}))[0];
-    await sbInsert_('access_codes',{code_hash:hashSecret_(orgCode),organisation_id:orgId,member_id:null,code_kind:'ORGANISATION',status:'ACTIVE'});
-    await sbInsert_('access_codes',{code_hash:hashSecret_(ceoCode),organisation_id:orgId,member_id:ceoId,code_kind:'MEMBER',status:'ACTIVE'});
-    await auditInsert_(orgId,ceoId,'ORGANISATION_CREATED',{name:name,category:category});
-    return {success:true,organisationId:org.id,organisationName:name,organisationCode:orgCode,ceoCode:ceoCode,message:'Workspace created. Save your CEO access code securely.'};
-  }finally{lock.releaseLock();}
+
+  const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
+  const allowed=await consumeRateLimit_('MF_REGISTER_IP_'+hashSecret_(ip).slice(0,40),5,900);
+  if(!allowed)throw new Error('Too many workspace registrations from this network. Wait 15 minutes and try again.');
+
+  const orgId=Utilities.getUuid(),ceoId=Utilities.getUuid();
+  const orgCode=await createUniqueCode_(category==='Business'?'BIZ':'COM',10);
+  const ceoCode=await createUniqueCode_('CEO',10);
+  await sbRpc_('mf_register_organisation',{
+    p_organisation_id:orgId,p_ceo_id:ceoId,p_name:name,p_ceo_name:ceoName,
+    p_category:category.toLowerCase(),p_currency:currency,p_owner_email:ownerEmail,
+    p_organisation_code:orgCode,p_organisation_code_hash:hashSecret_(orgCode),
+    p_ceo_code_hash:hashSecret_(ceoCode)
+  });
+  return {success:true,organisationId:orgId,organisationName:name,organisationCode:orgCode,ceoCode:ceoCode,message:'Workspace created. Save your CEO access code securely.'};
 }
 
 async function recoverCeoCode(payload){
@@ -78,21 +86,18 @@ async function recoverCeoCode(payload){
   if(!orgCode||!ceoName)throw new Error('Enter your organisation code and the CEO name used during registration.');
 
   // Slow repeated guesses for a given organisation code.
-  const cache=CacheService.getScriptCache();
   const throttleKey='MF_CEO_RECOVERY_'+hashSecret_(orgCode).slice(0,40);
-  const attempts=Number(await cache.get(throttleKey)||0);
-  if(attempts>=5)throw new Error('Too many recovery attempts. Wait 15 minutes and try again.');
+  if(!await consumeRateLimit_(throttleKey,5,900))throw new Error('Too many recovery attempts. Wait 15 minutes and try again.');
 
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
     const orgCodeHash=hashSecret_(orgCode);
     const access=await sbOne_('access_codes','select=*&code_hash=eq.'+enc_(orgCodeHash)+'&code_kind=eq.ORGANISATION&status=eq.ACTIVE&limit=1');
-    if(!access){await cache.put(throttleKey,String(attempts+1),900);throw new Error('The organisation code or CEO details do not match. Check them and try again.');}
+    if(!access)throw new Error('The organisation code or CEO details do not match. Check them and try again.');
     const org=await sbOne_('organisations','select=*&id=eq.'+access.organisation_id+'&status=eq.ACTIVE');
-    if(!org){await cache.put(throttleKey,String(attempts+1),900);throw new Error('The organisation code or CEO details do not match. Check them and try again.');}
+    if(!org)throw new Error('The organisation code or CEO details do not match. Check them and try again.');
     const ceo=await sbOne_('members','select=*&organisation_id=eq.'+org.id+'&role=eq.ceo&status=eq.ACTIVE&limit=1');
     if(!ceo||String(ceo.full_name||'').replace(/\s+/g,' ').trim().toLowerCase()!==ceoName){
-      await cache.put(throttleKey,String(attempts+1),900);
       throw new Error('The organisation code or CEO details do not match. Check them and try again.');
     }
 
@@ -103,39 +108,30 @@ async function recoverCeoCode(payload){
     await sbPatch_('access_codes','organisation_id=eq.'+org.id+'&member_id=eq.'+ceo.id+'&code_kind=eq.MEMBER&status=eq.ACTIVE&code_hash=neq.'+enc_(newHash),{status:'REVOKED'});
     await sbPatch_('sessions','organisation_id=eq.'+org.id+'&member_id=eq.'+ceo.id+'&status=eq.ACTIVE',{status:'REVOKED',ended_at:now});
     await auditInsert_(org.id,ceo.id,'CEO_ACCESS_CODE_RECOVERED',{recoveredAt:now});
-    await cache.remove(throttleKey);
     return {success:true,ceoCode:newCode,message:'A new CEO access code has been generated. Save it securely; it will only be shown once.'};
   }finally{lock.releaseLock();}
 }
 
 async function loginWithCode(code, clientIp){
-  const cache=CacheService.getScriptCache();
   const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
   const throttleKey='MF_LOGIN_IP_'+hashSecret_(ip).slice(0,40);
-  const attempts=Number(await cache.get(throttleKey)||0);
-  if(attempts>=30)throw new Error('Too many sign-in attempts from this network. Wait 15 minutes and try again.');
-  try{
-    // Accept pasted codes with accidental spaces or line breaks, but preserve the code's hyphen.
-    code=cleanText_(code,100).replace(/\s+/g,'').toUpperCase();
-    if(!code)throw new Error('Enter your personal CEO or employee access code.');
-    const h=hashSecret_(code);
-    const indexes=await sbSelect_('access_codes','select=*&code_hash=eq.'+enc_(h)+'&status=eq.ACTIVE&limit=1');
-    const ix=indexes[0];
-    if(ix && ix.code_kind==='ORGANISATION')throw new Error('That is your organisation code. Sign in with your personal CEO code, which was generated when the organisation was registered.');
-    if(!ix||ix.code_kind!=='MEMBER'||!ix.member_id)throw new Error('This personal access code was not found or has been revoked. Check the CEO/employee code and try again.');
-    const org=await sbOne_('organisations','select=*&id=eq.'+ix.organisation_id+'&status=eq.ACTIVE');
-    if(!org)throw new Error('This organisation is inactive.');
-    const member=await sbOne_('members','select=*&id=eq.'+ix.member_id+'&organisation_id=eq.'+org.id+'&status=eq.ACTIVE');
-    if(!member||member.password_hash!==h)throw new Error('This employee access code is inactive.');
-    const token=randomToken_(),expires=Date.now()+MF.SESSION_HOURS*3600000;
-    await sbInsert_('sessions',{token_hash:hashSecret_(token),organisation_id:org.id,member_id:member.id,status:'ACTIVE',expires_at:new Date(expires).toISOString()});
-    await sbPatch_('members','id=eq.'+member.id+'&organisation_id=eq.'+org.id,{last_login_at:nowIso_()});
-    await cache.remove(throttleKey);
-    return {token:token,expiresAt:expires,user:{id:member.id,name:member.full_name,role:roleOut_(member.role)},organisation:publicOrg_(org)};
-  }catch(error){
-    await cache.put(throttleKey,String(attempts+1),900);
-    throw error;
-  }
+  if(!await consumeRateLimit_(throttleKey,30,900))throw new Error('Too many sign-in attempts from this network. Wait 15 minutes and try again.');
+  // Accept pasted codes with accidental spaces or line breaks, but preserve the code's hyphen.
+  code=cleanText_(code,100).replace(/\\s+/g,'').toUpperCase();
+  if(!code)throw new Error('Enter your personal CEO or employee access code.');
+  const h=hashSecret_(code);
+  const indexes=await sbSelect_('access_codes','select=*&code_hash=eq.'+enc_(h)+'&status=eq.ACTIVE&limit=1');
+  const ix=indexes[0];
+  if(ix && ix.code_kind==='ORGANISATION')throw new Error('That is your organisation code. Sign in with your personal CEO code, which was generated when the organisation was registered.');
+  if(!ix||ix.code_kind!=='MEMBER'||!ix.member_id)throw new Error('This personal access code was not found or has been revoked. Check the CEO/employee code and try again.');
+  const org=await sbOne_('organisations','select=*&id=eq.'+ix.organisation_id+'&status=eq.ACTIVE');
+  if(!org)throw new Error('This organisation is inactive.');
+  const member=await sbOne_('members','select=*&id=eq.'+ix.member_id+'&organisation_id=eq.'+org.id+'&status=eq.ACTIVE');
+  if(!member||member.password_hash!==h)throw new Error('This employee access code is inactive.');
+  const token=randomToken_(),expires=Date.now()+MF.SESSION_HOURS*3600000;
+  await sbInsert_('sessions',{token_hash:hashSecret_(token),organisation_id:org.id,member_id:member.id,status:'ACTIVE',expires_at:new Date(expires).toISOString()});
+  await sbPatch_('members','id=eq.'+member.id+'&organisation_id=eq.'+org.id,{last_login_at:nowIso_()});
+  return {token:token,expiresAt:expires,user:{id:member.id,name:member.full_name,role:roleOut_(member.role)},organisation:publicOrg_(org)};
 }
 async function api(sessionToken,action,payload){
   payload=payload||{};action=cleanText_(action,50);const ctx=await requireSession_(sessionToken);
@@ -461,6 +457,11 @@ async function createUniqueCode_(prefix,length){const chars='ABCDEFGHJKLMNPQRSTU
 function cleanText_(v,max){return String(v==null?'':v).replace(/[<>\u0000-\u001f]/g,' ').trim().slice(0,max||500);}
 function moneyNumber_(v,label){const n=Number(v);if(!Number.isFinite(n)||n<0)throw new Error((label||'Amount')+' must be a valid non-negative number.');return roundMoney_(n);}
 function integer_(v,label,min,max){const n=Number(v);if(!Number.isInteger(n)||n<min||n>max)throw new Error((label||'Value')+' must be a whole number between '+min+' and '+max+'.');return n;}
+async function consumeRateLimit_(key,maxAttempts,windowSeconds){
+  return await sbRpc_('mf_consume_rate_limit',{
+    p_key:key,p_max_attempts:maxAttempts,p_window_seconds:windowSeconds
+  })===true;
+}
 function validIsoDate_(value){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value||'')))return false;
   const date=new Date(String(value)+'T00:00:00.000Z');
@@ -495,9 +496,9 @@ Deno.serve(async req=>{
  if(req.method!=="POST")return apiResponse({error:"Method not allowed."},405,origin);
  if(!APP_URL||!APP_KEY||!APP_PEPPER)return apiResponse({error:"Finance API is not configured. Add the missing Edge Function secrets shown by the health check."},503,origin);
  try{const body=await req.json();let result;
-  if(body.action==="registerOrganisation")result=await registerOrganisation(body.payload||{});
+  if(body.action==="registerOrganisation"){const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")||"unknown";result=await registerOrganisation(body.payload||{},clientIp);}
   else if(body.action==="recoverCeoCode")result=await recoverCeoCode(body.payload||{});
-  else if(body.action==="loginWithCode"){const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")||("code:"+String(body.payload||"").slice(0,100));result=await loginWithCode(body.payload,clientIp);}
+  else if(body.action==="loginWithCode"){const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")||"unknown";result=await loginWithCode(body.payload,clientIp);}
   else if(body.action==="api")result=await api(body.token,body.apiAction,body.payload||{});
   else return apiResponse({error:"Unknown API action."},400,origin);
   return apiResponse(result,200,origin);
