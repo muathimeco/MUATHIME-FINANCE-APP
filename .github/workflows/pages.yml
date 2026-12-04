@@ -96,6 +96,21 @@ jobs:
           if missing:
               raise SystemExit("Theme visibility contract failed; missing: " + ", ".join(missing))
           print("Global light/dark text rules and all top-bar control hooks are present.")
+
+          api = Path("supabase/functions/muathime-api/index.ts").read_text(encoding="utf-8")
+          api_required = [
+              "manageExpenses:owner||cashier",
+              "const canViewFinance=permissionsFor_(ctx.role).viewFinance;",
+              "function redactFinancialFields_(value)",
+              "redactFinancialFields_(a.details||{})",
+              "p_client_tx_id:clientTxId"
+          ]
+          api_missing = [item for item in api_required if item not in api]
+          if api_missing:
+              raise SystemExit("Role privacy/idempotency contract failed; missing: " + ", ".join(api_missing))
+          if 'state.permissions.viewFinance?"<th>Total</th>":""' not in source:
+              raise SystemExit("Purchase-order totals are not hidden for non-finance roles.")
+          print("Role-based finance visibility and duplicate-safe request hooks are present.")
           PY
 
       - name: Check Supabase API readiness and safe POST smoke test
