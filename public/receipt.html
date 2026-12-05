@@ -46,7 +46,7 @@ function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,c=>({
 function money(value,currency){try{return new Intl.NumberFormat("en-KE",{style:"currency",currency:currency||"KES",maximumFractionDigits:2}).format(Number(value||0));}catch(_){return (currency||"KES")+" "+Number(value||0).toFixed(2);}}
 function showError(message){$("result").innerHTML='<div class="status bad">'+esc(message)+'</div>';}
 function render(data){
- if(!data.verified){showError(data.message||"No matching receipt was found.");return;}
+ if(!data.verified){showError((data.message||"No matching receipt was found.")+" If it was printed while the business was offline, check again after it synchronises.");return;}
  const good=data.status==="VALID"||data.status==="PARTIALLY_REFUNDED";
  const items=(data.items||[]).map(item=>'<div class="item"><span>'+esc(item.name)+'<small>'+Number(item.quantity||0)+' '+esc(item.unit||"unit")+(Number(item.refundedQuantity||0)>0?' · Refunded '+Number(item.refundedQuantity):'')+'</small></span><strong>'+esc(money(item.lineTotal,data.currency))+'</strong></div>').join("");
  const refunds=(data.refunds||[]).map(refund=>'<div class="item"><span>'+esc(refund.number||"Refund")+'<small>'+esc(refund.method||"")+' · '+esc(refund.createdAt?new Date(refund.createdAt).toLocaleString():"")+'</small></span><strong>'+esc(money(refund.amount,data.currency))+'</strong></div>').join("");
