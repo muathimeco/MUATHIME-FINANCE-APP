@@ -3828,7 +3828,8 @@ html[data-mf-theme="dark"] #authentication .muted {
           }
         },2000);
       }
-      const stage=state.customerDisplayStage||(items.length?"amount":"idle");\n      const failedMethod=paymentFailure?paymentFailure.method:"";\n      const balanceDue=formatMoney(paymentFailure?paymentFailure.balanceDue:saleTotal());
+      const stage=state.customerDisplayStage||(items.length?"amount":"idle");
+      const failedMethod=paymentFailure?paymentFailure.method:"";\n      const balanceDue=formatMoney(paymentFailure?paymentFailure.balanceDue:saleTotal());
       const displayTheme=prefs.customerDisplayTheme==="dark"?"dark":"light";
       const businessName=state.paymentSettings&&state.paymentSettings.businessName||state.organisation&&state.organisation.name||"";
       const displayItems=stage==="idle"?[]:items;
@@ -3915,7 +3916,8 @@ html[data-mf-theme="dark"] #authentication .muted {
       if(stage==="idle"||!Array.isArray(d.items)||!d.items.length){
         displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(business)+'<section class="customer-display-idle"><div class="customer-display-idle-icon">✦</div><div class="customer-display-idle-kicker">WELCOME</div><h1>Ready when you are.</h1><p>Your items and total will appear here when the cashier starts your order.</p></section><footer class="customer-display-footer">THANK YOU FOR SHOPPING WITH US</footer></main>');return;
       }
-      const due=currency+" "+Number(d.paymentFailure&&d.paymentFailure.balanceDue!=null?d.paymentFailure.balanceDue:d.total||0).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2});\n      const poster=renderPaymentPoster(due,d.receiveMethods||[],r.organisation||"",d.selectedReceiveType||"");
+      const due=currency+" "+Number(d.paymentFailure&&d.paymentFailure.balanceDue!=null?d.paymentFailure.balanceDue:d.total||0).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2});
+      const poster=renderPaymentPoster(due,d.receiveMethods||[],r.organisation||"",d.selectedReceiveType||"");
       const basket=renderCustomerBasket(d.items,currency);
       displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(business)+'<div class="customer-display-checkout-layout"><div class="customer-display-order-column">'+basket+'</div><aside class="customer-display-payment-column"><section class="customer-display-total-panel"><div class="customer-display-label">BALANCE NEEDED TO PAY</div><div class="customer-display-total">'+due+'</div><p class="customer-display-hint">Please try again using the payment option below</p></section>'+poster+'</aside></div><footer class="customer-display-footer">Please confirm the business name and amount before making payment</footer></main>');
     }
