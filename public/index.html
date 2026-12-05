@@ -5104,6 +5104,16 @@ async function receivePurchaseOrderUi(id){
             reset();
             if (state.receiptOpen) {
               notify("Barcode scanning is paused until the receipt decision is complete.", true);
+            } else if (state.currentPage === "inventory" && $("productSku")) {
+              // While adding/editing a product, the hardware scanner belongs to the
+              // inventory form. Do not send this barcode through the sales workflow.
+              const skuInput = $("productSku");
+              skuInput.value = scanned.trim();
+              skuInput.dispatchEvent(new Event("input", {bubbles:true}));
+              skuInput.dispatchEvent(new Event("change", {bubbles:true}));
+              skuInput.focus();
+              if (typeof skuInput.select === "function") skuInput.select();
+              notify("Barcode added to the product SKU field. Save the product to keep it.");
             } else {
               processBarcodeValue(scanned);
             }
