@@ -127,6 +127,8 @@ jobs:
               "readJsonBody_(req,1048576)",
               "Request body is too large.",
               "const requestedStage=cleanText_(d.displayStage,20);",
+              "BANK_TRANSFER",
+              "PESALINK",
               "display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration}"
           ]
           api_missing = [item for item in api_required if item not in api]
@@ -202,6 +204,10 @@ jobs:
               "M-Pesa Personal Number",
               "Airtel Money",
               "Other Send Money",
+              "Bank Transfer",
+              "PesaLink",
+              "downloadPaymentPoster",
+              "paymentPosterPreview",
               "paymentNumber_",
               "* required",
               "paymentBusinessName"
