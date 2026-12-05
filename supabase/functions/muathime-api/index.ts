@@ -41,7 +41,7 @@ const HtmlService={createHtmlOutputFromFile:()=>{throw new Error("HTML is served
  */
 'use strict';
 
-const MF = Object.freeze({NAME:'Muathime Finance',VERSION:'3.5.0',HTML_FILE:'index',TIME_ZONE:'Africa/Nairobi',SESSION_HOURS:12,MAX_MEMBERS:500,MAX_PRODUCTS:5000,MAX_ROWS:1000});
+const MF = Object.freeze({NAME:'Muathime Finance',VERSION:'3.5.1',HTML_FILE:'index',TIME_ZONE:'Africa/Nairobi',SESSION_HOURS:12,MAX_MEMBERS:500,MAX_PRODUCTS:5000,MAX_ROWS:1000});
 const MF_ROLES = Object.freeze({CEO:'CEO',ASSISTANT_CEO:'ASSISTANT_CEO',MANAGER:'MANAGER',CASHIER:'CASHIER',STOCK:'STOCK'});
 
 function doGet(){return HtmlService.createHtmlOutputFromFile(MF.HTML_FILE).setTitle(MF.NAME).addMetaTag('viewport','width=device-width, initial-scale=1, viewport-fit=cover');}
@@ -262,23 +262,13 @@ async function readCustomerDisplay_(d){
 
 async function verifyPublicReceipt_(d,clientIp){
  const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
- if(!await consumeRateLimit_('MF_PUBLIC_RECEIPT_IP_'+hashSecret_(ip).slice(0,32),120,900))throw new Error('Too many receipt checks from this network. Wait a few minutes and try again.');
  const code=cleanText_(d&&d.code,60).toUpperCase().replace(/\s+/g,'');
- if(!/^MF1-[A-HJ-NP-Z2-9]{14}$/.test(code))return {success:true,verified:false,status:'INVALID',message:'No matching receipt was found. Check the code and try again.'};
- if(!await consumeRateLimit_('MF_PUBLIC_RECEIPT_CODE_'+hashSecret_(code).slice(0,32),120,900))throw new Error('This receipt has been checked too many times. Try again later.');
- const sale=await sbOne_('sales','select=id,organisation_id,receipt_number,receipt_verification_code,total,payments,status,created_at&receipt_verification_code=eq.'+enc_(code)+'&limit=1');
- if(!sale)return {success:true,verified:false,status:'NOT_FOUND',message:'No matching receipt was found. Check the code and try again.'};
- const org=await sbOne_('organisations','select=organisation_name,currency&id=eq.'+enc_(sale.organisation_id)+'&status=eq.ACTIVE');
- if(!org)return {success:true,verified:false,status:'NOT_FOUND',message:'No matching receipt was found. Check the code and try again.'};
- const rows=await sbSelect_('sale_items','select=id,product_name,unit,quantity,unit_price,line_total&organisation_id=eq.'+enc_(sale.organisation_id)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.asc');
- const refundRows=rows.length?await sbSelect_('sale_refund_items','select=sale_item_id,quantity&organisation_id=eq.'+enc_(sale.organisation_id)+'&sale_item_id=in.('+rows.map(x=>x.id).join(',')+')'):[];
- const refundHeaders=await sbSelect_('sale_refunds','select=refund_number,amount,payment_method,created_at&organisation_id=eq.'+enc_(sale.organisation_id)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.desc');
- const refundedByItem={};refundRows.forEach(x=>{refundedByItem[x.sale_item_id]=(refundedByItem[x.sale_item_id]||0)+Number(x.quantity||0);});
- const rawStatus=String(sale.status||'COMPLETED').toUpperCase();
- const status=rawStatus.indexOf('PARTIALLY_REFUNDED')>=0?'PARTIALLY_REFUNDED':(rawStatus.indexOf('REFUND')>=0?'REFUNDED':(rawStatus.indexOf('VOID')>=0?'VOIDED':'VALID'));
- return {success:true,verified:true,status:status,statusLabel:status==='VALID'?'Genuine receipt':(status==='PARTIALLY_REFUNDED'?'Partially refunded':(status==='VOIDED'?'Voided receipt':'Refunded receipt')),businessName:org.organisation_name||'Business',receiptNumber:sale.receipt_number||'',createdAt:sale.created_at||'',total:Number(sale.total||0),currency:org.currency||'KES',paymentMethods:Array.isArray(sale.payments)?[...new Set(sale.payments.map(x=>cleanText_(x&&x.method,30)).filter(Boolean))]:[],items:rows.map(x=>{const refunded=Number(refundedByItem[x.id]||0),quantity=Number(x.quantity||0);return {name:x.product_name||'Item',unit:x.unit||'unit',quantity:quantity,refundedQuantity:refunded,remainingQuantity:Math.max(0,quantity-refunded),unitPrice:Number(x.unit_price||0),lineTotal:Number(x.line_total||0)};}),refunds:refundHeaders.map(x=>({number:x.refund_number||'',amount:Number(x.amount||0),method:x.payment_method||'',createdAt:x.created_at||''})),message:status==='VALID'?'This receipt matches the original sale recorded by this business.':(status==='PARTIALLY_REFUNDED'?'This receipt is genuine. Some items have been refunded.':(status==='VOIDED'?'This receipt is genuine but has been marked void.':'This receipt is genuine but has been marked refunded.'))};
+ return await sbRpc_('mf_public_receipt_check',{
+  p_code:code,
+  p_ip_hash:hashSecret_(ip),
+  p_code_hash:hashSecret_(code)
+ });
 }
-
 async function api(sessionToken,action,payload){
   payload=payload||{};action=cleanText_(action,50);const ctx=await requireSession_(sessionToken);
   switch(action){
