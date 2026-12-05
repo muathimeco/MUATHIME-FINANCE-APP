@@ -4980,9 +4980,11 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       if (!state.token || !state.permissions.makeSales) { notify("Your account does not have permission to make sales.", true); return; }
       if (state.currentPage !== "sale") await navigate("sale");
       if (state.receiptOpen || state.saleSubmitting) return;
-      const product = (state.products || []).find(function(p) {
+      const productMatches = (state.products || []).filter(function(p) {
         return String(p.sku || "").trim().toLowerCase() === productCode;
       });
+      if(productMatches.length>1){notify("This barcode is linked to more than one product. Ask a manager to correct the duplicate barcode before selling.",true);return;}
+      const product = productMatches[0];
       if (!product) {
         if(state.permissions.manageInventory){
           await navigate("inventory");
