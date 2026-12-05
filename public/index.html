@@ -3751,7 +3751,12 @@ html[data-mf-theme="dark"] #authentication .muted {
     function applyPreferredSalePayment(){
       const select=$("saleMethod");if(!select)return;
       const preferred=readAppPreferences().defaultPayment||"Cash";
-      if(Array.from(select.options).some(o=>o.value===preferred||o.text===preferred))select.value=preferred;
+      const receiveTypes={"M-Pesa Paybill":"PAYBILL","M-Pesa Till":"TILL","Pochi la Biashara":"POCHI","M-Pesa Personal Number":"MPESA_PERSONAL","Other Send Money":"SEND_MONEY","Airtel Money":"AIRTEL_MONEY","Bank Transfer":"BANK_TRANSFER","PesaLink":"PESALINK"};
+      const saleMethod=preferred.indexOf("M-Pesa ")===0?"M-Pesa":preferred;
+      if(Array.from(select.options).some(o=>o.value===saleMethod||o.text===saleMethod))select.value=saleMethod;
+      if(typeof updatePaymentInputs==="function")updatePaymentInputs();
+      const receive=$("saleReceiveMethod"),type=receiveTypes[preferred];
+      if(receive&&type&&Array.from(receive.options).some(o=>o.value===type)){receive.value=type;syncCustomerDisplay();}
     }
     function renderSettings(){
       const p=readAppPreferences(),devices=Array.isArray(state.pairedDevices)?state.pairedDevices:[];
@@ -3811,7 +3816,7 @@ html[data-mf-theme="dark"] #authentication .muted {
           '<button class="btn full settings-save" onclick="saveAppPreferences()">Save appearance</button>'+
         '</section>'+
         '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">▤</span><div><h3>Sales & customer display</h3><p class="muted tiny">Choose checkout defaults and what customers can see.</p></div></div>'+
-          '<label for="prefPayment">DEFAULT PAYMENT METHOD</label><select id="prefPayment"><option '+((p.defaultPayment||"Cash")==="Cash"?"selected":"")+'>Cash</option><option '+(p.defaultPayment==="M-Pesa"?"selected":"")+'>M-Pesa</option><option '+(p.defaultPayment==="Airtel Money"?"selected":"")+'>Airtel Money</option><option '+(p.defaultPayment==="Card"?"selected":"")+'>Card</option></select>'+
+          '<label for="prefPayment">DEFAULT PAYMENT METHOD</label><select id="prefPayment"><optgroup label="Everyday payments"><option value="Cash" '+((p.defaultPayment||"Cash")==="Cash"?"selected":"")+'>Cash</option><option value="M-Pesa" '+(p.defaultPayment==="M-Pesa"?"selected":"")+'>M-Pesa — choose at checkout</option><option value="Airtel Money" '+(p.defaultPayment==="Airtel Money"?"selected":"")+'>Airtel Money</option><option value="Card" '+(p.defaultPayment==="Card"?"selected":"")+'>Card</option></optgroup><optgroup label="M-Pesa receiving option"><option value="M-Pesa Paybill" '+(p.defaultPayment==="M-Pesa Paybill"?"selected":"")+'>M-Pesa Paybill</option><option value="M-Pesa Till" '+(p.defaultPayment==="M-Pesa Till"?"selected":"")+'>M-Pesa Buy Goods Till</option><option value="Pochi la Biashara" '+(p.defaultPayment==="Pochi la Biashara"?"selected":"")+'>Pochi la Biashara</option><option value="M-Pesa Personal Number" '+(p.defaultPayment==="M-Pesa Personal Number"?"selected":"")+'>M-Pesa Personal Number</option><option value="Other Send Money" '+(p.defaultPayment==="Other Send Money"?"selected":"")+'>Other Send Money</option></optgroup><optgroup label="Other transfers"><option value="Bank Transfer" '+(p.defaultPayment==="Bank Transfer"?"selected":"")+'>Bank Transfer</option><option value="PesaLink" '+(p.defaultPayment==="PesaLink"?"selected":"")+'>PesaLink</option></optgroup></select>'+
           '<label for="prefCustomerDisplayTheme">CUSTOMER DISPLAY THEME</label><select id="prefCustomerDisplayTheme"><option value="light" '+((p.customerDisplayTheme||"light")==="light"?"selected":"")+' >Light — warm and bright</option><option value="dark" '+(p.customerDisplayTheme==="dark"?"selected":"")+' >Dark — elegant and cinematic</option></select>'+
           '<label class="settings-check"><input id="prefShowPaymentDetails" type="checkbox" '+(p.showPaymentDetails?"checked":"")+'> <span>Show payment method and split amounts on customer displays</span></label>'+
           '<button class="btn full settings-save" onclick="saveAppPreferences()">Save checkout preferences</button>'+
@@ -4232,7 +4237,7 @@ html[data-mf-theme="dark"] #authentication .muted {
               <input id="saleCustomerPhone" type="tel" maxlength="30" placeholder="e.g. 07xx xxx xxx">
               <label>Payment method</label>
               <select id="saleMethod" onchange="updatePaymentInputs()">
-                <option>Cash</option><option>M-Pesa</option><option>Airtel Money</option><option>Card</option>
+                <option>Cash</option><option>M-Pesa</option><option>Airtel Money</option><option>Card</option><option>Bank Transfer</option><option>PesaLink</option>
                 ${state.permissions.createDeniSale ? `<option value="Deni">Deni (pay later)</option>` : ""}
                 <option>Cash + M-Pesa</option><option>Cash + Airtel Money</option><option>Cash + Card</option>
               </select>
@@ -4492,7 +4497,8 @@ html[data-mf-theme="dark"] #authentication .muted {
       const receiveSelect=$("saleReceiveMethod");
       const savedReceiveMethods=state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[];
       if(receiveSelect){
-        const preferredTypes=method==="Airtel Money"?["AIRTEL_MONEY"]:method.indexOf("M-Pesa")!==-1?["PAYBILL","TILL","POCHI","MPESA_PERSONAL","SEND_MONEY"]:[];
+        const defaultReceiveType=({"M-Pesa Paybill":"PAYBILL","M-Pesa Till":"TILL","Pochi la Biashara":"POCHI","M-Pesa Personal Number":"MPESA_PERSONAL","Other Send Money":"SEND_MONEY","Airtel Money":"AIRTEL_MONEY","Bank Transfer":"BANK_TRANSFER","PesaLink":"PESALINK"})[readAppPreferences().defaultPayment||""]||"";
+        const preferredTypes=method==="Airtel Money"?["AIRTEL_MONEY"]:method==="Bank Transfer"?["BANK_TRANSFER"]:method==="PesaLink"?["PESALINK"]:method.indexOf("M-Pesa")!==-1?(defaultReceiveType? [defaultReceiveType,"PAYBILL","TILL","POCHI","MPESA_PERSONAL","SEND_MONEY"]:["PAYBILL","TILL","POCHI","MPESA_PERSONAL","SEND_MONEY"]):[];
         const preferred=savedReceiveMethods.find(m=>preferredTypes.includes(m.type));
         if(preferred)receiveSelect.value=preferred.type;
         else if(method==="Cash"||method==="Card"||method==="Deni")receiveSelect.value="";
