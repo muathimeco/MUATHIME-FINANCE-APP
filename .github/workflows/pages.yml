@@ -276,7 +276,7 @@ jobs:
           payment_ui_missing = [item for item in payment_ui_required if item not in source]
           if payment_ui_missing:
               raise SystemExit("Payment-method selection/setup contract failed; missing: " + ", ".join(payment_ui_missing))
-          if "muathime-shell-v8" not in sw or 'updateViaCache: "none"' not in source or "controllerchange" not in source:
+          if not re.search(r'const CACHE_NAME="muathime-shell-v\d+";', sw) or 'updateViaCache: "none"' not in source or "controllerchange" not in source:
               raise SystemExit("Service worker must force a fresh app shell and reload clients after an update.")
           print("Payment-method selection, method-specific details, validation and forced app-shell updates passed.")
           print("PWA install entry points, offline snapshot safety, separate profit/loss cards, cache exclusions and manifest passed.")
