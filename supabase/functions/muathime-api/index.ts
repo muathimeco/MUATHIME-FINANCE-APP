@@ -221,7 +221,7 @@ async function revokePairedDevice_(ctx,d){
  return {success:true};
 }
 async function updateCustomerDisplay_(ctx,d){
- requirePermission_(ctx,'makeSales');const id=cleanText_(d.displayId,80),row=await sbOne_('customer_displays','select=id&organisation_id=eq.'+ctx.orgId+'&id=eq.'+enc_(id)+'&access_mode=eq.display&status=eq.ACTIVE');if(!row)return {success:false,closed:true};
+ requirePermission_(ctx,'makeSales');const id=cleanText_(d.displayId,80),row=await sbOne_('customer_displays','select=id,display_token_hash&organisation_id=eq.'+ctx.orgId+'&id=eq.'+enc_(id)+'&access_mode=eq.display&status=eq.ACTIVE');if(!row||!row.display_token_hash)return {success:false,closed:true};
  const items=(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>({name:cleanText_(x.name,100),qty:integer_(x.qty,'Quantity',1,1000000),price:moneyNumber_(x.price,'Price')}));
  const total=roundMoney_(items.reduce((s,x)=>s+x.qty*x.price,0)),show=Boolean(d.showPaymentDetails),payments=show&&Array.isArray(d.payments)?d.payments.slice(0,5).map(x=>({method:cleanText_(x.method,30),amount:moneyNumber_(x.amount,'Payment amount')})):[];
  const receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,4).map(m=>({type:cleanText_(m.type,20),number:cleanText_(m.number,20),accountReference:cleanText_(m.accountReference,40),recipientName:cleanText_(m.recipientName,100),instructions:cleanText_(m.instructions,180)})):[];
@@ -300,7 +300,7 @@ async function getPaymentSettings_(ctx){
     tillNumber:row.till_number||'',
     accountReference:row.account_reference||'',
     customerInstructions:row.customer_instructions||'',
-    receiveMethods:Array.isArray(row.receive_methods)?row.receive_methods:[],
+    receiveMethods:Array.isArray(row.receive_methods)&&row.receive_methods.length?row.receive_methods:(row.receive_enabled?[{type:row.payment_type||'PAYBILL',number:row.payment_type==='TILL'?(row.till_number||''):(row.paybill_number||''),accountReference:row.account_reference||'',recipientName:'',instructions:row.customer_instructions||''}].filter(x=>x.number):[]),
     receiveEnabled:Boolean(row.receive_enabled),
     payoutShortcode:row.payout_shortcode||'',
     payoutEnabled:Boolean(row.payout_enabled),
