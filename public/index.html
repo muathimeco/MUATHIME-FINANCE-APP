@@ -3317,9 +3317,10 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       const old=main.querySelector(".mf-offline-queue-banner");if(old)old.remove();
       const orgId=state.organisation&&(state.organisation.id||state.organisation.organisationId),memberId=state.user&&state.user.id;
       const queue=readOfflineSalesQueue().filter(row=>row.organisationId===orgId&&row.memberId===memberId);
-      if(!queue.length)return;
+      const actionCount=readOfflineActionsMirror().filter(row=>row.organisationId===orgId&&row.memberId===memberId).length;
+      if(!queue.length&&!actionCount)return;
       const canSync=!state.offlineMode&&typeof navigator!=="undefined"&&navigator.onLine&&Boolean(state.token);
-      main.insertAdjacentHTML("afterbegin",'<div class="mf-offline-queue-banner" role="status"><div><strong>'+queue.length+' sale'+(queue.length===1?'':'s')+' waiting to sync</strong><span>Saved on this device, not yet in your online business records.</span></div><button class="btn secondary" type="button" onclick="syncOfflineSales()"'+(canSync?'':' disabled')+'>'+(canSync?'Sync now':'Waiting for connection')+'</button></div>');
+      main.insertAdjacentHTML("afterbegin",'<div class="mf-offline-queue-banner" role="status"><div><strong>'+(queue.length+actionCount)+' item'+(queue.length+actionCount===1?'':'s')+' waiting to sync</strong><span>Saved on this device, not yet in your online business records.</span></div><button class="btn secondary" type="button" onclick="syncOfflineSales();syncOfflineActions()"'+(canSync?'':' disabled')+'>'+(canSync?'Sync now':'Waiting for connection')+'</button></div>');
     }
     function isNetworkUnavailableError(error) {
       const m=String(error&&error.message||error||"").toLowerCase();
@@ -3762,7 +3763,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       if (state.offlineMode && state.token) {
         notify("Connection restored. Reconnecting to your secure workspace…");
         loadApplication().catch(function () { notify("Could not reconnect yet. Your saved offline view is still available after reload.", true); });
-      } else if (state.token) { syncOfflineSales(); renderOfflineStatus(); }
+      } else if (state.token) { syncOfflineSales(); syncOfflineActions(); renderOfflineStatus(); }
     });
     window.addEventListener("offline", function () {
       if (state.token && !state.offlineMode) {
@@ -3855,6 +3856,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         hideStartupScreen();
         renderOfflineStatus();
         syncOfflineSales();
+        syncOfflineActions();
       } catch (error) {
         if ((typeof navigator !== "undefined" && navigator.onLine === false || isNetworkUnavailableError(error)) && openOfflineSnapshot()) return;
         storageRemove("mf_token");
@@ -5463,15 +5465,9 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       const button = $("saveExpenseButton");
       if (button) { button.disabled = true; button.textContent = "Saving expense…"; }
       try {
-        const result = await callServer("expense", {
-          clientTxId: state.expenseAttempt.clientTxId, amount: amount,
-          payments: [{ method: method, amount: amount }], mpesaCode: mpesaCode,
-          category: category, memo: memo
-        });
-        state.statistics = result.statistics || state.statistics;
-        state.expenseAttempt = null;
-        notify(result.duplicate ? "This expense was already saved; no duplicate was created." : "Expense recorded.");
-        await navigate("overview");
+        const expensePayload={clientTxId:state.expenseAttempt.clientTxId,amount:amount,payments:[{method:method,amount:amount}],mpesaCode:mpesaCode,category:category,memo:memo};
+        if(state.offlineMode||!navigator.onLine){if(method!=="Cash"||mpesaCode)throw new Error("Only cash expenses without an external payment reference can be queued offline.");await queueOfflineAction("expense",expensePayload,expensePayload.clientTxId);const pending=JSON.parse(storageGet("mf_pending_expenses_v1","[]"));pending.push({clientTxId:expensePayload.clientTxId,amount:amount,category:category,memo:memo,createdAt:new Date().toISOString(),status:"PENDING"});storageSet("mf_pending_expenses_v1",JSON.stringify(pending));state.expenseAttempt=null;notify("Cash expense saved on this device. Pending synchronization.",true);await navigate("overview");return;}
+        const result=await callServer("expense",expensePayload);state.statistics=result.statistics||state.statistics;state.expenseAttempt=null;notify(result.duplicate?"This expense was already saved; no duplicate was created.":"Expense recorded.");await navigate("overview");
       } catch (error) {
         notify(error.message, true);
       } finally {
@@ -5571,6 +5567,7 @@ function renderInventory() {
       const button=$("saveProductButton");
       if(button){button.disabled=true;button.textContent="Saving item…";}
       try {
+        if(state.offlineMode||!navigator.onLine){await queueOfflineAction("saveProduct",payload,"PRODUCT-"+payload.id);const local={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),qty:Number(payload.qty||0),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0)};const idx=state.products.findIndex(p=>p.id===payload.id);if(idx>=0)state.products[idx]=local;else state.products.push(local);saveOfflineSnapshot();notify("Inventory change saved locally. It will synchronize when internet returns.",true);renderPage();refreshStockBadge();return;}
         const result = await callServer("saveProduct", payload);
         state.products = result.products;
         try { state.batches = await callServer("batches"); } catch (_) {}
@@ -5613,11 +5610,9 @@ function renderCredits() {
       const button=$("createCreditAccountButton");
       if(button){button.disabled=true;button.textContent="Creating account…";}
       try{
-        const result=await callServer("saveCreditAccount",Object.assign({},payload,{clientTxId:state.creditAccountAttempt.clientTxId}));
-        state.credits=result.credits||[];
-        state.creditAccountAttempt=null;
-        notify(result.duplicate?"This credit account was already saved; no duplicate was created.":"Credit account created.");
-        renderPage();
+        const creditPayload=Object.assign({},payload,{clientTxId:state.creditAccountAttempt.clientTxId});
+        if(state.offlineMode||!navigator.onLine){const queued=await queueOfflineAction("saveCreditAccount",creditPayload,creditPayload.clientTxId);state.credits=state.credits||[];state.credits.push({id:"LOCAL-"+queued.clientTxId,customerName:payload.customerName,phone:payload.phone,creditLimit:payload.creditLimit,balance:0,purchases:[],syncStatus:"PENDING"});saveOfflineSnapshot();state.creditAccountAttempt=null;notify("Credit account saved locally and queued for synchronization.",true);renderPage();return;}
+        const result=await callServer("saveCreditAccount",creditPayload);state.credits=result.credits||[];state.creditAccountAttempt=null;notify(result.duplicate?"This credit account was already saved; no duplicate was created.":"Credit account created.");renderPage();
       }catch(error){notify(error.message,true);}
       finally{
         state.creditAccountBusy=false;
