@@ -3130,21 +3130,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           <button id="pairLoginDeviceButton" class="btn full" type="button" onclick="pairDeviceFromLogin()">Connect device</button>
           <p class="tiny muted">Dashboard codes grant the issuing account’s role only. Display-only codes show customer information and do not sign in to the staff dashboard.</p>
         </div>
-        <button class="recovery-link" type="button" onclick="showCeoRecovery()">Forgot your CEO access code?</button>
-        <div id="ceoRecoveryPane" class="hidden recovery-panel">
-          <h3>Recover CEO access</h3>
-          <p class="muted">Confirm the organisation code and CEO name used when the workspace was created.</p>
-          <label for="recoveryOrgCode">ORGANISATION CODE</label>
-          <input id="recoveryOrgCode" placeholder="BIZ-… or COM-…" autocomplete="off">
-          <label for="recoveryCeoName">CEO FULL NAME</label>
-          <input id="recoveryCeoName" placeholder="Name used during registration" autocomplete="name">
-          <button id="recoverCeoButton" class="btn full" type="button" onclick="recoverCeoAccess()">Verify and generate new code</button>
-          <button class="btn secondary full" type="button" onclick="hideCeoRecovery()">Cancel</button>
-          <div id="recoveryResult" class="hidden" aria-live="polite"></div>
-        </div>
         <button class="recovery-link" type="button" onclick="showEmailRecovery()">Forgot your access code? Recover by email</button>
         <div id="emailRecoveryPane" class="hidden recovery-panel">
-          <h3>Recover personal access code</h3><p class="muted">Enter the verified email saved on your account. A one-time code will be sent to you.</p>
+          <h3>Recover your access code</h3><p class="muted">For CEOs and staff. Enter the verified email saved on your account. A one-time code will be sent to you.</p>
           <label for="emailRecoveryAddress">VERIFIED EMAIL</label><input id="emailRecoveryAddress" type="email" placeholder="you@example.com" autocomplete="email">
           <button class="btn full" type="button" onclick="requestEmailRecovery()">Send one-time code</button>
           <label for="emailRecoveryOtp">ONE-TIME CODE</label><input id="emailRecoveryOtp" inputmode="numeric" maxlength="6" placeholder="6-digit code">
@@ -3641,7 +3629,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         <div class="generated-code">${escapeHtml(result.ceoCode)}</div>
         <button class="btn full" onclick="copyCodes()">Copy codes</button>
         <button class="btn secondary full" onclick="useGeneratedCode()">Continue to sign in</button>
-        <p class="notice">Treat your CEO code like a credential. Do not share it with cashiers or other employees.</p>
+        <p class="notice">Treat your CEO code like a credential. Do not share it with cashiers or other employees. After signing in, verify an email under My access code so you can recover securely if you lose this code.</p>
       `;
 
       state.generatedCodes = result;
@@ -3707,81 +3695,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       window.setTimeout(() => {
         if (ctx.state !== "closed") ctx.close().catch(() => {});
       }, 1200);
-    }
-
-    function showCeoRecovery() {
-      const pane = $("ceoRecoveryPane");
-      pane.classList.remove("hidden");
-      $("recoveryOrgCode").focus();
-    }
-
-    function hideCeoRecovery() {
-      $("ceoRecoveryPane").classList.add("hidden");
-      $("recoveryResult").classList.add("hidden");
-      $("recoveryResult").innerHTML = "";
-    }
-
-    async function recoverCeoAccess() {
-      const organisationCode = $("recoveryOrgCode").value.replace(/\s+/g, "").toUpperCase();
-      const ceoName = $("recoveryCeoName").value.trim();
-      const button = $("recoverCeoButton");
-      if (!organisationCode || !ceoName) {
-        notify("Enter both the organisation code and CEO name.", true);
-        return;
-      }
-      if (button.disabled) return;
-      button.disabled = true;
-      button.textContent = "Verifying details…";
-      try {
-        const result = await callPublic("recoverCeoCode", {
-          organisationCode: organisationCode,
-          ceoName: ceoName
-        });
-        if (!result || !result.success || !result.ceoCode) {
-          throw new Error("Recovery did not return a new CEO code. Please try again.");
-        }
-        const resultPane = $("recoveryResult");
-        resultPane.classList.remove("hidden");
-        resultPane.innerHTML = `
-          <p><strong>CEO code recovered successfully.</strong></p>
-          <p class="muted">Your previous CEO code and existing CEO sessions have been revoked.</p>
-          <label>New CEO personal access code</label>
-          <div class="generated-code" id="recoveredCeoCode">${escapeHtml(result.ceoCode)}</div>
-          <button class="btn secondary full" type="button" onclick="copyRecoveredCeoCode()">Copy new CEO code</button>
-          <button class="btn full" type="button" onclick="useRecoveredCeoCode()">Use this code to sign in</button>
-          <p class="notice">Save this code somewhere secure. It will not be shown again after you leave this screen.</p>
-        `;
-        state.recoveredCeoCode = result.ceoCode;
-        button.classList.add("hidden");
-        $("recoveryOrgCode").disabled = true;
-        $("recoveryCeoName").disabled = true;
-      } catch (error) {
-        notify(error && error.message ? error.message : "CEO recovery failed.", true);
-      } finally {
-        button.disabled = false;
-        if (!button.classList.contains("hidden")) button.textContent = "Verify and generate new code";
-      }
-    }
-
-    function copyRecoveredCeoCode() {
-      const code = state.recoveredCeoCode;
-      if (!code) return;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(code).then(
-          () => notify("New CEO code copied. Store it securely."),
-          () => notify("Copy failed. Select and copy the displayed code.", true)
-        );
-      } else {
-        notify("Select and copy the displayed CEO code.");
-      }
-    }
-
-    function useRecoveredCeoCode() {
-      if (!state.recoveredCeoCode) return;
-      $("loginCode").value = state.recoveredCeoCode;
-      hideCeoRecovery();
-      showAuth("login");
-      signIn();
     }
 
     async function checkConnectionStatus() {
@@ -6570,7 +6483,6 @@ async function receivePurchaseOrderUi(id){
       window.copyCodes = copyCodes;
       window.copyMyNewCode = copyMyNewCode;
       window.copyNewMemberCode = copyNewMemberCode;
-      window.copyRecoveredCeoCode = copyRecoveredCeoCode;
       window.createCreditAccount = createCreditAccount;
       window.createMember = createMember;
       window.createPurchaseOrderUi = createPurchaseOrderUi;
@@ -6579,7 +6491,6 @@ async function receivePurchaseOrderUi(id){
       window.downloadReceiptFile = downloadReceiptFile;
       window.downloadWorkspaceBackup = downloadWorkspaceBackup;
       window.editProduct = editProduct;
-      window.hideCeoRecovery = hideCeoRecovery;
       window.loadDailyClose = loadDailyClose;
       window.navigate = navigate;
       window.downloadApp = downloadApp;
@@ -6595,7 +6506,6 @@ async function receivePurchaseOrderUi(id){
       window.pairCustomerDisplayUi = pairCustomerDisplayUi;
       window.printSavedReceipt = printSavedReceipt;
       window.receivePurchaseOrderUi = receivePurchaseOrderUi;
-      window.recoverCeoAccess = recoverCeoAccess;
       window.refreshSalesActivity = refreshSalesActivity;
       window.registerOrganisation = registerOrganisation;
       window.reissueMemberCode = reissueMemberCode;
@@ -6609,7 +6519,6 @@ async function receivePurchaseOrderUi(id){
       window.shareReceiptWhatsApp = shareReceiptWhatsApp;
       window.shareSavedReceiptWhatsApp = shareSavedReceiptWhatsApp;
       window.showAuth = showAuth;
-      window.showCeoRecovery = showCeoRecovery;
       window.signIn = signIn;
       window.signOut = signOut;
       window.startCameraScanner = startCameraScanner;
@@ -6628,7 +6537,6 @@ async function receivePurchaseOrderUi(id){
       window.tutorialOpenScreen = tutorialOpenScreen;
       window.tutorialFinish = tutorialFinish;
       window.useGeneratedCode = useGeneratedCode;
-      window.useRecoveredCeoCode = useRecoveredCeoCode;
       var login = document.getElementById("loginButton");
       var loginCode = document.getElementById("loginCode");
       if (login && !login.dataset.bound) {
