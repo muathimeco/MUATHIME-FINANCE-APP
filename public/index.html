@@ -4826,12 +4826,70 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       notify(visible?"Cashier name will appear on receipts.":"Cashier name hidden on receipts. This preference is saved on this device.");
     }
 
+
+    function parkedSalesKey(){
+      const org=state.organisation||{},user=state.user||{};
+      return "mf_parked_sales_"+String(org.id||org.organisationId||"workspace").replace(/[^a-z0-9_-]/gi,"_")+"_"+String(user.id||user.memberId||"cashier").replace(/[^a-z0-9_-]/gi,"_");
+    }
+    function readParkedSales(){
+      try{const rows=JSON.parse(storageGet(parkedSalesKey(),"[]"));return Array.isArray(rows)?rows.filter(x=>x&&x.id&&Array.isArray(x.items)):[];}catch(_){return [];}
+    }
+    function writeParkedSales(rows){
+      if(!storageSet(parkedSalesKey(),JSON.stringify(rows)))throw new Error("This device could not save the parked sale. Free up browser storage and try again.");
+    }
+    function renderParkedSales(){
+      const rows=readParkedSales();if(!rows.length)return "";
+      return '<section class="panel parked-sales-panel"><div class="panel-head"><div><h3>Parked customer baskets</h3><p class="tiny">Saved on this device · resume when the customer is ready</p></div><span class="pill">'+rows.length+'/10</span></div>'+rows.map(row=>{
+        const id=String(row.id).replace(/[^a-z0-9_-]/gi,"");
+        const label=String(row.customerName||"Walk-in customer");
+        const total=Number(row.items.reduce((sum,item)=>sum+Number(item.qty||0)*Number(item.price||0),0));
+        return '<div class="settings-info-row"><div><strong>'+escapeHtml(label)+'</strong><div class="tiny">'+row.items.length+' product line(s) · '+escapeHtml(formatMoney(total))+' · '+escapeHtml(new Date(row.createdAt).toLocaleTimeString())+'</div></div><div class="row-actions"><button class="btn" onclick="resumeParkedSale(\\''+id+'\\')">Resume</button><button class="btn secondary" onclick="discardParkedSale(\\''+id+'\\')">Discard</button></div></div>';
+      }).join("")+'</section>';
+    }
+    function parkCurrentSale(){
+      if(state.receiptOpen||state.saleSubmitting)return;
+      if(!state.saleItems.length){notify("Add products before parking a sale.",true);return;}
+      try{
+        const rows=readParkedSales();if(rows.length>=10){notify("You have 10 parked baskets. Resume or discard one first.",true);return;}
+        const items=state.saleItems.map(item=>({id:item.id,name:item.name,qty:Number(item.qty),price:Number(item.price)}));
+        const customerName=$("saleCustomerName")?$("saleCustomerName").value.trim():"";
+        const customerPhone=$("saleCustomerPhone")?$("saleCustomerPhone").value.trim():"";
+        const memo=$("saleMemo")?$("saleMemo").value.trim():"";
+        const id="PARK-"+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2));
+        rows.unshift({id,createdAt:new Date().toISOString(),items,customerName,customerPhone,memo});
+        writeParkedSales(rows);
+        state.saleItems=[];state.selectedSaleProductId="";state.saleClientTxId="";
+        renderPage();updatePaymentInputs();syncCustomerDisplay();
+        notify("Sale parked. Serve the next customer, then resume it from Parked customer baskets.");
+      }catch(e){notify(e.message||"Could not park this sale.",true);}
+    }
+    function resumeParkedSale(id){
+      if(state.receiptOpen||state.saleSubmitting)return;
+      if(state.saleItems.length){notify("Finish or park the current basket before resuming another.",true);return;}
+      try{
+        const rows=readParkedSales(),index=rows.findIndex(x=>x.id===id);if(index<0){notify("That parked basket is no longer available.",true);return;}
+        const draft=rows[index];state.saleItems=draft.items.map(item=>({id:item.id,name:item.name,qty:Number(item.qty),price:Number(item.price)}));
+        rows.splice(index,1);writeParkedSales(rows);state.saleClientTxId="";
+        renderPage();
+        if($("saleCustomerName"))$("saleCustomerName").value=draft.customerName||"";
+        if($("saleCustomerPhone"))$("saleCustomerPhone").value=draft.customerPhone||"";
+        if($("saleMemo"))$("saleMemo").value=draft.memo||"";
+        updatePaymentInputs();syncCustomerDisplay();
+        notify("Basket resumed. Check the products and payment before completing the sale.");
+      }catch(e){state.saleItems=[];notify(e.message||"Could not resume this sale.",true);}
+    }
+    function discardParkedSale(id){
+      if(!confirm("Discard this parked basket? This cannot be undone."))return;
+      try{writeParkedSales(readParkedSales().filter(x=>x.id!==id));renderPage();notify("Parked basket discarded.");}
+      catch(e){notify(e.message||"Could not discard this basket.",true);}
+    }
+
     function renderSale() {
       return heading("Point of sale", "Scan or search products, review the basket, choose how the customer paid, then press Enter to complete the sale.") +
-        receiptActionsHtml() +
+        receiptActionsHtml() + renderParkedSales() +
         `<div class="sale-layout sale-workspace">
           <section class="panel sale-basket-panel">
-            <div class="panel-head sale-section-heading"><div><h3 style="margin:0">Sale basket</h3><span class="tiny">Items being purchased · use × to remove an item</span></div><span class="pill">${state.saleItems.length} item${state.saleItems.length===1?"":"s"}</span></div>
+            <div class="panel-head sale-section-heading"><div><h3 style="margin:0">Sale basket</h3><span class="tiny">Items being purchased · use × to remove an item</span></div><div class="row-actions"><span class="pill">${state.saleItems.length} item${state.saleItems.length===1?"":"s"}</span><button type="button" class="btn secondary" onclick="parkCurrentSale()" ${state.saleItems.length?"":"disabled"}>Park sale</button></div></div>
             <div id="saleBasket" class="sale-basket-list">${renderBasket()}</div>
           </section>
           <section class="panel sale-checkout-panel">
@@ -5225,6 +5283,27 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       }
       let payments = [];
       let cashTendered = 0;
+
+      // Block underpaid and incorrectly split tenders before any server request.
+      if(method==="Cash"){
+        cashTendered=Number($("cashTendered")?$("cashTendered").value:0);
+        if(!Number.isFinite(cashTendered)||cashTendered+0.001<total){
+          notify("Cash received is less than the total. Enter the full amount before completing the sale.",true);
+          if($("cashTendered"))$("cashTendered").focus();return;
+        }
+      }else if(method.indexOf(" + ")!==-1){
+        const cashAmount=Number($("cashPart")?$("cashPart").value:0);
+        const otherAmount=Number($("otherPart")?$("otherPart").value:0);
+        cashTendered=Number($("cashTendered")?$("cashTendered").value:0);
+        if(!Number.isFinite(cashAmount)||!Number.isFinite(otherAmount)||cashAmount<0||otherAmount<0||Math.abs(cashAmount+otherAmount-total)>0.01){
+          notify("The two payment amounts must add up exactly to "+formatMoney(total)+". Correct the split before completing the sale.",true);
+          if($("cashPart"))$("cashPart").focus();return;
+        }
+        if(cashTendered+0.001<cashAmount){
+          notify("Cash tendered is less than the cash portion. Enter the amount the customer handed over.",true);
+          if($("cashTendered"))$("cashTendered").focus();return;
+        }
+      }
 
       if (method === "Cash") {
         cashTendered = Number($("cashTendered").value || 0);
