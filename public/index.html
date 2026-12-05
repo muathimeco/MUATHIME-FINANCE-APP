@@ -3037,10 +3037,14 @@ html.low-performance #customerDisplayRoot *::after {
 <style>
 .mf-startup-screen{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 38%,rgba(139,92,246,.28),transparent 35%),radial-gradient(circle at 15% 85%,rgba(239,146,72,.16),transparent 32%),linear-gradient(145deg,#100c1c,#1c1530 58%,#100d1b);color:#fff!important;opacity:1;visibility:visible;transition:opacity .48s ease,visibility .48s ease}
 .mf-startup-screen.is-hidden{opacity:0;visibility:hidden;pointer-events:none}.mf-startup-screen *{color:#fff!important;-webkit-text-fill-color:#fff!important}
+html[data-mf-theme="light"] body .mf-startup-screen *,
+html[data-mf-theme="dark"] body .mf-startup-screen *{color:#fff!important;-webkit-text-fill-color:#fff!important}
+html[data-mf-theme="light"] body .mf-startup-screen .mf-startup-icon,
+html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text-fill-color:initial!important;color:initial!important}
 .mf-startup-inner{position:relative;display:flex;align-items:center;flex-direction:column;width:min(88vw,360px);padding:34px 26px;text-align:center;animation:mfStartupRise .75s cubic-bezier(.2,.8,.2,1) both}
 .mf-startup-halo{position:absolute;top:2px;width:174px;height:174px;border-radius:50%;background:radial-gradient(circle,rgba(164,123,255,.34),rgba(139,92,246,.06) 58%,transparent 72%);filter:blur(5px);animation:mfStartupPulse 2.8s ease-in-out infinite}
 .mf-startup-logo{position:relative;display:grid;place-items:center;width:112px;height:112px;margin:8px 0 26px;border:1px solid rgba(255,255,255,.32);border-radius:34px;background:linear-gradient(145deg,rgba(255,255,255,.19),rgba(255,255,255,.035));box-shadow:0 22px 58px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.3);backdrop-filter:blur(12px);transform:rotate(-5deg)}
-.mf-startup-monogram{font:950 76px/.9 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.12em;padding-right:7px;background:linear-gradient(145deg,#fff 5%,#e4d8ff 36%,#a78bfa 67%,#ffbd82 100%);background-clip:text;-webkit-background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:0 9px 30px rgba(167,139,250,.2);transform:rotate(5deg)}
+.mf-startup-icon{display:block;width:88px;height:88px;border-radius:25px;filter:drop-shadow(0 8px 22px rgba(139,92,246,.24))}
 .mf-startup-wordmark{font:900 23px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:.2em;margin-left:.2em}
 .mf-startup-subtitle{margin-top:8px;font:700 10px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:.28em;color:#c8b8f1!important;-webkit-text-fill-color:#c8b8f1!important}
 .mf-startup-line{width:156px;height:3px;margin-top:32px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}.mf-startup-line i{display:block;width:38%;height:100%;border-radius:9px;background:linear-gradient(90deg,#8b5cf6,#f2a36b);animation:mfStartupLoad 1.35s ease-in-out infinite}
@@ -3054,7 +3058,7 @@ html.low-performance #customerDisplayRoot *::after {
 </head>
 
 <body>
-  <div id="mfStartupScreen" class="mf-startup-screen" role="status" aria-label="Opening Muathime Finance"><div class="mf-startup-inner"><div class="mf-startup-halo"></div><div class="mf-startup-logo"><span class="mf-startup-monogram">M</span></div><div class="mf-startup-wordmark">MUATHIME</div><div class="mf-startup-subtitle">FINANCE WORKSPACE</div><div class="mf-startup-line"><i></i></div><div class="mf-startup-caption">Your business, in sync.</div></div></div>
+  <div id="mfStartupScreen" class="mf-startup-screen" role="status" aria-label="Opening Muathime Finance"><div class="mf-startup-inner"><div class="mf-startup-halo"></div><div class="mf-startup-logo"><img class="mf-startup-icon" src="./icons/muathime-512.svg" alt="Muathime logo"></div><div class="mf-startup-wordmark">MUATHIME</div><div class="mf-startup-subtitle">FINANCE WORKSPACE</div><div class="mf-startup-line"><i></i></div><div class="mf-startup-caption">Your business, in sync.</div></div></div>
   <section id="authentication" class="auth-shell">
   <div class="auth-card">
     <aside class="auth-hero">
