@@ -4953,22 +4953,30 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
     async function processBarcodeValue(rawCode) {
       const code = String(rawCode || "").trim();
       if (!code) return;
-      if (state.currentPage === "receiptChecker") { await verifyReceiptCode(code); return; }
+      const isReceipt = /^MF1-/i.test(code);
+      if (isReceipt) {
+        if (!state.token || !(state.permissions.makeSales || state.permissions.viewSalesActivity)) {
+          notify("Your account cannot check receipts. Ask a manager for access.", true); return;
+        }
+        if (state.receiptOpen) { notify("Finish or save the current receipt before checking another receipt.", true); return; }
+        if (state.currentPage !== "receiptChecker") await navigate("receiptChecker");
+        if (state.currentPage === "receiptChecker") await verifyReceiptCode(code);
+        return;
+      }
+      if (state.currentPage === "receiptChecker") {
+        if (!state.permissions.makeSales) { notify("This is a product barcode. Your account cannot make sales.", true); return; }
+        await navigate("sale");
+      }
       const productCode = code.toLowerCase();
       if (state.receiptOpen) { notify("Finish the current receipt before scanning another sale.", true); return; }
       if (!state.token || !state.permissions.makeSales) { notify("Your account does not have permission to make sales.", true); return; }
-
-      // Keep the current draft and payment/customer fields intact while scanning.
-      // Only navigate when the scan originated from another page.
       if (state.currentPage !== "sale") await navigate("sale");
       if (state.receiptOpen || state.saleSubmitting) return;
-
       const product = (state.products || []).find(function(p) {
         return String(p.sku || "").trim().toLowerCase() === productCode;
       });
-      if (!product) { notify("No product matches barcode / SKU: " + code, true); return; }
-      if (Number(product.qty) < 1) { notify(product.name + " is out of stock.", true); return; }
-
+      if (!product) { notify("Unknown barcode. Search for the product or add it in Stock if you have permission.", true); return; }
+      if (Number(product.qty) < 1) { notify(product.name + " is out of stock. Ask a stock manager to replenish it.", true); return; }
       const existing = state.saleItems.find(function(item) { return item.id === product.id; });
       const available = Number(product.qty);
       const nextQuantity = existing ? Number(existing.qty) + 1 : 1;
@@ -4976,10 +4984,8 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         notify("Cannot add " + product.name + ". Only " + available + " unit(s) are available.", true);
         return;
       }
-
       if (existing) existing.qty = nextQuantity;
       else state.saleItems.push({id:product.id,name:product.name,qty:1,price:Number(product.price||0)});
-
       const basket = $("saleBasket");
       if (basket) basket.innerHTML = renderBasket();
       if ($("saleQuantity")) $("saleQuantity").value = "1";
@@ -4989,8 +4995,8 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
 
     // Camera barcode scanner for phones and tablets. Requires HTTPS and camera permission.
     async function startCameraScanner(mode) {
-      mode = mode === "inventory" ? "inventory" : "sale";
-      if (mode === "sale" && (!state.permissions.makeSales || state.receiptOpen || state.saleSubmitting)) {
+      mode = ["inventory","receipt","sale"].indexOf(mode)>=0 ? mode : "sale";
+      if ((mode === "sale" && !state.permissions.makeSales) || (mode === "receipt" && !(state.permissions.makeSales || state.permissions.viewSalesActivity)) || ((mode === "sale" || mode === "receipt") && (state.receiptOpen || state.saleSubmitting))) {
         notify("Camera scanning is unavailable while a receipt is open or checkout is running.", true); return;
       }
       if (mode === "inventory" && !state.permissions.manageInventory) {
@@ -5005,7 +5011,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       stopCameraScanner();
       state.cameraScanMode = mode;
       const overlay = $("mfCameraOverlay");
-      overlay.innerHTML = `<div class="mf-camera-card"><div class="panel-head"><div><h3 style="margin:0">Scan product barcode</h3><p class="tiny">${mode === "sale" ? "Each successful scan adds one item to the draft basket. Checkout is still required." : "The scanned value will be entered into the product SKU / Barcode field."}</p></div><span class="pill">Live camera</span></div><video id="mfCameraVideo" class="mf-camera-video" autoplay muted playsinline></video><div id="mfCameraStatus" class="mf-camera-status">Starting camera…</div><div class="mf-camera-actions"><button type="button" class="btn secondary" onclick="stopCameraScanner()">Close camera</button></div><p class="tiny">Allow camera permission when your browser asks. Keep the barcode steady and well lit.</p></div>`;
+      overlay.innerHTML = `<div class="mf-camera-card"><div class="panel-head"><div><h3 style="margin:0">${mode === "receipt" ? "Scan a receipt or product" : mode === "inventory" ? "Scan product barcode" : "Smart scan"}</h3><p class="tiny">${mode === "receipt" ? "Receipt codes open the original sale. Product barcodes open checkout." : mode === "sale" ? "Product codes add items. Receipt codes open Receipt Checker." : "The scanned value will be entered into the product SKU / Barcode field."}</p></div><span class="pill">Live camera</span></div><video id="mfCameraVideo" class="mf-camera-video" autoplay muted playsinline></video><div id="mfCameraStatus" class="mf-camera-status">Starting camera…</div><div class="mf-camera-actions"><button type="button" class="btn secondary" onclick="stopCameraScanner()">Close camera</button></div><p class="tiny">Allow camera permission when your browser asks. Keep the barcode steady and well lit.</p></div>`;
       overlay.classList.remove("hidden");
       try {
         const supportedFormats = typeof BarcodeDetector.getSupportedFormats === "function" ? await BarcodeDetector.getSupportedFormats() : ["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"];
@@ -5020,7 +5026,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         video.srcObject = stream;
         await video.play();
         const status = $("mfCameraStatus");
-        if (status) status.textContent = "Camera ready — point it at a product barcode.";
+        if (status) status.textContent = mode === "receipt" ? "Camera ready — point it at a receipt or product barcode." : "Camera ready — point it at a barcode.";
         const scanFrame = async function() {
           if (!state.cameraStream || overlay.classList.contains("hidden") || !video || video.readyState < 2) return;
           try {
@@ -5033,7 +5039,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
                 state.cameraLastRead = value;
                 state.cameraLastReadAt = now;
                 if (status) status.textContent = "Read: " + value + " — " + (mode === "sale" ? "adding to draft basket…" : "barcode entered");
-                if (mode === "sale") await processBarcodeValue(value);
+                if (mode === "sale" || mode === "receipt") { await processBarcodeValue(value); if(mode === "receipt"){stopCameraScanner();return;} }
                 else {
                   const field = $("productSku");
                   if (field) { field.value = value; field.dispatchEvent(new Event("input", {bubbles:true})); }
@@ -5252,9 +5258,19 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
           mpesaCode: $("mpesaCode") ? $("mpesaCode").value.trim().toUpperCase() : "",
           memo: $("saleMemo").value.trim()
         };
-        if (Array.isArray(result.products)) state.products = result.products;
+        const saleCost = state.saleItems.reduce(function(sum,item){const p=(state.products||[]).find(function(x){return x.id===item.id;});return sum+Number(p&&p.cost||0)*Number(item.qty||0);},0);
+        if (Array.isArray(result.updatedProducts)) {
+          const changed = new Map(result.updatedProducts.map(function(p){return [p.id,p];}));
+          state.products = (state.products||[]).map(function(p){return changed.has(p.id)?Object.assign({},p,changed.get(p.id)):p;});
+        } else if (Array.isArray(result.products)) state.products = result.products;
         if (Array.isArray(result.credits)) state.credits = result.credits;
-        if (result.statistics) state.statistics = result.statistics;
+        if (state.permissions.viewFinance && !result.duplicate) {
+          state.statistics.sales = Number(state.statistics.sales||0) + Number(result.total||total);
+          state.statistics.costOfGoods = Number(state.statistics.costOfGoods||0) + saleCost;
+          state.statistics.grossProfit = Number(state.statistics.grossProfit||0) + Number(result.total||total) - saleCost;
+          state.statistics.profit = Number(state.statistics.profit||0) + Number(result.total||total) - saleCost;
+          state.statistics.shortageCount = (state.products||[]).filter(function(p){return Number(p.qty)<=Number(p.reorderAt);}).length;
+        }
         state.receiptOpen = true;
         state.currentPage = "sale";
         buildNavigation();
@@ -5262,7 +5278,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         updatePaymentInputs();
         state.customerDisplayCelebration={active:true,customerName:state.lastReceipt.customer||"",businessName:state.lastReceipt.organisation||state.organisation&&state.organisation.name||""};
         if(state.customerDisplayCelebrationTimer)clearTimeout(state.customerDisplayCelebrationTimer);
-        await syncCustomerDisplay();
+        Promise.resolve().then(syncCustomerDisplay).catch(function(){});
         state.customerDisplayCelebrationTimer=setTimeout(function(){state.customerDisplayCelebration=null;state.customerDisplayStage="idle";state.customerDisplayLastBasketSignature="";syncCustomerDisplay();},6500);
         showReceiptDecision();
         refreshStockBadge();
