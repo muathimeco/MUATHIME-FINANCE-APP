@@ -506,9 +506,11 @@ async function verifyReceipt_(ctx,d){
   if(!permissionsFor_(ctx.role).makeSales&&!permissionsFor_(ctx.role).viewSalesActivity)throw new Error('You do not have permission to verify receipts.');
   const code=cleanText_(d&&d.code,60).toUpperCase().replace(/\s+/g,'');
   if(!/^MF1-[A-HJ-NP-Z2-9]{14}$/.test(code))return {success:true,verified:false,status:'INVALID',message:'This is not a valid Muathime receipt code. Check the receipt and scan again.'};
+  // Rate-limit every well-formed lookup, including misses, before querying sales.
+  // Otherwise random valid-shaped codes can bypass the limiter and enumerate the receipt table.
+  if(!await consumeRateLimit_('MF_RECEIPT_CHECK_'+ctx.orgId+'_'+ctx.memberId,120,900))throw new Error('Too many receipt checks. Wait a few minutes and try again.');
   const sale=await sbOne_('sales','select=id,organisation_id,receipt_number,receipt_verification_code,total,payments,status,created_at,cashier_name&organisation_id=eq.'+enc_(ctx.orgId)+'&receipt_verification_code=eq.'+enc_(code)+'&limit=1');
   if(!sale)return {success:true,verified:false,status:'NOT_FOUND',message:'No original sale with this code exists in this business.'};
-  if(!await consumeRateLimit_('MF_RECEIPT_CHECK_'+ctx.orgId+'_'+ctx.memberId,120,900))throw new Error('Too many receipt checks. Wait a few minutes and try again.');
   const rows=await sbSelect_('sale_items','select=id,product_id,product_name,unit,quantity,unit_price,line_total&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.asc');
   const refundRows=rows.length?await sbSelect_('sale_refund_items','select=sale_item_id,quantity&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_item_id=in.('+rows.map(x=>x.id).join(',')+')'):[];
   const refundHeaders=await sbSelect_('sale_refunds','select=refund_number,amount,payment_method,reason,restocked,created_at&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.desc');
