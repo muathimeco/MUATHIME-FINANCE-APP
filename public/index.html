@@ -3062,6 +3062,25 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
 @media(max-width:560px){.mf-offline-queue-banner{align-items:stretch;flex-direction:column}.mf-offline-queue-banner .btn{width:100%}}
 @media(prefers-reduced-motion:reduce){.mf-startup-inner,.mf-startup-halo,.mf-startup-line i{animation:none!important}}
 </style>
+<style>
+/* Muathime precision layer: consistent controls, legible numbers and accessible focus. */
+.panel { border:1px solid var(--border); box-shadow:0 7px 24px rgba(25,20,14,.045); }
+.btn { min-height:46px; border-radius:11px; font-weight:750; }
+input, select, textarea { min-height:46px; }
+.metric-value, .analytics-stat strong, td { font-variant-numeric:tabular-nums; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline:3px solid color-mix(in srgb, var(--orange) 58%, transparent);
+  outline-offset:2px;
+}
+.mf-setup-panel { border-left:4px solid var(--orange); }
+@media (max-width:650px) {
+  .btn, .action-tile, .nav-button { min-height:48px; }
+  .panel { box-shadow:0 4px 16px rgba(25,20,14,.04); }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}
+</style>
 </head>
 
 <body>
@@ -4726,6 +4745,9 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         </div>`;
       } else {
         output += `<div class="metrics">${metric("Products", (state.products || []).length)}${metric("Low-stock alerts", alerts.length)}</div>`;
+      }
+      if ((state.products || []).length === 0 && state.permissions.manageInventory) {
+        output += `<div class="panel mf-setup-panel"><div class="panel-head"><div><span class="eyebrow">QUICK START</span><h3>Set up your shop in a few minutes</h3><p class="tiny">Three simple steps. You can change everything later.</p></div><span class="pill">Getting started</span></div><div class="quick-actions"><button class="action-tile" type="button" onclick="navigate('inventory')"><span class="action-icon">01</span>Add your products</button>${state.permissions.manageTeam?`<button class="action-tile" type="button" onclick="navigate('team')"><span class="action-icon">02</span>Add your staff</button>`:""}<button class="action-tile" type="button" onclick="navigate('settings')"><span class="action-icon">03</span>Set business preferences</button></div><p class="tiny">Then make a small test sale to learn the checkout. No payment gateway setup is required.</p></div>`;
       }
       output += renderDashboardDeviceCodes();
       output += `<div class="dashboard-grid"><div class="dashboard-stack">`;
