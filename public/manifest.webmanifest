@@ -2,13 +2,13 @@
   "id": "./",
   "name": "Muathime Finance",
   "short_name": "Muathime",
-  "description": "Business sales, inventory and finance workspace.",
+  "description": "Business sales, inventory and finance workspace, installable and ready for offline use.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#fffaf3",
-  "theme_color": "#ef8c35",
+  "background_color": "#171126",
+  "theme_color": "#171126",
   "icons": [
     {
       "src": "./icons/muathime-192.svg",
