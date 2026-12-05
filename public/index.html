@@ -3327,6 +3327,16 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       const m=String(error&&error.message||error||"").toLowerCase();
       return ["could not reach its server","took too long to respond","failed to fetch","networkerror","you're offline","network request failed"].some(x=>m.indexOf(x)!==-1);
     }
+
+    function createLocalReceiptVerificationCode() {
+      const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const bytes=new Uint8Array(14);
+      if(!window.crypto||!window.crypto.getRandomValues)throw new Error("Secure receipt codes need a secure browser connection. Reconnect before saving this sale.");
+      window.crypto.getRandomValues(bytes);
+      let code="MF1-";for(let i=0;i<bytes.length;i++)code+=alphabet[bytes[i]%alphabet.length];
+      return code;
+    }
+
     function queueOfflineSale(payload,total) {
       if(!state.user||!state.organisation)throw new Error("Sign in to an authorised workspace before recording an offline sale.");
       if(!Array.isArray(payload.payments)||payload.payments.length!==1||payload.payments[0].method!=="Cash")throw new Error("Only cash sales can be saved offline. M-Pesa, card, split payments and Deni need a live connection.");
@@ -3348,7 +3358,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       writeOfflineSalesQueue(queue);
       const sold={};items.forEach(item=>{sold[item.id]=(sold[item.id]||0)+item.qty;});
       state.products=state.products.map(product=>sold[product.id]?Object.assign({},product,{qty:Math.max(0,Number(product.qty)-sold[product.id])}):product);
-      state.lastReceipt={number:localReceipt,clientTxId,syncStatus:"PENDING",dateText:new Date(createdAt).toLocaleString(),organisation:state.organisation.name,currency:state.organisation.currency||"KES",customer:String(payload.customerName||"").trim(),customerPhone:payload.customerPhone||"",cashier:state.user.name||"Cashier",showCashier:receiptCashierPreference(),items,total:Number(total),payments:[{method:"Cash",amount:Number(total)}],changeDue:Math.max(0,Number(payload.cashTendered||0)-Number(total)),memo:"OFFLINE SALE · PENDING SYNC"};
+      state.lastReceipt={number:localReceipt,clientTxId,syncStatus:"PENDING",receiptVerificationCode:payload.receiptVerificationCode||"",dateText:new Date(createdAt).toLocaleString(),organisation:state.organisation.name,currency:state.organisation.currency||"KES",customer:String(payload.customerName||"").trim(),customerPhone:payload.customerPhone||"",cashier:state.user.name||"Cashier",showCashier:receiptCashierPreference(),items,total:Number(total),payments:[{method:"Cash",amount:Number(total)}],changeDue:Math.max(0,Number(payload.cashTendered||0)-Number(total)),memo:"OFFLINE SALE · PENDING SYNC"};
       state.receiptOpen=true;state.currentPage="sale";saveOfflineSnapshot();buildNavigation();renderPage();updatePaymentInputs();showReceiptDecision();refreshStockBadge();renderOfflineStatus();
       notify("Offline sale saved on this device. Receipt "+localReceipt+" is PENDING SYNC, not yet confirmed online.",true);
       return true;
@@ -3366,7 +3376,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
           queue=queue.filter(item=>item.clientTxId!==row.clientTxId);writeOfflineSalesQueue(queue);synced++;
           if(Array.isArray(result.products))state.products=result.products;
           if(result.statistics)state.statistics=result.statistics;
-          if(state.lastReceipt&&state.lastReceipt.clientTxId===row.clientTxId){state.lastReceipt.number=result.receiptNumber||result.id||state.lastReceipt.number;state.lastReceipt.syncStatus="SYNCED";}
+          if(state.lastReceipt&&state.lastReceipt.clientTxId===row.clientTxId){state.lastReceipt.number=result.receiptNumber||result.id||state.lastReceipt.number;state.lastReceipt.receiptVerificationCode=result.receiptVerificationCode||state.lastReceipt.receiptVerificationCode;state.lastReceipt.syncStatus="SYNCED";}if(state.archivedReceipt&&state.archivedReceipt.clientTxId===row.clientTxId){state.archivedReceipt.number=result.receiptNumber||result.id||state.archivedReceipt.number;state.archivedReceipt.receiptVerificationCode=result.receiptVerificationCode||state.archivedReceipt.receiptVerificationCode;state.archivedReceipt.syncStatus="SYNCED";}
         }
         if(synced){saveOfflineSnapshot();notify(synced+" offline sale"+(synced===1?"":"s")+" synced successfully. Online stock and receipts are now updated.");}
       }catch(error){notify("A pending offline sale needs attention: "+(error.message||error)+". It remains saved on this device.",true);}
@@ -5204,6 +5214,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
 
       state.saleSubmitting = true;
       state.saleClientTxId = state.saleClientTxId || (window.crypto && crypto.randomUUID ? crypto.randomUUID() : "MF-" + Date.now() + "-" + Math.random().toString(36).slice(2));
+      salePayload.receiptVerificationCode = salePayload.receiptVerificationCode || createLocalReceiptVerificationCode();
       const saleButton = document.getElementById("saveSaleButton");
       if (saleButton) { saleButton.disabled = true; saleButton.textContent = "Saving sale…"; }
       const salePayload = {
