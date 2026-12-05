@@ -451,7 +451,7 @@ async function recordSale_(ctx,d){
   if(tendered+0.001<cash)throw new Error('Cash tendered is less than the cash payment.');
   const result=await sbRpc_('mf_record_sale',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_member_name:ctx.member.full_name,p_items:saleItems,p_payments:checked,p_cash_tendered:tendered,p_memo:cleanText_(d.memo||'',250),p_price_tier:d.priceTier==='wholesale'?'wholesale':'retail',p_client_tx_id:clientTxId||null,p_credit_customer_id:creditAmount>0?String(creditCustomer.id):null,p_mpesa_code:cleanText_(d.mpesaCode||'',30),p_local_date:localDate_()});
   let sale=result.sale||result;
-  if(!sale.id&&sale.receipt_number){sale=await sbOne_('sales','select=id,organisation_id,receipt_number,total,payments,status,created_at,cashier_name&organisation_id=eq.'+enc_(ctx.orgId)+'&receipt_number=eq.'+enc_(sale.receipt_number)+'&limit=1')||sale;}
+  if(!sale.id&&sale.receipt_number){sale=await sbOne_('sales','select=id,organisation_id,receipt_number,receipt_verification_code,total,payments,status,created_at,cashier_name&organisation_id=eq.'+enc_(ctx.orgId)+'&receipt_number=eq.'+enc_(sale.receipt_number)+'&limit=1')||sale;}
   const receiptVerificationCode=await createReceiptVerificationCode_(ctx.orgId,sale);
   await auditInsert_(ctx.orgId,ctx.memberId,'SALE_RECORDED',{receiptNumber:sale.receipt_number||'',total:total,itemCount:saleItems.length}); const freshProducts=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
   const receiptItems=saleItems.map(x=>{const p=byId[x.id],price=d.priceTier==='wholesale'&&Number(p.wholesale_price)>0?Number(p.wholesale_price):Number(p.selling_price);return {id:x.id,name:p.product_name,qty:x.qty,price:price,lineTotal:roundMoney_(price*x.qty)};});
@@ -465,23 +465,31 @@ async function recordSale_(ctx,d){
 }
 
 async function createReceiptVerificationCode_(orgId,sale){
-  if(!sale||!sale.id||!sale.receipt_number||!APP_PEPPER)return '';
-  const message=String(orgId)+'|'+String(sale.id)+'|'+String(sale.receipt_number)+'|'+String(sale.created_at||'');
-  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(APP_PEPPER),{name:'HMAC',hash:'SHA-256'},false,['sign']);
-  const signed=new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(message)));
-  const signature=Array.from(signed).map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24).toUpperCase();
-  return 'MF1-'+String(sale.id).replace(/-/g,'').toUpperCase()+'-'+signature;
+  if(!sale||!sale.id||!sale.receipt_number)return '';
+  if(sale.receipt_verification_code)return String(sale.receipt_verification_code);
+  const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for(let attempt=0;attempt<8;attempt++){
+    const bytes=new Uint8Array(14);crypto.getRandomValues(bytes);
+    let code='MF1-';for(let i=0;i<bytes.length;i++)code+=alphabet[bytes[i]%alphabet.length];
+    try{
+      const saved=await sbPatch_('sales','id=eq.'+enc_(sale.id)+'&organisation_id=eq.'+enc_(orgId)+'&receipt_verification_code=is.null',{receipt_verification_code:code});
+      if(saved.length)return code;
+    }catch(error){
+      const current=await sbOne_('sales','select=receipt_verification_code&id=eq.'+enc_(sale.id)+'&organisation_id=eq.'+enc_(orgId)+'&limit=1');
+      if(current&&current.receipt_verification_code)return String(current.receipt_verification_code);
+      if(attempt===7)throw error;
+    }
+    const current=await sbOne_('sales','select=receipt_verification_code&id=eq.'+enc_(sale.id)+'&organisation_id=eq.'+enc_(orgId)+'&limit=1');
+    if(current&&current.receipt_verification_code)return String(current.receipt_verification_code);
+  }
+  throw new Error('The sale was saved, but its receipt verification code could not be issued. Retry the receipt action.');
 }
 async function verifyReceipt_(ctx,d){
   if(!permissionsFor_(ctx.role).makeSales&&!permissionsFor_(ctx.role).viewSalesActivity)throw new Error('You do not have permission to verify receipts.');
-  const code=cleanText_(d&&d.code,100).toUpperCase().replace(/\s+/g,'');
-  const match=/^MF1-([0-9A-F]{32})-([0-9A-F]{24})$/.exec(code);
-  if(!match)return {success:true,verified:false,status:'INVALID',message:'This is not a valid Muathime receipt code. Check the receipt and scan again.'};
-  const hex=match[1],saleId=hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
-  const sale=await sbOne_('sales','select=id,organisation_id,receipt_number,total,payments,status,created_at,cashier_name&organisation_id=eq.'+enc_(ctx.orgId)+'&id=eq.'+enc_(saleId)+'&limit=1');
+  const code=cleanText_(d&&d.code,60).toUpperCase().replace(/\s+/g,'');
+  if(!/^MF1-[A-HJ-NP-Z2-9]{14}$/.test(code))return {success:true,verified:false,status:'INVALID',message:'This is not a valid Muathime receipt code. Check the receipt and scan again.'};
+  const sale=await sbOne_('sales','select=id,organisation_id,receipt_number,receipt_verification_code,total,payments,status,created_at,cashier_name&organisation_id=eq.'+enc_(ctx.orgId)+'&receipt_verification_code=eq.'+enc_(code)+'&limit=1');
   if(!sale)return {success:true,verified:false,status:'NOT_FOUND',message:'No original sale with this code exists in this business.'};
-  const expected=await createReceiptVerificationCode_(ctx.orgId,sale);
-  if(!expected||expected!==code)return {success:true,verified:false,status:'INVALID',message:'The receipt code could not be authenticated.'};
   if(!await consumeRateLimit_('MF_RECEIPT_CHECK_'+ctx.orgId+'_'+ctx.memberId,120,900))throw new Error('Too many receipt checks. Wait a few minutes and try again.');
   const rows=await sbSelect_('sale_items','select=product_name,quantity,unit_price,line_total&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.asc');
   const rawStatus=String(sale.status||'COMPLETED').toUpperCase();
