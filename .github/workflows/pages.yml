@@ -209,7 +209,7 @@ jobs:
           if '["download", "⬇", "Download", true]' in source:
               raise SystemExit("Download must use the compact app/login buttons, not occupy a main navigation slot.")
           sw = Path("public/service-worker.js").read_text(encoding="utf-8")
-          if "muathime-shell-v7" not in sw or "Never cache authentication, financial APIs" not in sw:
+          if "muathime-shell-v8" not in sw or "Never cache authentication, financial APIs" not in sw:
               raise SystemExit("Offline shell cache version or API cache-exclusion guard is missing.")
           manifest = json.loads(Path("public/manifest.webmanifest").read_text(encoding="utf-8"))
           if manifest.get("display") != "standalone" or not manifest.get("icons"):
@@ -273,7 +273,7 @@ jobs:
           payment_ui_missing = [item for item in payment_ui_required if item not in source]
           if payment_ui_missing:
               raise SystemExit("Payment-method selection/setup contract failed; missing: " + ", ".join(payment_ui_missing))
-          if "muathime-shell-v7" not in sw or 'updateViaCache: "none"' not in source or "controllerchange" not in source:
+          if "muathime-shell-v8" not in sw or 'updateViaCache: "none"' not in source or "controllerchange" not in source:
               raise SystemExit("Service worker must force a fresh app shell and reload clients after an update.")
           print("Payment-method selection, method-specific details, validation and forced app-shell updates passed.")
           print("PWA install entry points, offline snapshot safety, separate profit/loss cards, cache exclusions and manifest passed.")
