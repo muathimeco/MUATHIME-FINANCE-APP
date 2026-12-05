@@ -444,12 +444,13 @@ async function saveProduct_(ctx,d){
   if(!name||price<=0)throw new Error('Product name and a selling price greater than zero are required.');
   const batchNo=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
   if(expiryDate&&!validIsoDate_(expiryDate))throw new Error('Enter a real batch expiry date in YYYY-MM-DD format.');
-  const id=d.id?cleanText_(d.id,80):Utilities.getUuid();
+  const id=d.id?uuidText_(d.id,'product'):Utilities.getUuid();
+  let openingQty;if(d.qty==null||d.qty===''){if(d.id){const existing=await sbOne_('products','select=quantity&id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.ACTIVE');if(!existing)throw new Error('Product not found.');openingQty=quantityNumber_(existing.quantity,'Stock quantity',0,100000000);}else openingQty=0;}else openingQty=quantityNumber_(d.qty,'Stock quantity',0,100000000);
   await sbRpc_('mf_save_product',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_product_id:id,
     p_name:name,p_sku:sku||null,p_category:cleanText_(d.category||'General',60),
     p_unit:cleanText_(d.unit||'unit',20),p_cost:cost,p_selling_price:price,
-    p_wholesale_price:wholesale,p_quantity:qty,p_reorder_level:reorder,
+    p_wholesale_price:wholesale,p_quantity:openingQty,p_reorder_level:reorder,
     p_batch_number:batchNo||null,p_expiry_date:expiryDate||null
   });
   return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
@@ -461,14 +462,14 @@ async function stocktakeHistory_(ctx){
 }
 async function stocktake_(ctx,d){
   requirePermission_(ctx,'manageInventory');
-  const productId=cleanText_(d.productId,80),counted=quantityNumber_(d.countedQuantity,'Counted quantity',0,100000000);
+  const productId=uuidText_(d.productId,'product'),counted=quantityNumber_(d.countedQuantity,'Counted quantity',0,100000000);
   const reason=cleanText_(d.reason,80),note=cleanText_(d.note||'',180),clientTxId=cleanText_(d.clientTxId,100);
   if(!productId||!reason||!clientTxId)throw new Error('Choose a product, a reason and submit the count again.');
   const saved=await sbRpc_('mf_stocktake_adjust',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_product_id:productId,p_counted_quantity:counted,p_reason:reason,p_note:note,p_client_tx_id:clientTxId});
   const products=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
   return Object.assign({},saved||{},{success:true,products:products,history:await stocktakeHistory_(ctx)});
 }
-async function deleteProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const id=cleanText_(d.id,80),p=await sbOne_('products','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId);if(!p)throw new Error('Product not found.');await sbPatch_('products','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{status:'ARCHIVED',updated_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_ARCHIVED',{productId:id,name:p.product_name});return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};}
+async function deleteProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const id=uuidText_(d.id,'product'),p=await sbOne_('products','select=*&id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId));if(!p)throw new Error('Product not found.');await sbPatch_('products','id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId),{status:'ARCHIVED',updated_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_ARCHIVED',{productId:id,name:p.product_name});return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};}
 
 /* Sales — Apps Script lock serialises checkout requests; every query is tenant-scoped. */
 async function recordSale_(ctx,d){
@@ -476,10 +477,10 @@ async function recordSale_(ctx,d){
   if(!Array.isArray(d.items)||!d.items.length)throw new Error('Add at least one item to the sale.');
   if(!Array.isArray(d.payments)||!d.payments.length)throw new Error('Payment details are required.');
   const clientTxId=cleanText_(d.clientTxId||'',100),customerName=cleanText_(d.customerName||'',100),customerPhone=cleanText_(d.customerPhone||'',30);
-  let total=0;const ids=[...new Set(d.items.map(x=>String(x.id)))];
+  let total=0;const ids=[...new Set(d.items.map(x=>uuidText_(x&&x.id,'product')))];
   const rows=await sbSelect_('products','select=id,product_name,selling_price,wholesale_price,cost_price,quantity,unit&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&id=in.('+ids.join(',')+')');
   const byId={};rows.forEach(p=>byId[p.id]=p);const qtyMap={};
-  d.items.forEach(x=>{const id=String(x.id);qtyMap[id]=Math.round(((qtyMap[id]||0)+quantityNumber_(x.qty,'Sale quantity',0.001,1000000))*1000)/1000;});
+  d.items.forEach(x=>{const id=uuidText_(x&&x.id,'product');qtyMap[id]=Math.round(((qtyMap[id]||0)+quantityNumber_(x.qty,'Sale quantity',0.001,1000000))*1000)/1000;});
   const saleItems=[];Object.keys(qtyMap).forEach(id=>{const p=byId[id];if(!p)throw new Error('A product in this cart is no longer available.');const price=d.priceTier==='wholesale'&&Number(p.wholesale_price)>0?Number(p.wholesale_price):Number(p.selling_price);total+=price*qtyMap[id];saleItems.push({id:id,qty:qtyMap[id]});});
   total=roundMoney_(total);const paymentConfig=await sbOne_('organisation_payment_settings','select=receive_methods&organisation_id=eq.'+enc_(ctx.orgId));
   const configuredPaymentMethods=Array.isArray(paymentConfig&&paymentConfig.receive_methods)?paymentConfig.receive_methods.map(function(m){return cleanText_(m&&m.title,30);}).filter(Boolean):[];
@@ -535,12 +536,12 @@ async function createReceiptVerificationCode_(orgId,sale,requestedCode){
 }
 async function refundSale_(ctx,d){
   if(!permissionsFor_(ctx.role).manageRefunds)throw new Error('A manager or owner must approve refunds.');
-  const saleId=cleanText_(d&&d.saleId,60);
+  const saleId=uuidText_(d&&d.saleId,'sale');
   const items=Array.isArray(d&&d.items)?d.items:[];
   const clientTxId=cleanText_(d&&d.clientTxId||Utilities.getUuid(),100);
   const result=await sbRpc_('mf_refund_sale',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_sale_id:saleId,
-    p_items:items.map(x=>({saleItemId:cleanText_(x.saleItemId,60),quantity:quantityNumber_(x.quantity,'Refund quantity',0.001,1000000)})),
+    p_items:items.map(x=>({saleItemId:uuidText_(x.saleItemId,'sale item'),quantity:quantityNumber_(x.quantity,'Refund quantity',0.001,1000000)})),
     p_payment_method:cleanText_(d&&d.paymentMethod||'Cash',30),
     p_reason:cleanText_(d&&d.reason||'',300),
     p_restock:Boolean(d&&d.restock),p_client_tx_id:clientTxId
@@ -637,8 +638,8 @@ async function closeShift_(ctx,d){
 /* Team */
 async function listMembers_(ctx){requirePermission_(ctx,'manageTeam');return (await sbSelect_('members','select=id,full_name,role,status,created_at,last_login_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc&limit=500')).map(m=>({id:m.id,name:m.full_name,role:roleOut_(m.role),code:'Hidden after issue',status:m.status,createdAt:m.created_at,lastLoginAt:m.last_login_at||null}));}
 async function createMember_(ctx,d){requirePermission_(ctx,'manageTeam');const name=cleanText_(d.name,100),role=String(d.role||'').toUpperCase();if(!name)throw new Error('Employee name is required.');if(['ASSISTANT_CEO','MANAGER','CASHIER','STOCK'].indexOf(role)<0)throw new Error('Invalid employee role.');const count=(await sbSelect_('members','select=id&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&limit=501')).length;if(count>=MF.MAX_MEMBERS)throw new Error('This workspace has reached its member limit.');const code=await createUniqueCode_(role==='ASSISTANT_CEO'?'ACE':role.slice(0,3),10),id=Utilities.getUuid(),h=hashSecret_(code);await sbInsert_('members',{id:id,organisation_id:ctx.orgId,full_name:name,member_code:h,password_hash:h,role:role.toLowerCase(),status:'ACTIVE',created_by:ctx.memberId});await sbInsert_('access_codes',{code_hash:h,organisation_id:ctx.orgId,member_id:id,code_kind:'MEMBER',status:'ACTIVE'});await auditInsert_(ctx.orgId,ctx.memberId,'MEMBER_CREATED',{memberId:id,name:name,role:role});return {success:true,code:code,members:await listMembers_(ctx)};}
-async function updateMemberRole_(ctx,d){requirePermission_(ctx,'manageTeam');const id=String(d.memberId||d.id||''),role=String(d.role||'').toUpperCase();if(['ASSISTANT_CEO','MANAGER','CASHIER','STOCK'].indexOf(role)<0)throw new Error('Invalid role.');const m=await sbOne_('members','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE');if(!m||m.role==='ceo')throw new Error('Member not found or cannot be changed.');await sbPatch_('members','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{role:role.toLowerCase()});await auditInsert_(ctx.orgId,ctx.memberId,'MEMBER_ROLE_CHANGED',{memberId:id,role:role});return {success:true,members:await listMembers_(ctx)};}
-async function revokeMember_(ctx,d){requirePermission_(ctx,'manageTeam');const id=String(d.memberId||'');if(!id||id===ctx.memberId)throw new Error('You cannot revoke your own access.');const m=await sbOne_('members','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE');if(!m||m.role==='ceo')throw new Error('Member not found or CEO account cannot be revoked here.');await sbPatch_('members','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{status:'REVOKED',revoked_at:nowIso_()});await sbPatch_('access_codes','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+id,{status:'REVOKED'});await sbPatch_('sessions','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+id+'&status=eq.ACTIVE',{status:'REVOKED',ended_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'MEMBER_REVOKED',{memberId:id,name:m.full_name});return {success:true,members:await listMembers_(ctx)};}
+async function updateMemberRole_(ctx,d){requirePermission_(ctx,'manageTeam');const id=uuidText_(d.memberId||d.id,'team member'),role=String(d.role||'').toUpperCase();if(['ASSISTANT_CEO','MANAGER','CASHIER','STOCK'].indexOf(role)<0)throw new Error('Invalid role.');const m=await sbOne_('members','select=*&id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.ACTIVE');if(!m||m.role==='ceo')throw new Error('Member not found or cannot be changed.');await sbPatch_('members','id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId),{role:role.toLowerCase()});await auditInsert_(ctx.orgId,ctx.memberId,'MEMBER_ROLE_CHANGED',{memberId:id,role:role});return {success:true,members:await listMembers_(ctx)};}
+async function revokeMember_(ctx,d){requirePermission_(ctx,'manageTeam');const id=uuidText_(d.memberId,'team member');if(id===ctx.memberId)throw new Error('You cannot revoke your own access.');const m=await sbOne_('members','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE');if(!m||m.role==='ceo')throw new Error('Member not found or CEO account cannot be revoked here.');await sbPatch_('members','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{status:'REVOKED',revoked_at:nowIso_()});await sbPatch_('access_codes','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+id,{status:'REVOKED'});await sbPatch_('sessions','organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+id+'&status=eq.ACTIVE',{status:'REVOKED',ended_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'MEMBER_REVOKED',{memberId:id,name:m.full_name});return {success:true,members:await listMembers_(ctx)};}
 
 
 
@@ -655,8 +656,8 @@ async function salesActivity_(ctx){
 /* Employer can issue a replacement employee code; the previous code and sessions are revoked. */
 async function reissueMemberCode_(ctx,d){
   requirePermission_(ctx,'manageTeam');
-  const id=String(d.memberId||'');
-  if(!id||id===ctx.memberId)throw new Error('Choose another team member.');
+  const id=uuidText_(d.memberId,'team member');
+  if(id===ctx.memberId)throw new Error('Choose another team member.');
   const m=await sbOne_('members','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE');
   if(!m||String(m.role||'').toLowerCase()==='ceo')throw new Error('Employee not found or protected account.');
   if(!await consumeRateLimit_('MF_MEMBER_CODE_CHANGE_'+ctx.orgId+'_'+id,1,30)){
@@ -742,7 +743,7 @@ async function saveSupplier_(ctx,d){
 }
 async function createPurchaseOrder_(ctx,d){
   requirePermission_(ctx,'manageInventory');
-  const supplierId=cleanText_(d.supplierId,80),productId=cleanText_(d.productId,80);
+  const supplierId=uuidText_(d.supplierId,'supplier'),productId=uuidText_(d.productId,'product');
   const qty=quantityNumber_(d.quantity,'Order quantity',0.001,10000000),unitCost=moneyNumber_(d.unitCost,'Unit cost');
   const batchNumber=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
   if(expiryDate&&!validIsoDate_(expiryDate))throw new Error('Enter a real batch expiry date in YYYY-MM-DD format.');
@@ -758,7 +759,7 @@ async function createPurchaseOrder_(ctx,d){
 async function recordSupplierPayment_(ctx,d){
   requirePermission_(ctx,'manageInventory');
   if(!permissionsFor_(ctx.role).viewFinance)throw new Error('Only authorised finance roles can record supplier payments.');
-  const supplierId=cleanText_(d.supplierId,80),amount=moneyNumber_(d.amount,'Payment amount');
+  const supplierId=uuidText_(d.supplierId,'supplier'),amount=moneyNumber_(d.amount,'Payment amount');
   const method=cleanText_(d.method,30),note=cleanText_(d.note||'',180),clientTxId=cleanText_(d.clientTxId,100);
   const allowed=['Cash','M-Pesa','Airtel Money','Bank Transfer','Card','Cheque','Other'];
   if(!supplierId||!clientTxId)throw new Error('Choose a supplier and submit the payment again.');
@@ -771,8 +772,7 @@ async function recordSupplierPayment_(ctx,d){
 }
 async function receivePurchaseOrder_(ctx,d){
   requirePermission_(ctx,'manageInventory');
-  const orderId=cleanText_(d.orderId,80);
-  if(!orderId)throw new Error('Choose a purchase order to receive.');
+  const orderId=uuidText_(d.orderId,'purchase order');
   await sbRpc_('mf_receive_purchase_order',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_order_id:orderId
   });
@@ -858,6 +858,7 @@ async function createUniqueCode_(prefix,length){const chars='ABCDEFGHJKLMNPQRSTU
 function cleanText_(v,max){return String(v==null?'':v).replace(/[<>\u0000-\u001f]/g,' ').trim().slice(0,max||500);}
 function moneyNumber_(v,label){const n=Number(v);if(!Number.isFinite(n)||n<0)throw new Error((label||'Amount')+' must be a valid non-negative number.');return roundMoney_(n);}
 function integer_(v,label,min,max){const n=Number(v);if(!Number.isInteger(n)||n<min||n>max)throw new Error((label||'Value')+' must be a whole number between '+min+' and '+max+'.');return n;}
+function uuidText_(value,label){const s=String(value||'').trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s))throw new Error('Choose a valid '+(label||'record')+'.');return s;}
 function quantityNumber_(v,label,min,max){const n=Number(v);if(!Number.isFinite(n)||n<min||n>max||Math.abs(n-Math.round(n*1000)/1000)>1e-9)throw new Error((label||'Quantity')+' must be between '+min+' and '+max+' with at most 3 decimal places.');return Math.round(n*1000)/1000;}
 async function consumeRateLimit_(key,maxAttempts,windowSeconds){
   return await sbRpc_('mf_consume_rate_limit',{
@@ -877,8 +878,7 @@ function getServerStatus(){return {app:MF.NAME,version:MF.VERSION,storage:'Supab
 async function testSupabaseConnection(){const c=sbConfig_();await sbSelect_('organisations','select=id&limit=1');return {success:true,message:'Supabase connection successful.',url:c.url};}
 
 // This API uses explicit access-code/session authentication, not browser cookies.
-// CORS is not an authorization boundary; allowing HTTPS origins prevents GitHub Pages
-// custom-domain, preview, and origin variations from being reported as opaque fetch failures.
+// CORS is an additional browser boundary; session checks and server-side permissions remain authoritative.
 function apiResponse(body,status,origin){
  const headers={"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Max-Age":"86400","Vary":"Origin"};
  const allowedOrigins=new Set(["https://muathimeco.github.io","http://localhost:5173","http://127.0.0.1:5500"]);
