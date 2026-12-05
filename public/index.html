@@ -2237,6 +2237,7 @@ html[data-mf-theme="dark"] select option {
 #customerDisplayRoot .thankyou-business,#application #localCustomerDisplay .thankyou-business{font-size:clamp(17px,2vw,24px)}
 #customerDisplayRoot .thankyou-caption,#application #localCustomerDisplay .thankyou-caption{margin-top:18px;font-size:13px;font-weight:850;letter-spacing:.2em;opacity:.75}
 @keyframes customerStageIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+#customerDisplayRoot .payment-poster-kicker,#application #localCustomerDisplay .payment-poster-kicker,#customerDisplayRoot .payment-poster-amount,#application #localCustomerDisplay .payment-poster-amount{display:none!important}
 @media(max-width:650px){#customerDisplayRoot .customer-display-live,#application #localCustomerDisplay .customer-display-live{padding:24px 16px}#customerDisplayRoot .payment-poster-methods,#application #localCustomerDisplay .payment-poster-methods{grid-template-columns:1fr}}
 
 /* Accessible dark-mode controls and error feedback.
@@ -3621,7 +3622,7 @@ html[data-mf-theme="dark"] #authentication .muted {
           if(!state.customerDisplayCelebration||!state.customerDisplayCelebration.active){
             state.customerDisplayStage="payment";state.customerDisplayStageTimer=null;syncCustomerDisplay();
           }
-        },1350);
+        },2000);
       }
       const stage=state.customerDisplayStage||(items.length?"amount":"idle");
       const displayTheme=prefs.customerDisplayTheme==="dark"?"dark":"light";
