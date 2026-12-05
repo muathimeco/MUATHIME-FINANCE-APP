@@ -2569,7 +2569,13 @@ html[data-mf-theme="dark"] #authentication .muted {
     #application .sale-section-heading{margin-bottom:16px}
     #application .sale-basket-list{max-height:calc(100vh - 290px);min-height:180px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
     #application .sale-basket-total{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:2px solid var(--border);padding-top:16px;margin-top:14px;font-weight:800}
-    #application .sale-basket-total strong{font-size:clamp(21px,2.4vw,30px);color:var(--orange-deep)}
+    #application .sale-basket-total strong{font-size:clamp(18px,2vw,24px);color:var(--orange-deep)}
+    #application .payment-setup-step{display:flex;flex-direction:column;gap:5px;padding:13px 15px;margin:16px 0 10px;border:1px solid var(--border);border-left:4px solid var(--orange);border-radius:12px;background:var(--surface-soft)}
+    #application .payment-setup-step strong{font-size:12px;letter-spacing:.08em}
+    #application .payment-setup-step span{font-size:12px;color:var(--muted);line-height:1.5}
+    #application .payment-details-step{margin-top:22px}
+    #application .sale-key-help{margin:9px 0 0;text-align:center}
+    #application .sale-key-help kbd{display:inline-block;padding:2px 7px;border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;background:var(--surface-soft);font-weight:900}
     #application .sale-scan-panel{padding:14px;margin:0 0 14px;border:1px solid var(--border);background:var(--surface-soft)}
     #application .sale-quantity-row{display:grid;grid-template-columns:minmax(100px,.65fr) minmax(130px,1fr);gap:10px;align-items:end}
     #application .sale-add-button{width:100%;margin-bottom:1px;min-height:45px}
@@ -4260,7 +4266,7 @@ html[data-mf-theme="dark"] #authentication .muted {
               <select id="previousCustomerSelect" onchange="usePreviousCustomer(this.value)">
                 ${previousCustomerOptionsHtml()}
               </select>
-              <label for="saleCustomerName">Customer name (optional)</label>
+              <label for="saleCustomerName">Customer name (optional; required for Deni)</label>
               <input id="saleCustomerName" type="text" maxlength="100" placeholder="Leave blank for walk-in customer" autocomplete="name">
               <label for="saleCustomerPhone">Customer phone (optional; required for Deni)</label>
               <input id="saleCustomerPhone" type="tel" maxlength="30" placeholder="e.g. 07xx xxx xxx">
@@ -4603,6 +4609,11 @@ html[data-mf-theme="dark"] #authentication .muted {
       const total = saleTotal();
       const method = $("saleMethod").value;
       const customerPhone = method === "Deni" ? savedCustomerPhone : "";
+      if (method === "Deni" && !customerName) {
+        notify("Enter the customer's name for a Deni sale.", true);
+        if ($("saleCustomerName")) $("saleCustomerName").focus();
+        return;
+      }
       if (method === "Deni" && !customerPhone) {
         notify("Enter the customer's phone number for a Deni sale.", true);
         if ($("saleCustomerPhone")) $("saleCustomerPhone").focus();
@@ -4765,6 +4776,8 @@ html[data-mf-theme="dark"] #authentication .muted {
         </div>
       </div>`;
       gate.classList.add("open");
+      gate.tabIndex=-1;
+      gate.focus();
     }
 
     function finishReceiptDecision() {
@@ -5533,6 +5546,26 @@ async function receivePurchaseOrderUi(id){
       }, true);
     })();
 
+    // POS keyboard workflow: Enter records a sale, Enter prints the completed receipt,
+    // and Delete discards only the receipt (never the already-recorded sale).
+    document.addEventListener("keydown",function(event){
+      if(!state.token||state.currentPage!=="sale"||event.ctrlKey||event.altKey||event.metaKey)return;
+      const target=event.target;
+      const typing=target&&target.matches&&target.matches("input,textarea,select,[contenteditable='true']");
+      if(state.receiptOpen){
+        if(typing)return;
+        if(event.key==="Enter"){event.preventDefault();event.stopPropagation();chooseReceiptAction("print");}
+        else if(event.key==="Delete"){event.preventDefault();event.stopPropagation();chooseReceiptAction("discard");}
+        return;
+      }
+      if(event.key!=="Enter"||state.saleSubmitting||!state.saleItems.length)return;
+      if(target&&target.id==="barcodeInput")return;
+      if(target&&target.id==="saleProductSearch")return;
+      event.preventDefault();
+      event.stopPropagation();
+      submitSale();
+    });
+    
     // Restore only information the user explicitly asked this device to remember.
     // The access code stays on this device until Remember Me is unchecked or site data is cleared.
     const rememberedAccessCode = storageGet("mf_saved_access_code", "");
