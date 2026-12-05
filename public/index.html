@@ -4273,7 +4273,7 @@ html[data-mf-theme="dark"] #authentication .muted {
               <label>Payment method</label>
               <select id="saleMethod" onchange="updatePaymentInputs()"><option value="Cash">Cash</option>
                 ${(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[]).map(m=>'<option value="'+escapeHtml(m.title||m.type)+'">'+escapeHtml(m.title||m.type)+'</option>').join("")}
-                <option value="Card">Card / POS</option><option value="Bank Transfer">Bank Transfer</option><option value="PesaLink">PesaLink</option>
+                <option value="Card">Card / POS</option>${!(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)&&state.paymentSettings.receiveMethods.some(m=>m.title==="Bank Transfer"))?'<option value="Bank Transfer">Bank Transfer</option>':""}${!(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)&&state.paymentSettings.receiveMethods.some(m=>m.title==="PesaLink"))?'<option value="PesaLink">PesaLink</option>':""}
                 ${state.permissions.createDeniSale ? `<option value="Deni">Deni (pay later)</option>` : ""}
                 <option value="Cash + M-Pesa">Cash + M-Pesa</option><option value="Cash + Airtel Money">Cash + Airtel Money</option><option value="Cash + Card">Cash + Card</option>
               </select>
