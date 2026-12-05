@@ -2200,6 +2200,45 @@ html[data-mf-theme="dark"] select option {
     .customer-display-page .customer-display-brand span,.customer-display-page .customer-display-item small,.customer-display-page .customer-display-footer{color:#777!important}
     .customer-display-page .muted{color:#6c665f!important}
 
+/* Customer-facing screen: high contrast, calm surfaces and quick stage transitions. */
+#customerDisplayRoot .customer-display-page,#application #localCustomerDisplay .customer-display-page{min-height:100vh;padding:clamp(20px,4vw,56px);font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;transition:background .22s ease,color .22s ease}
+#customerDisplayRoot .customer-display-page.customer-display-theme-light,#application #localCustomerDisplay .customer-display-page.customer-display-theme-light{background:#f4f6f8!important;color:#17202a!important}
+#customerDisplayRoot .customer-display-page.customer-display-theme-dark,#application #localCustomerDisplay .customer-display-page.customer-display-theme-dark{background:#171b22!important;color:#f7f8fa!important}
+#customerDisplayRoot .customer-display-page * ,#application #localCustomerDisplay .customer-display-page *{-webkit-text-fill-color:currentColor!important}
+#customerDisplayRoot .customer-display-theme-light *,#application #localCustomerDisplay .customer-display-theme-light *{color:#17202a!important}
+#customerDisplayRoot .customer-display-theme-dark *,#application #localCustomerDisplay .customer-display-theme-dark *{color:#f7f8fa!important}
+#customerDisplayRoot .customer-display-brand,#application #localCustomerDisplay .customer-display-brand{max-width:1100px;margin:0 auto 22px;font-size:15px;letter-spacing:.14em}
+#customerDisplayRoot .customer-display-brand span,#application #localCustomerDisplay .customer-display-brand span{color:#a65d1c!important;font-size:11px}
+#customerDisplayRoot .customer-display-theme-dark .customer-display-brand span,#application #localCustomerDisplay .customer-display-theme-dark .customer-display-brand span{color:#ffbd75!important}
+#customerDisplayRoot .customer-display-live,#application #localCustomerDisplay .customer-display-live{max-width:1100px;margin:0 auto;padding:clamp(28px,6vw,76px);border-radius:26px;text-align:center;border:1px solid #dce2e8;background:#fff!important;box-shadow:0 18px 55px rgba(20,32,45,.09);animation:customerStageIn .28s ease-out both}
+#customerDisplayRoot .customer-display-theme-dark .customer-display-live,#application #localCustomerDisplay .customer-display-theme-dark .customer-display-live{background:#242b35!important;border-color:#414b59;box-shadow:0 18px 55px rgba(0,0,0,.24)}
+#customerDisplayRoot .customer-display-total,#application #localCustomerDisplay .customer-display-total{font-size:clamp(58px,10vw,120px);line-height:1.04;font-weight:950;letter-spacing:-.055em;margin:14px 0 22px;color:#101820!important}
+#customerDisplayRoot .customer-display-theme-dark .customer-display-total,#application #localCustomerDisplay .customer-display-theme-dark .customer-display-total{color:#fff!important}
+#customerDisplayRoot .customer-display-label,#application #localCustomerDisplay .customer-display-label{margin-top:34px;font-size:clamp(13px,1.5vw,17px);font-weight:850;letter-spacing:.16em;color:#526170!important}
+#customerDisplayRoot .customer-display-theme-dark .customer-display-label,#application #localCustomerDisplay .customer-display-theme-dark .customer-display-label{color:#c6d0dc!important}
+#customerDisplayRoot .customer-display-shop,#application #localCustomerDisplay .customer-display-shop{font-size:clamp(18px,2vw,24px);font-weight:800}
+#customerDisplayRoot .customer-display-hint,#application #localCustomerDisplay .customer-display-hint{margin:22px 0 0;font-size:clamp(14px,1.5vw,18px);color:#526170!important}
+#customerDisplayRoot .customer-display-theme-dark .customer-display-hint,#application #localCustomerDisplay .customer-display-theme-dark .customer-display-hint{color:#c6d0dc!important}
+#customerDisplayRoot .payment-poster,#application #localCustomerDisplay .payment-poster{max-width:820px;margin:24px auto 0;padding:clamp(22px,4vw,38px);border:1px solid #dce2e8;border-radius:22px;background:#f7f9fb!important;text-align:center;animation:customerStageIn .32s ease-out both}
+#customerDisplayRoot .customer-display-theme-dark .payment-poster,#application #localCustomerDisplay .customer-display-theme-dark .payment-poster{background:#303a47!important;border-color:#536171}
+#customerDisplayRoot .payment-poster-amount,#application #localCustomerDisplay .payment-poster-amount{font-size:clamp(32px,5vw,58px);font-weight:950;margin:10px 0 18px}
+#customerDisplayRoot .payment-poster-methods,#application #localCustomerDisplay .payment-poster-methods{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:20px 0}
+#customerDisplayRoot .payment-poster-method,#application #localCustomerDisplay .payment-poster-method{padding:18px;border:1px solid #d5dde5;border-radius:16px;background:#fff!important;text-align:left}
+#customerDisplayRoot .customer-display-theme-dark .payment-poster-method,#application #localCustomerDisplay .customer-display-theme-dark .payment-poster-method{background:#202833!important;border-color:#536171}
+#customerDisplayRoot .payment-poster-method strong,#application #localCustomerDisplay .payment-poster-method strong{display:block;font-size:clamp(24px,3vw,36px);font-weight:950;margin:8px 0;overflow-wrap:anywhere}
+#customerDisplayRoot .payment-poster-method small,#application #localCustomerDisplay .payment-poster-method small{font-size:12px;font-weight:850;letter-spacing:.08em}
+#customerDisplayRoot .payment-poster-instructions,#application #localCustomerDisplay .payment-poster-instructions{color:#526170!important;font-size:13px}
+#customerDisplayRoot .customer-display-theme-dark .payment-poster-instructions,#application #localCustomerDisplay .customer-display-theme-dark .payment-poster-instructions{color:#d0d8e2!important}
+#customerDisplayRoot .thankyou-scene,#application #localCustomerDisplay .thankyou-scene{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:30px;animation:customerStageIn .32s ease-out both}
+#customerDisplayRoot .thankyou-check,#application #localCustomerDisplay .thankyou-check{display:grid;place-items:center;width:clamp(76px,10vw,116px);height:clamp(76px,10vw,116px);border-radius:50%;background:#168653!important;color:#fff!important;font-size:clamp(42px,6vw,64px);font-weight:900;box-shadow:0 12px 32px rgba(22,134,83,.2)}
+#customerDisplayRoot .thankyou-scene h1,#application #localCustomerDisplay .thankyou-scene h1{font-size:clamp(38px,6vw,76px);line-height:1.08;margin:12px 0;font-weight:950}
+#customerDisplayRoot .thankyou-scene h1 span,#application #localCustomerDisplay .thankyou-scene h1 span{color:#c36b20!important}
+#customerDisplayRoot .customer-display-theme-dark .thankyou-scene h1 span,#application #localCustomerDisplay .customer-display-theme-dark .thankyou-scene h1 span{color:#ffbd75!important}
+#customerDisplayRoot .thankyou-business,#application #localCustomerDisplay .thankyou-business{font-size:clamp(17px,2vw,24px)}
+#customerDisplayRoot .thankyou-caption,#application #localCustomerDisplay .thankyou-caption{margin-top:18px;font-size:13px;font-weight:850;letter-spacing:.2em;opacity:.75}
+@keyframes customerStageIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:650px){#customerDisplayRoot .customer-display-live,#application #localCustomerDisplay .customer-display-live{padding:24px 16px}#customerDisplayRoot .payment-poster-methods,#application #localCustomerDisplay .payment-poster-methods{grid-template-columns:1fr}}
+
 /* Accessible dark-mode controls and error feedback.
    The global theme rule sets white text by default; these semantic controls
    intentionally restore contrasting foreground/background pairs. */
@@ -2830,7 +2869,10 @@ html[data-mf-theme="dark"] #authentication .muted {
       paymentSettings: null,
       paymentSettingsBusy: false,
       customerDisplayCelebration: null,
-      customerDisplayCelebrationTimer: null
+      customerDisplayCelebrationTimer: null,
+      customerDisplayStage: "idle",
+      customerDisplayLastBasketSignature: "",
+      customerDisplayStageTimer: null
     };
 
     const $ = function (id) {
@@ -3563,24 +3605,41 @@ html[data-mf-theme="dark"] #authentication .muted {
       const selectedReceiveType=$("saleReceiveMethod")?$("saleReceiveMethod").value:"";
       const local=$("localCustomerDisplay");
       const ids=Array.from(new Set([...(Array.isArray(state.customerDisplayIds)?state.customerDisplayIds:[]),state.customerDisplayId].filter(Boolean)));
-      const amountText=formatMoney(saleTotal());
-      const items=Array.isArray(state.saleItems)?state.saleItems:[];
-      const rows=items.length?items.map(x=>'<div class="settings-device-row"><span>'+escapeHtml(x.name)+' × '+Number(x.qty)+'</span><strong>'+formatMoney(Number(x.price)*Number(x.qty))+'</strong></div>').join(""):'<p class="muted">Items added to the basket will appear here.</p>';
-      const prefs=readAppPreferences();
+      const amountText=formatMoney(saleTotal()),items=Array.isArray(state.saleItems)?state.saleItems:[],prefs=readAppPreferences();
       const celebration=state.customerDisplayCelebration||null;
+      const signature=items.length?JSON.stringify(items.map(x=>({id:x.id||x.name,qty:Number(x.qty),price:Number(x.price)}))):"";
+      if(celebration&&celebration.active){
+        state.customerDisplayStage="thankyou";
+        if(state.customerDisplayStageTimer){clearTimeout(state.customerDisplayStageTimer);state.customerDisplayStageTimer=null;}
+      }else if(!items.length){
+        state.customerDisplayStage="idle";state.customerDisplayLastBasketSignature="";
+        if(state.customerDisplayStageTimer){clearTimeout(state.customerDisplayStageTimer);state.customerDisplayStageTimer=null;}
+      }else if(signature!==state.customerDisplayLastBasketSignature){
+        state.customerDisplayLastBasketSignature=signature;state.customerDisplayStage="amount";
+        if(state.customerDisplayStageTimer)clearTimeout(state.customerDisplayStageTimer);
+        state.customerDisplayStageTimer=setTimeout(function(){
+          if(!state.customerDisplayCelebration||!state.customerDisplayCelebration.active){
+            state.customerDisplayStage="payment";state.customerDisplayStageTimer=null;syncCustomerDisplay();
+          }
+        },1350);
+      }
+      const stage=state.customerDisplayStage||(items.length?"amount":"idle");
+      const displayTheme=prefs.customerDisplayTheme==="dark"?"dark":"light";
+      const businessName=state.paymentSettings&&state.paymentSettings.businessName||state.organisation&&state.organisation.name||"";
+      const displayItems=stage==="idle"?[]:items;
       if(local){
-        const displayTheme=prefs.customerDisplayTheme==="dark"?"dark":"light";
-        if(celebration&&celebration.active){
-          local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="thankyou-scene" style="min-height:420px"><div class="thankyou-orbit"></div><div class="thankyou-spark">✦</div><div class="thankyou-check">✓</div><div class="thankyou-eyebrow">ORDER COMPLETE</div><h1>Thank you'+(celebration.customerName?', <span>'+escapeHtml(celebration.customerName)+'</span>':'!')+'</h1><p class="thankyou-business">for shopping with us at <strong>'+escapeHtml(celebration.businessName||state.organisation&&state.organisation.name||"")+'</strong></p><div class="thankyou-rule"></div><div class="thankyou-caption">WE APPRECIATE YOU</div></div></div>';
+        if(stage==="thankyou"&&celebration){
+          local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="thankyou-scene"><div class="thankyou-check">✓</div><div class="thankyou-eyebrow">ORDER COMPLETE</div><h1>Thank you'+(celebration.customerName?', <span>'+escapeHtml(celebration.customerName)+'</span>':'!')+'</h1><p class="thankyou-business">for shopping with us at <strong>'+escapeHtml(celebration.businessName||businessName)+'</strong></p><div class="thankyou-caption">WE APPRECIATE YOU</div></div></div>';
+        }else if(stage==="amount"){
+          local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="customer-display-brand">MUATHIME <span>LIVE CUSTOMER CHECKOUT</span></div><section class="customer-display-live customer-display-stage"><div class="customer-display-shop">'+escapeHtml(businessName)+'</div><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+amountText+'</div><p class="customer-display-hint">Please wait while payment options are prepared</p></section></div>';
+        }else if(stage==="payment"){
+          local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="customer-display-brand">MUATHIME <span>LIVE CUSTOMER CHECKOUT</span></div><section class="customer-display-live customer-display-stage"><div class="customer-display-shop">'+escapeHtml(businessName)+'</div><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+amountText+'</div>'+renderPaymentPoster(amountText,methods,businessName,selectedReceiveType)+'</section></div>';
         }else{
-          local.innerHTML='<div class="local-customer-heading">CUSTOMER CHECKOUT VIEW</div><div class="local-customer-total">'+amountText+'</div>'+rows+renderPaymentPoster(amountText,methods,state.paymentSettings&&state.paymentSettings.businessName||state.organisation&&state.organisation.name||"",selectedReceiveType);
+          local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="customer-display-brand">MUATHIME <span>LIVE CUSTOMER CHECKOUT</span></div><section class="customer-display-live customer-display-stage"><div class="customer-display-shop">'+escapeHtml(businessName)+'</div><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+formatMoney(0)+'</div><p class="customer-display-hint">Ready for the next customer</p></section></div>';
         }
       }
-      if(!ids.length||!state.token){
-        if(local)local.classList.remove("hidden");
-        return;
-      }
-      const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:items.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments,receiveMethods:methods,selectedReceiveType:selectedReceiveType,theme:prefs.customerDisplayTheme||"light",celebration:celebration}).catch(function(){return null;});};
+      if(!ids.length||!state.token){if(local)local.classList.remove("hidden");return;}
+      const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:displayItems.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments,receiveMethods:methods,selectedReceiveType:selectedReceiveType,displayStage:stage,theme:displayTheme,celebration:celebration}).catch(function(){return null;});};
       const results=await Promise.all(ids.map(payloadFor));
       const remoteActive=results.some(x=>x&&x.success&&!x.closed);
       if(local)local.classList.toggle("hidden",remoteActive&&!state.localCustomerViewOpen);
@@ -3614,19 +3673,22 @@ html[data-mf-theme="dark"] #authentication .muted {
       await refresh();if(customerDisplayTimer)clearInterval(customerDisplayTimer);customerDisplayTimer=setInterval(refresh,1600);
     }
     function renderCustomerDisplayData(r){
-      const d=r.display||{},items=Array.isArray(d.items)?d.items:[],currency=escapeHtml(r.currency||'KES');
-      const displayTheme=d.theme==="dark"?"dark":"light";
-      if(d.celebration&&d.celebration.active){
-        const customer=String(d.celebration.customerName||"");
-        const business=String(d.celebration.businessName||r.organisation||"");
-        displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="thankyou-scene"><div class="thankyou-orbit"></div><div class="thankyou-spark">✦</div><div class="thankyou-check">✓</div><div class="thankyou-eyebrow">ORDER COMPLETE</div><h1>Thank you'+(customer?', <span>'+escapeHtml(customer)+'</span>':'!')+'</h1><p class="thankyou-business">for shopping with us at <strong>'+escapeHtml(business)+'</strong></p><div class="thankyou-rule"></div><div class="thankyou-caption">WE APPRECIATE YOU</div></div></main>');
-        return;
-      }
-      let rows=items.map(x=>'<div class="customer-display-item"><span>'+escapeHtml(x.name)+' <small>× '+Number(x.qty)+'</small></span><strong>'+currency+' '+(Number(x.price)*Number(x.qty)).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong></div>').join('');
-      let pay='';if(d.showPaymentDetails&&Array.isArray(d.payments)){pay='<div class="customer-display-payments"><h3>PAYMENT BREAKDOWN</h3>'+d.payments.map(p=>'<div class="customer-display-item"><span>'+escapeHtml(p.method)+'</span><strong>'+currency+' '+Number(p.amount||0).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong></div>').join('')+'</div>';}
+      const d=r.display||{},currency=escapeHtml(r.currency||'KES'),displayTheme=d.theme==="dark"?"dark":"light";
       const amount=currency+' '+Number(d.total||0).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
+      const stage=d.celebration&&d.celebration.active?"thankyou":(d.displayStage||((Array.isArray(d.items)&&d.items.length)?"payment":"idle"));
+      if(stage==="thankyou"&&d.celebration){
+        const customer=String(d.celebration.customerName||""),business=String(d.celebration.businessName||r.organisation||"");
+        displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="thankyou-scene"><div class="thankyou-check">✓</div><div class="thankyou-eyebrow">ORDER COMPLETE</div><h1>Thank you'+(customer?', <span>'+escapeHtml(customer)+'</span>':'!')+'</h1><p class="thankyou-business">for shopping with us at <strong>'+escapeHtml(business)+'</strong></p><div class="thankyou-caption">WE APPRECIATE YOU</div></div></main>');return;
+      }
+      const business=escapeHtml(r.organisation||'Welcome');
+      if(stage==="amount"){
+        displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="customer-display-brand">MUATHIME <span>LIVE CUSTOMER CHECKOUT</span></div><section class="customer-display-live customer-display-stage"><div class="customer-display-shop">'+business+'</div><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+amount+'</div><p class="customer-display-hint">Please wait while payment options are prepared</p></section></main>');return;
+      }
+      if(stage==="idle"||!Array.isArray(d.items)||!d.items.length){
+        displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="customer-display-brand">MUATHIME <span>LIVE CUSTOMER CHECKOUT</span></div><section class="customer-display-live customer-display-stage"><div class="customer-display-shop">'+business+'</div><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+amount+'</div><p class="customer-display-hint">Ready for the next customer</p></section></main>');return;
+      }
       const poster=renderPaymentPoster(amount,d.receiveMethods||[],r.organisation||"",d.selectedReceiveType||"");
-      displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="customer-display-brand">MUATHIME <span>LIVE CUSTOMER CHECKOUT</span></div><section class="customer-display-live"><div class="customer-display-shop">'+escapeHtml(r.organisation||'Welcome')+'</div><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+amount+'</div><div class="customer-display-items">'+(rows||'<p class="muted">Items will appear here as they are scanned.</p>')+'</div>'+pay+poster+'<p class="customer-display-footer">Thank you for shopping with us</p></section></main>');
+      displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="customer-display-brand">MUATHIME <span>LIVE CUSTOMER CHECKOUT</span></div><section class="customer-display-live customer-display-stage"><div class="customer-display-shop">'+business+'</div><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+amount+'</div>'+poster+'</section></main>');
     }
     if(new URLSearchParams(location.search).get('display')==='1')window.addEventListener('load',openCustomerDisplayMode);
 
@@ -4548,7 +4610,7 @@ html[data-mf-theme="dark"] #authentication .muted {
         state.customerDisplayCelebration={active:true,customerName:state.lastReceipt.customer||"",businessName:state.lastReceipt.organisation||state.organisation&&state.organisation.name||""};
         if(state.customerDisplayCelebrationTimer)clearTimeout(state.customerDisplayCelebrationTimer);
         await syncCustomerDisplay();
-        state.customerDisplayCelebrationTimer=setTimeout(function(){state.customerDisplayCelebration=null;syncCustomerDisplay();},6500);
+        state.customerDisplayCelebrationTimer=setTimeout(function(){state.customerDisplayCelebration=null;state.customerDisplayStage="idle";state.customerDisplayLastBasketSignature="";syncCustomerDisplay();},6500);
         showReceiptDecision();
         refreshStockBadge();
         notify("Sale confirmed. Choose what to do with receipt " + state.lastReceipt.number + ".");
