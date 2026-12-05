@@ -3536,10 +3536,11 @@ html[data-mf-theme="dark"] #authentication .muted {
       return '<div class="panel customer-display-control"><div class="panel-head"><div><h3>Customer payment display</h3><p class="muted tiny">The customer sees the running total and payment instructions on a paired screen, or here if no second screen is connected.</p></div></div><label class="remember-row"><input id="showCustomerPaymentDetails" type="checkbox" '+(p.showPaymentDetails!==false?'checked':'')+' onchange="syncCustomerDisplay()"> <span>Also show split payment amounts</span></label><button class="btn secondary full" type="button" onclick="toggleLocalCustomerView()">Toggle customer view on this device</button><div id="localCustomerDisplay" class="local-customer-display hidden" aria-live="polite"></div><div id="customerDisplayConnectResult" class="hidden notice"></div></div>';
     }
     function paymentMethodTitle(method){
-      return ({PAYBILL:"M-PESA PAYBILL",TILL:"M-PESA BUY GOODS TILL",POCHI:"POCHI LA BIASHARA",SEND_MONEY:"SEND MONEY"})[method.type]||"PAYMENT METHOD";
+      return ({PAYBILL:"M-PESA PAYBILL",TILL:"M-PESA BUY GOODS TILL",POCHI:"POCHI LA BIASHARA",SEND_MONEY:"SEND MONEY",MPESA_PERSONAL:"M-PESA PERSONAL NUMBER",AIRTEL_MONEY:"AIRTEL MONEY"})[method.type]||"PAYMENT METHOD";
     }
-    function renderPaymentPoster(amountText,methods,businessName){
-      const list=Array.isArray(methods)?methods:[];
+    function renderPaymentPoster(amountText,methods,businessName,selectedType){
+      const all=Array.isArray(methods)?methods:[];
+      const list=selectedType?all.filter(m=>m.type===selectedType):all;
       if(!list.length)return '<section class="payment-poster"><div class="payment-poster-brand">MUATHIME FINANCE</div><div class="payment-poster-kicker">PAYMENT DETAILS</div><div class="payment-poster-subtitle">Please ask the cashier for the business payment option.</div></section>';
       const cards=list.map(m=>{
         const title=paymentMethodTitle(m);
@@ -3547,7 +3548,7 @@ html[data-mf-theme="dark"] #authentication .muted {
         const instruction=m.instructions||"";
         return '<div class="payment-poster-method"><small>'+escapeHtml(title)+'</small><strong>'+escapeHtml(m.number||"")+'</strong>'+(extra?'<span>'+escapeHtml(extra)+'</span>':'')+(instruction?'<span>'+escapeHtml(instruction)+'</span>':'')+'</div>';
       }).join("");
-      return '<section class="payment-poster"><div class="payment-poster-brand">MUATHIME FINANCE · '+escapeHtml(businessName||"YOUR PURCHASE")+'</div><div class="payment-poster-kicker">AMOUNT TO PAY</div><div class="payment-poster-amount">'+escapeHtml(amountText)+'</div><div class="payment-poster-subtitle">Choose one of the payment options below</div><div class="payment-poster-methods">'+cards+'</div><div class="payment-poster-instructions">Please confirm the business name and amount before sending. Keep your transaction message as proof of payment.</div></section>';
+      return '<section class="payment-poster"><div class="payment-poster-brand">MUATHIME FINANCE · '+escapeHtml(businessName||"YOUR PURCHASE")+'</div><div class="payment-poster-kicker">AMOUNT TO PAY</div><div class="payment-poster-amount">'+escapeHtml(amountText)+'</div><div class="payment-poster-subtitle">'+(selectedType?'PAY USING THIS OPTION':'Choose one of the payment options below')+'</div><div class="payment-poster-methods">'+cards+'</div><div class="payment-poster-instructions">Please confirm the business name and amount before sending. Keep your transaction message as proof of payment.</div></section>';
     }
     async function createCustomerDisplayUi(){
       if(state.customerDisplayBusy)return;state.customerDisplayBusy=true;
@@ -3559,6 +3560,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       const show=Boolean($("showCustomerPaymentDetails")?$("showCustomerPaymentDetails").checked:true),method=$("saleMethod")?$("saleMethod").value:'',payments=[];
       if(show&&method){if(method.indexOf(' + ')!==-1){payments.push({method:'Cash',amount:Number($("cashPart")&&$("cashPart").value||0)},{method:method.split(' + ')[1],amount:Number($("otherPart")&&$("otherPart").value||0)});}else{payments.push({method:method,amount:saleTotal()});}}
       const methods=state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[];
+      const selectedReceiveType=$("saleReceiveMethod")?$("saleReceiveMethod").value:"";
       const local=$("localCustomerDisplay");
       const ids=Array.from(new Set([...(Array.isArray(state.customerDisplayIds)?state.customerDisplayIds:[]),state.customerDisplayId].filter(Boolean)));
       const amountText=formatMoney(saleTotal());
@@ -3571,14 +3573,14 @@ html[data-mf-theme="dark"] #authentication .muted {
         if(celebration&&celebration.active){
           local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="thankyou-scene" style="min-height:420px"><div class="thankyou-orbit"></div><div class="thankyou-spark">✦</div><div class="thankyou-check">✓</div><div class="thankyou-eyebrow">ORDER COMPLETE</div><h1>Thank you'+(celebration.customerName?', <span>'+escapeHtml(celebration.customerName)+'</span>':'!')+'</h1><p class="thankyou-business">for shopping with us at <strong>'+escapeHtml(celebration.businessName||state.organisation&&state.organisation.name||"")+'</strong></p><div class="thankyou-rule"></div><div class="thankyou-caption">WE APPRECIATE YOU</div></div></div>';
         }else{
-          local.innerHTML='<div class="local-customer-heading">CUSTOMER CHECKOUT VIEW</div><div class="local-customer-total">'+amountText+'</div>'+rows+renderPaymentPoster(amountText,methods,state.paymentSettings&&state.paymentSettings.businessName||state.organisation&&state.organisation.name||"");
+          local.innerHTML='<div class="local-customer-heading">CUSTOMER CHECKOUT VIEW</div><div class="local-customer-total">'+amountText+'</div>'+rows+renderPaymentPoster(amountText,methods,state.paymentSettings&&state.paymentSettings.businessName||state.organisation&&state.organisation.name||"",selectedReceiveType);
         }
       }
       if(!ids.length||!state.token){
         if(local)local.classList.remove("hidden");
         return;
       }
-      const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:items.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments,receiveMethods:methods,theme:prefs.customerDisplayTheme||"light",celebration:celebration}).catch(function(){return null;});};
+      const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:items.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments,receiveMethods:methods,selectedReceiveType:selectedReceiveType,theme:prefs.customerDisplayTheme||"light",celebration:celebration}).catch(function(){return null;});};
       const results=await Promise.all(ids.map(payloadFor));
       const remoteActive=results.some(x=>x&&x.success&&!x.closed);
       if(local)local.classList.toggle("hidden",remoteActive&&!state.localCustomerViewOpen);
@@ -3623,7 +3625,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       let rows=items.map(x=>'<div class="customer-display-item"><span>'+escapeHtml(x.name)+' <small>× '+Number(x.qty)+'</small></span><strong>'+currency+' '+(Number(x.price)*Number(x.qty)).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong></div>').join('');
       let pay='';if(d.showPaymentDetails&&Array.isArray(d.payments)){pay='<div class="customer-display-payments"><h3>PAYMENT BREAKDOWN</h3>'+d.payments.map(p=>'<div class="customer-display-item"><span>'+escapeHtml(p.method)+'</span><strong>'+currency+' '+Number(p.amount||0).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong></div>').join('')+'</div>';}
       const amount=currency+' '+Number(d.total||0).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
-      const poster=renderPaymentPoster(amount,d.receiveMethods||[],r.organisation||"");
+      const poster=renderPaymentPoster(amount,d.receiveMethods||[],r.organisation||"",d.selectedReceiveType||"");
       displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="customer-display-brand">MUATHIME <span>LIVE CUSTOMER CHECKOUT</span></div><section class="customer-display-live"><div class="customer-display-shop">'+escapeHtml(r.organisation||'Welcome')+'</div><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+amount+'</div><div class="customer-display-items">'+(rows||'<p class="muted">Items will appear here as they are scanned.</p>')+'</div>'+pay+poster+'<p class="customer-display-footer">Thank you for shopping with us</p></section></main>');
     }
     if(new URLSearchParams(location.search).get('display')==='1')window.addEventListener('load',openCustomerDisplayMode);
@@ -3681,7 +3683,9 @@ html[data-mf-theme="dark"] #authentication .muted {
         {type:"PAYBILL",title:"M-Pesa Paybill",hint:"Customers pay through Lipa na M-Pesa → Paybill",numberLabel:"Paybill number",numberPlaceholder:"e.g. 123456",extraLabel:"Account number / reference",extraKey:"accountReference"},
         {type:"POCHI",title:"Pochi la Biashara",hint:"Customers send payment to your Pochi phone number",numberLabel:"Pochi phone number",numberPlaceholder:"e.g. 07XX XXX XXX",extraLabel:"Business name",extraKey:"recipientName"},
         {type:"TILL",title:"M-Pesa Till",hint:"Customers pay through Lipa na M-Pesa → Buy Goods",numberLabel:"Till number",numberPlaceholder:"e.g. 123456",extraLabel:"Business name",extraKey:"recipientName"},
-        {type:"SEND_MONEY",title:"Send Money",hint:"Customers send money to your registered phone number",numberLabel:"Recipient phone number",numberPlaceholder:"e.g. 07XX XXX XXX",extraLabel:"Recipient name",extraKey:"recipientName"}
+        {type:"MPESA_PERSONAL",title:"M-Pesa Personal Number",hint:"Customers use Send Money to pay your registered M-Pesa number",numberLabel:"M-Pesa phone number",numberPlaceholder:"e.g. 07XX XXX XXX",extraLabel:"Registered recipient name",extraKey:"recipientName"},
+        {type:"AIRTEL_MONEY",title:"Airtel Money",hint:"Customers send Airtel Money to your registered number",numberLabel:"Airtel Money phone number",numberPlaceholder:"e.g. 073X XXX XXX",extraLabel:"Registered recipient name",extraKey:"recipientName"},
+        {type:"SEND_MONEY",title:"Other Send Money",hint:"Customers send money to your registered phone number",numberLabel:"Recipient phone number",numberPlaceholder:"e.g. 07XX XXX XXX",extraLabel:"Recipient name",extraKey:"recipientName"}
       ];
       const paymentMethodCardsHtml=methodCards.map(m=>{
         const saved=savedMethod(m.type),enabled=Boolean(saved.number);
@@ -3745,7 +3749,7 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     async function savePaymentSettings(){
       if(state.paymentSettingsBusy)return;
-      const methodTypes=["PAYBILL","POCHI","TILL","SEND_MONEY"];
+      const methodTypes=["PAYBILL","POCHI","TILL","MPESA_PERSONAL","AIRTEL_MONEY","SEND_MONEY"];
       const receiveMethods=methodTypes.filter(type=>$("payMethod_"+type)&&$("payMethod_"+type).checked).map(type=>({
         type:type,
         number:$("paymentNumber_"+type)?$("paymentNumber_"+type).value.trim():"",
@@ -4141,6 +4145,7 @@ html[data-mf-theme="dark"] #authentication .muted {
                 <option>Cash + M-Pesa</option><option>Cash + Airtel Money</option><option>Cash + Card</option>
               </select>
               <div id="paymentInputs"></div>
+              <div id="customerReceiveChoiceWrap" class="customer-receive-choice"><label for="saleReceiveMethod">Customer payment option to display</label><select id="saleReceiveMethod" onchange="syncCustomerDisplay()"><option value="">Show all saved options</option>'+(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[]).map(m=>'<option value="'+escapeHtml(m.type)+'">'+escapeHtml(paymentMethodTitle(m))+'</option>').join("")+'</select><p class="tiny muted">Choose an option and it appears immediately on the customer display with the current total.</p></div>
               <label>Note / reference</label>
               <input id="saleMemo" placeholder="Optional transaction note">
               <button id="saveSaleButton" class="btn full" onclick="submitSale()">Complete sale</button>
