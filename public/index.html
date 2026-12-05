@@ -4258,7 +4258,7 @@ html[data-mf-theme="dark"] #authentication .muted {
               <div class="panel-head"><h3 style="margin:0">Barcode scanner</h3></div>
               <label for="barcodeInput">Scan barcode / product SKU</label>
               <div class="scan-row">
-                <input id="barcodeInput" placeholder="Scan barcode, then press Enter" autocomplete="off" ${state.products.length ? "" : "disabled"}>
+                <input id="barcodeInput" placeholder="Scan barcode, then press Enter" onkeydown="if(event.key==='Enter'){event.preventDefault();scanBarcodeNow();}" autocomplete="off" ${state.products.length ? "" : "disabled"}>
                 <button type="button" class="btn" onclick="scanBarcodeNow()" ${state.products.length ? "" : "disabled"}>Add scan</button>
                 <button type="button" class="btn secondary" onclick="startCameraScanner('sale')" ${state.products.length ? "" : "disabled"}>Camera</button>
               </div>
