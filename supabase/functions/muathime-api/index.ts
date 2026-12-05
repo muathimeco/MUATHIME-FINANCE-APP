@@ -261,6 +261,7 @@ async function api(sessionToken,action,payload){
     case 'deleteProduct':return await deleteProduct_(ctx,payload);
     case 'sale':return await recordSale_(ctx,payload);
     case 'verifyReceipt':return await verifyReceipt_(ctx,payload);
+    case 'refundSale':return await refundSale_(ctx,payload);
     case 'credits':return await listCredits_(ctx);
     case 'saveCreditAccount':return await saveCreditAccount_(ctx,payload);
     case 'repayCredit':return await repayCredit_(ctx,payload);
@@ -389,7 +390,7 @@ async function requireSession_(token){token=cleanText_(token,200);if(!token)thro
   const member=await sbOne_('members','select=*&id=eq.'+s.member_id+'&organisation_id=eq.'+org.id+'&status=eq.ACTIVE');if(!member)throw new Error('Your employee access has been revoked.');
   return {tokenHash:tokenHash,org:org,member:member,orgId:org.id,memberId:member.id,role:roleOut_(member.role)};
 }
-function permissionsFor_(role){const owner=role==='CEO'||role==='ASSISTANT_CEO',manager=role==='MANAGER',cashier=role==='CASHIER',stock=role==='STOCK';return {viewFinance:owner,viewSalesActivity:owner||manager,manageTeam:owner,viewAudit:owner,manageInventory:owner||manager||stock,makeSales:owner||manager||cashier,manageCredits:owner,createDeniSale:owner||cashier,manageExpenses:owner||cashier,manageShifts:owner||manager||cashier,sendDigest:owner};}
+function permissionsFor_(role){const owner=role==='CEO'||role==='ASSISTANT_CEO',manager=role==='MANAGER',cashier=role==='CASHIER',stock=role==='STOCK';return {viewFinance:owner,viewSalesActivity:owner||manager,manageTeam:owner,viewAudit:owner,manageInventory:owner||manager||stock,makeSales:owner||manager||cashier,manageRefunds:owner||manager,manageCredits:owner,createDeniSale:owner||cashier,manageExpenses:owner||cashier,manageShifts:owner||manager||cashier,sendDigest:owner};}
 function requirePermission_(ctx,p){if(!permissionsFor_(ctx.role)[p])throw new Error('You do not have permission to perform this action.');}
 async function bootstrap_(ctx){
   const perms=permissionsFor_(ctx.role),org=ctx.org;const raw=await sbSelect_('products','select=*&organisation_id=eq.'+org.id+'&status=eq.ACTIVE&order=product_name.asc&limit=5000');
@@ -430,7 +431,7 @@ async function recordSale_(ctx,d){
   if(!Array.isArray(d.payments)||!d.payments.length)throw new Error('Payment details are required.');
   const clientTxId=cleanText_(d.clientTxId||'',100),customerName=cleanText_(d.customerName||'',100),customerPhone=cleanText_(d.customerPhone||'',30);
   let total=0;const ids=[...new Set(d.items.map(x=>String(x.id)))];
-  const rows=await sbSelect_('products','select=id,product_name,selling_price,wholesale_price,quantity&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&id=in.('+ids.join(',')+')');
+  const rows=await sbSelect_('products','select=id,product_name,selling_price,wholesale_price,cost_price,quantity&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&id=in.('+ids.join(',')+')');
   const byId={};rows.forEach(p=>byId[p.id]=p);const qtyMap={};
   d.items.forEach(x=>{const id=String(x.id);qtyMap[id]=(qtyMap[id]||0)+integer_(x.qty,'Sale quantity',1,1000000);});
   const saleItems=[];Object.keys(qtyMap).forEach(id=>{const p=byId[id];if(!p)throw new Error('A product in this cart is no longer available.');const price=d.priceTier==='wholesale'&&Number(p.wholesale_price)>0?Number(p.wholesale_price):Number(p.selling_price);total+=price*qtyMap[id];saleItems.push({id:id,qty:qtyMap[id]});});
@@ -453,15 +454,16 @@ async function recordSale_(ctx,d){
   let sale=result.sale||result;
   if(!sale.id&&sale.receipt_number){sale=await sbOne_('sales','select=id,organisation_id,receipt_number,receipt_verification_code,total,payments,status,created_at,cashier_name&organisation_id=eq.'+enc_(ctx.orgId)+'&receipt_number=eq.'+enc_(sale.receipt_number)+'&limit=1')||sale;}
   const receiptVerificationCode=await createReceiptVerificationCode_(ctx.orgId,sale,d.receiptVerificationCode);
-  await auditInsert_(ctx.orgId,ctx.memberId,'SALE_RECORDED',{receiptNumber:sale.receipt_number||'',total:total,itemCount:saleItems.length}); const freshProducts=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
   const receiptItems=saleItems.map(x=>{const p=byId[x.id],price=d.priceTier==='wholesale'&&Number(p.wholesale_price)>0?Number(p.wholesale_price):Number(p.selling_price);return {id:x.id,name:p.product_name,qty:x.qty,price:price,lineTotal:roundMoney_(price*x.qty)};});
   if(creditAmount>0){
     const receiptNo=String(sale.receipt_number||'');
     const prior=await sbOne_('credit_sale_details','select=id&organisation_id=eq.'+ctx.orgId+'&receipt_number=eq.'+enc_(receiptNo)+'&limit=1');
     if(!prior)await sbInsert_('credit_sale_details',{organisation_id:ctx.orgId,credit_id:creditCustomer.id,receipt_number:receiptNo,customer_name:customerName,customer_phone:customerPhone,products:receiptItems,total:creditAmount,created_at:sale.created_at||nowIso_()});
   }
+  const duplicate=Boolean(result.duplicate);
+  const updatedProducts=saleItems.map(x=>{const p=byId[x.id];return publicProduct_(Object.assign({},p,{quantity:Math.max(0,Number(p.quantity||0)-(duplicate?0:x.qty))}),permissionsFor_(ctx.role).viewFinance);});
   const credits=creditAmount>0&&permissionsFor_(ctx.role).manageCredits?await listCreditsWithPurchases_(ctx):undefined;
-  return {success:true,id:sale.receipt_number,receiptNumber:sale.receipt_number,receiptVerificationCode:receiptVerificationCode,total:total,createdAt:sale.created_at||nowIso_(),organisationName:ctx.org.organisation_name,currency:ctx.org.currency||'KES',changeDue:Number(sale.change_due||0),items:receiptItems,payments:checked,customerName:customerName,customerPhone:customerPhone,cashierName:ctx.member.full_name,products:freshProducts,credits:credits,statistics:permissionsFor_(ctx.role).viewFinance?await calculateStatistics_(ctx.orgId,freshProducts):{sales:0,expenses:0,profit:0}};
+  return {success:true,id:sale.receipt_number,receiptNumber:sale.receipt_number,receiptVerificationCode:receiptVerificationCode,total:total,createdAt:sale.created_at||nowIso_(),organisationName:ctx.org.organisation_name,currency:ctx.org.currency||'KES',changeDue:Number(sale.change_due||0),items:receiptItems,payments:checked,customerName:customerName,customerPhone:customerPhone,cashierName:ctx.member.full_name,updatedProducts:updatedProducts,credits:credits,duplicate:duplicate};
 }
 
 async function createReceiptVerificationCode_(orgId,sale,requestedCode){
@@ -485,6 +487,21 @@ async function createReceiptVerificationCode_(orgId,sale,requestedCode){
   }
   throw new Error('The sale was saved, but its receipt verification code could not be issued. Retry the receipt action.');
 }
+async function refundSale_(ctx,d){
+  if(!permissionsFor_(ctx.role).manageRefunds)throw new Error('A manager or owner must approve refunds.');
+  const saleId=cleanText_(d&&d.saleId,60);
+  const items=Array.isArray(d&&d.items)?d.items:[];
+  const clientTxId=cleanText_(d&&d.clientTxId||Utilities.getUuid(),100);
+  const result=await sbRpc_('mf_refund_sale',{
+    p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_sale_id:saleId,
+    p_items:items.map(x=>({saleItemId:cleanText_(x.saleItemId,60),quantity:integer_(x.quantity,'Refund quantity',1,1000000)})),
+    p_payment_method:cleanText_(d&&d.paymentMethod||'Cash',30),
+    p_reason:cleanText_(d&&d.reason||'',300),
+    p_restock:Boolean(d&&d.restock),p_client_tx_id:clientTxId
+  });
+  return Object.assign({success:true},result||{});
+}
+
 async function verifyReceipt_(ctx,d){
   if(!permissionsFor_(ctx.role).makeSales&&!permissionsFor_(ctx.role).viewSalesActivity)throw new Error('You do not have permission to verify receipts.');
   const code=cleanText_(d&&d.code,60).toUpperCase().replace(/\s+/g,'');
@@ -492,11 +509,13 @@ async function verifyReceipt_(ctx,d){
   const sale=await sbOne_('sales','select=id,organisation_id,receipt_number,receipt_verification_code,total,payments,status,created_at,cashier_name&organisation_id=eq.'+enc_(ctx.orgId)+'&receipt_verification_code=eq.'+enc_(code)+'&limit=1');
   if(!sale)return {success:true,verified:false,status:'NOT_FOUND',message:'No original sale with this code exists in this business.'};
   if(!await consumeRateLimit_('MF_RECEIPT_CHECK_'+ctx.orgId+'_'+ctx.memberId,120,900))throw new Error('Too many receipt checks. Wait a few minutes and try again.');
-  const rows=await sbSelect_('sale_items','select=product_name,quantity,unit_price,line_total&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.asc');
+  const rows=await sbSelect_('sale_items','select=id,product_id,product_name,quantity,unit_price,line_total&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.asc');
+  const refundRows=rows.length?await sbSelect_('sale_refund_items','select=sale_item_id,quantity&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_item_id=in.('+rows.map(x=>x.id).join(',')+')'):[];
+  const refundedByItem={};refundRows.forEach(x=>{refundedByItem[x.sale_item_id]=(refundedByItem[x.sale_item_id]||0)+Number(x.quantity||0);});
   const rawStatus=String(sale.status||'COMPLETED').toUpperCase();
-  const status=rawStatus.indexOf('REFUND')>=0?'REFUNDED':(rawStatus.indexOf('VOID')>=0?'VOIDED':'VALID');
+  const status=rawStatus.indexOf('PARTIALLY_REFUNDED')>=0?'PARTIALLY_REFUNDED':(rawStatus.indexOf('REFUND')>=0?'REFUNDED':(rawStatus.indexOf('VOID')>=0?'VOIDED':'VALID'));
   await auditInsert_(ctx.orgId,ctx.memberId,'RECEIPT_VERIFIED',{receiptNumber:sale.receipt_number||'',status:status});
-  return {success:true,verified:true,status:status,statusLabel:status==='VALID'?'Genuine receipt':(status==='VOIDED'?'Voided receipt':'Refunded receipt'),receiptNumber:sale.receipt_number||'',createdAt:sale.created_at||'',total:Number(sale.total||0),currency:ctx.org.currency||'KES',cashierName:sale.cashier_name||'',payments:Array.isArray(sale.payments)?sale.payments:[],items:rows.map(x=>({name:x.product_name,quantity:Number(x.quantity||0),unitPrice:Number(x.unit_price||0),lineTotal:Number(x.line_total||0)})),message:status==='VALID'?'The code matches the original sale stored by this business.':(status==='VOIDED'?'This original sale is marked as void.':'This original sale is marked as refunded.')};
+  return {success:true,verified:true,saleId:sale.id,status:status,statusLabel:status==='VALID'?'Genuine receipt':(status==='PARTIALLY_REFUNDED'?'Partially refunded':(status==='VOIDED'?'Voided receipt':'Refunded receipt')),receiptNumber:sale.receipt_number||'',createdAt:sale.created_at||'',total:Number(sale.total||0),currency:ctx.org.currency||'KES',cashierName:sale.cashier_name||'',payments:Array.isArray(sale.payments)?sale.payments:[],items:rows.map(x=>{const refunded=Number(refundedByItem[x.id]||0),quantity=Number(x.quantity||0);return {id:x.id,productId:x.product_id||'',name:x.product_name,quantity:quantity,refundedQuantity:refunded,remainingQuantity:Math.max(0,quantity-refunded),unitPrice:Number(x.unit_price||0),lineTotal:Number(x.line_total||0)};}),message:status==='VALID'?'The code matches the original sale stored by this business.':(status==='PARTIALLY_REFUNDED'?'The original sale is genuine and some items have already been refunded.':(status==='VOIDED'?'This original sale is marked as void.':'This original sale is marked as refunded.'))};
 }
 
 async function saleResponse_(sale,ctx){const products=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));return {success:true,id:sale.receipt_number,changeDue:Number(sale.change_due||0),products:products,statistics:permissionsFor_(ctx.role).viewFinance?await calculateStatistics_(ctx.orgId,products):{sales:0,expenses:0,profit:0}};}
