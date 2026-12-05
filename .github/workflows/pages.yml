@@ -200,8 +200,9 @@ jobs:
               "M-Pesa Personal Number",
               "Airtel Money",
               "Other Send Money",
-              "Enter the \"+(names[incomplete.type]",
-              "id=\\"paymentBusinessName\\""
+              "paymentNumber_"+incomplete.type,
+              "* required",
+              "paymentBusinessName"
           ]
           payment_ui_missing = [item for item in payment_ui_required if item not in source]
           if payment_ui_missing:
