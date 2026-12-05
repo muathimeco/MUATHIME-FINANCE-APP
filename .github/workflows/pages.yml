@@ -264,7 +264,7 @@ jobs:
               "function markPaymentUnsuccessful()",
               "customer-payment-retry",
               "BALANCE NEEDED TO PAY",
-              "'retry'",
+              'state.customerDisplayStage="retry"',
               "chooseReceiptAction(\"print\")",
               "chooseReceiptAction(\"discard\")",
               "VISA_CARD",
