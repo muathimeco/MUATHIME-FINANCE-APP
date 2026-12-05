@@ -50,8 +50,10 @@ jobs:
                   self.items = []
               def handle_starttag(self, tag, attrs):
                   if tag.lower() == "script":
+                      attributes = {k.lower(): v for k, v in attrs}
+                      script_type = (attributes.get("type") or "").lower()
                       self.in_script = True
-                      self.external = any(k.lower() == "src" for k, _ in attrs)
+                      self.external = ("src" in attributes) or (script_type not in ("", "text/javascript", "application/javascript", "module"))
                       self.current = []
               def handle_data(self, data):
                   if self.in_script and not self.external:
