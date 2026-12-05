@@ -3062,6 +3062,25 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
 @media(max-width:560px){.mf-offline-queue-banner{align-items:stretch;flex-direction:column}.mf-offline-queue-banner .btn{width:100%}}
 @media(prefers-reduced-motion:reduce){.mf-startup-inner,.mf-startup-halo,.mf-startup-line i{animation:none!important}}
 </style>
+<style>
+/* Muathime precision layer: consistent controls, legible numbers and accessible focus. */
+.panel { border:1px solid var(--border); box-shadow:0 7px 24px rgba(25,20,14,.045); }
+.btn { min-height:46px; border-radius:11px; font-weight:750; }
+input, select, textarea { min-height:46px; }
+.metric-value, .analytics-stat strong, td { font-variant-numeric:tabular-nums; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline:3px solid color-mix(in srgb, var(--orange) 58%, transparent);
+  outline-offset:2px;
+}
+.mf-setup-panel { border-left:4px solid var(--orange); }
+@media (max-width:650px) {
+  .btn, .action-tile, .nav-button { min-height:48px; }
+  .panel { box-shadow:0 4px 16px rgba(25,20,14,.04); }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+}
+</style>
 </head>
 
 <body>
@@ -3212,6 +3231,9 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       purchaseOrderBusy: false,
       purchaseOrderAttempt: null,
       productSaving: false,
+      stocktakeBusy: false,
+      stocktakeAttempt: null,
+      stocktakeHistory: [],
       receiptOpen: false,
       saleClientTxId: "",
       barcodeRepeatEnabled: true,
@@ -3997,8 +4019,11 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       }
 
       if (page === "inventory") {
-        try { state.batches = await callServer("batches"); }
-        catch (error) { notify(error.message, true); }
+        try {
+          const results = await Promise.all([callServer("batches"), callServer("stocktakeHistory")]);
+          state.batches = Array.isArray(results[0]) ? results[0] : [];
+          state.stocktakeHistory = Array.isArray(results[1]) ? results[1] : [];
+        } catch (error) { notify(error.message, true); }
       }
 
       if (page === "suppliers") {
@@ -4562,7 +4587,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       // Defensive normalisation: Supabase may return null/partial collections for
       // a new workspace or a role with restricted data. Every renderer receives arrays.
       [
-        "products","members","saleItems","credits","batches","pairedDevices",
+        "products","members","saleItems","credits","batches","stocktakeHistory","pairedDevices",
         "customerDisplayIds","searchResults","myActivity","salesActivity"
       ].forEach(function(key) {
         if (!Array.isArray(state[key])) state[key] = [];
@@ -4720,6 +4745,9 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         </div>`;
       } else {
         output += `<div class="metrics">${metric("Products", (state.products || []).length)}${metric("Low-stock alerts", alerts.length)}</div>`;
+      }
+      if ((state.products || []).length === 0 && state.permissions.manageInventory) {
+        output += `<div class="panel mf-setup-panel"><div class="panel-head"><div><span class="eyebrow">QUICK START</span><h3>Set up your shop in a few minutes</h3><p class="tiny">Three simple steps. You can change everything later.</p></div><span class="pill">Getting started</span></div><div class="quick-actions"><button class="action-tile" type="button" onclick="navigate('inventory')"><span class="action-icon">01</span>Add your products</button>${state.permissions.manageTeam?`<button class="action-tile" type="button" onclick="navigate('team')"><span class="action-icon">02</span>Add your staff</button>`:""}<button class="action-tile" type="button" onclick="navigate('settings')"><span class="action-icon">03</span>Set business preferences</button></div><p class="tiny">Then make a small test sale to learn the checkout. No payment gateway setup is required.</p></div>`;
       }
       output += renderDashboardDeviceCodes();
       output += `<div class="dashboard-grid"><div class="dashboard-stack">`;
@@ -5708,7 +5736,11 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
     }
 
 function renderInventory() {
-      return heading("Inventory", "Add products, update stock and monitor reorder thresholds.") +
+      const products = Array.isArray(state.products) ? state.products : [];
+      const history = Array.isArray(state.stocktakeHistory) ? state.stocktakeHistory : [];
+      const productOptions = products.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} · ${Number(p.qty||0).toLocaleString()} ${escapeHtml(p.unit||"pcs")} on record</option>`).join("");
+      const stocktakeHistory = history.length ? `<div class="table-wrap"><table><thead><tr><th>When</th><th>Product</th><th>Change</th><th>New stock</th><th>Recorded by</th><th>Reason</th></tr></thead><tbody>${history.map(m => {const change=Number(m.quantityChange||0);return `<tr><td>${escapeHtml(m.at?new Date(m.at).toLocaleString():"—")}</td><td>${escapeHtml(m.productName||"Product")}</td><td class="${change<0?"low-stock":""}">${change>0?"+":""}${change.toLocaleString(undefined,{maximumFractionDigits:3})}</td><td>${Number(m.quantityAfter||0).toLocaleString(undefined,{maximumFractionDigits:3})}</td><td>${escapeHtml(m.actorName||"Team member")}</td><td>${escapeHtml(m.notes||"—")}</td></tr>`;}).join("")}</tbody></table></div>` : '<div class="empty">No stock counts recorded yet. Your first physical count will appear here.</div>';
+      return heading("Inventory", "Manage products, receive stock and keep physical counts accurate.") +
         `<div class="panel">
           <h3>Add / edit product</h3>
           <div class="form-grid">
@@ -5728,16 +5760,55 @@ function renderInventory() {
         <div class="panel">
           <h3>Current stock</h3>
           <input id="inventorySearch" placeholder="Search products or SKU…" oninput="filterInventory()">
-          <div class="tiny" id="inventoryCount">${state.products.length.toLocaleString()} products · showing up to 100 at a time</div>
+          <div class="tiny" id="inventoryCount">${products.length.toLocaleString()} products · showing up to 100 at a time</div>
           <div class="table-wrap"><table>
             <thead><tr><th>Product</th><th>SKU / Barcode</th><th>Stock</th><th>Alert at</th><th>Cost</th><th>Price</th><th>Edit</th></tr></thead>
             <tbody id="inventoryRows">${inventoryRows()}</tbody>
           </table></div>
-        </div>` +
-        `<div class="panel"><div class="panel-head"><h3>Batch & expiry tracker</h3><span class="pill">${(state.batches||[]).length} batches</span></div>
+        </div>
+        <div class="panel"><div class="panel-head"><h3>Batch & expiry tracker</h3><span class="pill">${(state.batches||[]).length} batches</span></div>
           <p class="tiny">Track batch numbers and expiry dates. Add batch details when saving a product or receiving stock.</p>
-          ${(state.batches||[]).length?`<div class="table-wrap"><table><thead><tr><th>Product</th><th>Batch</th><th>Expiry</th><th>Quantity</th><th>Status</th></tr></thead><tbody>${state.batches.map(b=>{const days=b.expiryDate?Math.ceil((new Date(b.expiryDate+'T00:00:00')-new Date(new Date().toDateString()))/86400000):null;const status=days===null?'No date':days<0?'Expired':days<=30?'Expiring soon':'In date';return `<tr><td>${escapeHtml(b.productName)}</td><td>${escapeHtml(b.batchNumber||'—')}</td><td>${escapeHtml(b.expiryDate||'—')}</td><td>${b.quantity}</td><td class="${days!==null&&days<=30?'low-stock':''}">${status}</td></tr>`;}).join('')}</tbody></table></div>`:`<div class="empty">No batch records yet. Add a batch number or expiry date when saving a product.</div>`}
+          ${(state.batches||[]).length?`<div class="table-wrap"><table><thead><tr><th>Product</th><th>Batch</th><th>Expiry</th><th>Quantity</th><th>Status</th></tr></thead><tbody>${state.batches.map(b=>{const days=b.expiryDate?Math.ceil((new Date(b.expiryDate+'T00:00:00')-new Date(new Date().toDateString()))/86400000):null;const status=days===null?'No date':days<0?'Expired':days<=30?'Expiring soon':'In date';return `<tr><td>${escapeHtml(b.productName)}</td><td>${escapeHtml(b.batchNumber||'—')}</td><td>${escapeHtml(b.expiryDate||'—')}</td><td>${b.quantity}</td><td class="${days!==null&&days<=30?'low-stock':''}">${status}</td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">No batch records yet. Add a batch number or expiry date when saving a product.</div>'}
+        </div>
+        <div class="panel"><div class="panel-head"><div><h3>Physical stocktake</h3><p class="tiny">Count what is actually on the shelf. Muathime records the difference, employee and reason.</p></div><span class="pill">Audited</span></div>
+          ${products.length?`<div class="form-grid">
+            <div class="span-two"><label for="stocktakeProduct">Product</label><select id="stocktakeProduct"><option value="">Choose a product…</option>${productOptions}</select></div>
+            <div><label for="stocktakeQuantity">Quantity physically counted</label><input id="stocktakeQuantity" type="number" min="0" max="100000000" step="0.001" placeholder="Enter counted quantity"></div>
+            <div><label for="stocktakeReason">Reason</label><select id="stocktakeReason"><option value="Routine physical count">Routine physical count</option><option value="Damaged / expired stock">Damaged / expired stock</option><option value="Missing stock">Missing stock</option><option value="Opening balance / correction">Opening balance / correction</option></select></div>
+            <div class="span-two"><label for="stocktakeNote">Note (optional)</label><input id="stocktakeNote" maxlength="180" placeholder="Short explanation, if needed"></div>
+          </div><button id="saveStocktakeButton" class="btn full" type="button" onclick="recordStocktake()" ${state.offlineMode||!navigator.onLine?"disabled":""}>${state.offlineMode||!navigator.onLine?"Reconnect to record a stocktake":"Save physical count"}</button>
+          <p class="tiny">Stocktakes require a live connection so an old count cannot overwrite sales made on another device. Each count is saved as an auditable stock movement.</p>`:'<div class="empty">Add your products first, then you can count them here.</div>'}
+          <h4>Recent stocktake history</h4>${stocktakeHistory}
         </div>`;
+    }
+
+    async function recordStocktake(){
+      if(state.stocktakeBusy)return;
+      if(state.offlineMode||!navigator.onLine){notify("Reconnect before recording a stocktake. Your live stock may have changed on another device.",true);return;}
+      const productId=$("stocktakeProduct")?$("stocktakeProduct").value:"";
+      const quantityRaw=$("stocktakeQuantity")?$("stocktakeQuantity").value:"";
+      const quantity=Number(quantityRaw),reason=$("stocktakeReason")?$("stocktakeReason").value:"",note=$("stocktakeNote")?$("stocktakeNote").value.trim():"";
+      if(!productId){notify("Choose the product you counted.",true);return;}
+      if(quantityRaw===""||!Number.isFinite(quantity)||quantity<0||quantity>100000000||Math.round(quantity*1000)!==quantity*1000){notify("Enter a valid counted quantity (up to 3 decimal places).",true);return;}
+      if(!reason){notify("Choose why the stock is being adjusted.",true);return;}
+      const fingerprint=JSON.stringify([productId,quantity,reason,note]);
+      if(!state.stocktakeAttempt||state.stocktakeAttempt.fingerprint!==fingerprint){
+        const id=window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
+        state.stocktakeAttempt={fingerprint:fingerprint,clientTxId:"STK-"+id};
+      }
+      state.stocktakeBusy=true;
+      const button=$("saveStocktakeButton");
+      if(button){button.disabled=true;button.textContent="Saving verified count…";}
+      try{
+        const result=await callServer("stocktake",{productId:productId,countedQuantity:quantity,reason:reason,note:note,clientTxId:state.stocktakeAttempt.clientTxId});
+        if(Array.isArray(result.products))state.products=result.products;
+        if(Array.isArray(result.history))state.stocktakeHistory=result.history;
+        state.stocktakeAttempt=null;
+        renderPage();refreshStockBadge();
+        const difference=Number(result.quantityChange||0);
+        notify(result.duplicate?"This count was already saved. No duplicate adjustment was made.":"Stock updated. Difference: "+(difference>0?"+":"")+difference.toLocaleString(undefined,{maximumFractionDigits:3}));
+      }catch(error){notify(error.message||"Stocktake could not be saved.",true);}
+      finally{state.stocktakeBusy=false;if(button&&button.isConnected){button.disabled=false;button.textContent="Save physical count";}}
     }
 
     function inventoryRows() {
