@@ -2827,6 +2827,23 @@ html[data-mf-theme="dark"] #authentication .muted {
       #application .sale-scan-panel .scan-row{grid-template-columns:minmax(0,1fr) auto}
       #application .sale-scan-panel .scan-row .btn:last-child{grid-column:2}
     }
+
+    #application .sale-payment-failed-action{grid-column:1/-1;display:flex;align-items:center;gap:9px;margin-top:1px}
+    #application .sale-payment-failed-action .btn{min-height:32px;height:32px;padding:4px 10px;font-size:10px;flex:0 0 auto}
+    #application .sale-payment-failed-action span{font-size:9px;line-height:1.2;color:var(--muted)}
+    .customer-payment-retry{max-width:900px;margin:clamp(28px,8vh,90px) auto;padding:clamp(28px,5vw,54px);border:1px solid var(--customer-line);border-radius:28px;background:var(--customer-panel);text-align:center;box-shadow:0 24px 70px rgba(15,25,38,.1);animation:customerRetryIn .55s cubic-bezier(.2,.8,.2,1) both}
+    .customer-payment-retry .retry-symbol{width:76px;height:76px;border-radius:50%;margin:0 auto 20px;display:grid;place-items:center;background:rgba(238,146,58,.14);color:#e98231!important;font-size:38px;font-weight:900;animation:customerRetryPulse 1.1s ease-in-out infinite}
+    .customer-payment-retry .retry-kicker{font-size:11px;font-weight:950;letter-spacing:.2em;color:#e98231!important}
+    .customer-payment-retry h1{font-size:clamp(30px,5vw,54px);margin:12px 0;font-weight:950;letter-spacing:-.04em}
+    .customer-payment-retry p{font-size:clamp(15px,2vw,19px);color:var(--customer-muted)!important}
+    .customer-payment-retry .retry-progress{height:5px;max-width:330px;margin:28px auto 0;border-radius:99px;background:var(--customer-line);overflow:hidden}
+    .customer-payment-retry .retry-progress i{display:block;width:38%;height:100%;border-radius:99px;background:linear-gradient(90deg,#f3a34d,#e9782c);animation:customerRetryProgress 1.7s ease-in-out forwards}
+    .customer-balance-due{margin:14px 0 0;padding:16px 18px;border:1px solid rgba(231,130,44,.3);border-radius:16px;background:rgba(231,130,44,.09)}
+    .customer-balance-due span{display:block;font-size:10px;font-weight:900;letter-spacing:.16em;color:var(--customer-muted)!important}
+    .customer-balance-due strong{display:block;margin-top:5px;font-size:clamp(25px,3vw,38px);font-weight:950;color:#e9782c!important}
+    @keyframes customerRetryIn{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+    @keyframes customerRetryPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(233,120,44,.12)}50%{transform:scale(1.07);box-shadow:0 0 0 13px rgba(233,120,44,0)}}
+    @keyframes customerRetryProgress{from{transform:translateX(-110%)}to{transform:translateX(270%)}}
 </style>
 <script>
 (function () {
@@ -3768,6 +3785,23 @@ html[data-mf-theme="dark"] #authentication .muted {
       catch(e){notify(e.message,true);}finally{state.customerDisplayBusy=false;}
     }
     async function copyCustomerDisplayLink(){try{await navigator.clipboard.writeText(state.customerDisplayLink);notify('Display link copied.');}catch(_){notify('Copy is unavailable. Use the link shown on screen.');}}
+    function markPaymentUnsuccessful(){
+      const items=Array.isArray(state.saleItems)?state.saleItems:[];
+      if(!items.length){notify("Add products to the sale before marking a payment unsuccessful.",true);return;}
+      const method=$("saleMethod")?$("saleMethod").value:"Payment method";
+      state.customerPaymentFailure={active:true,method:method,balanceDue:Math.max(0,Number(saleTotal())||0),startedAt:Date.now()};
+      state.customerDisplayStage="retry";
+      if(state.customerDisplayStageTimer)clearTimeout(state.customerDisplayStageTimer);
+      syncCustomerDisplay();
+      state.customerDisplayStageTimer=setTimeout(function(){
+        if(state.customerPaymentFailure&&state.customerPaymentFailure.active){
+          state.customerDisplayStage="payment";
+          syncCustomerDisplay();
+        }
+      },1900);
+      notify("Payment marked unsuccessful. The customer display is showing a retry message and balance due.");
+    }
+
     async function syncCustomerDisplay(){
       const show=Boolean($("showCustomerPaymentDetails")?$("showCustomerPaymentDetails").checked:true),method=$("saleMethod")?$("saleMethod").value:'',payments=[];
       if(show&&method){if(method.indexOf(' + ')!==-1){payments.push({method:'Cash',amount:Number($("cashPart")&&$("cashPart").value||0)},{method:method.split(' + ')[1],amount:Number($("otherPart")&&$("otherPart").value||0)});}else{payments.push({method:method,amount:saleTotal()});}}
@@ -3776,7 +3810,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       const local=$("localCustomerDisplay");
       const ids=Array.from(new Set([...(Array.isArray(state.customerDisplayIds)?state.customerDisplayIds:[]),state.customerDisplayId].filter(Boolean)));
       const amountText=formatMoney(saleTotal()),items=Array.isArray(state.saleItems)?state.saleItems:[],prefs=readAppPreferences();
-      const celebration=state.customerDisplayCelebration||null;
+      const celebration=state.customerDisplayCelebration||null;\n      const paymentFailure=state.customerPaymentFailure&&state.customerPaymentFailure.active?state.customerPaymentFailure:null;
       const signature=items.length?JSON.stringify(items.map(x=>({id:x.id||x.name,qty:Number(x.qty),price:Number(x.price)}))):"";
       if(celebration&&celebration.active){
         state.customerDisplayStage="thankyou";
@@ -3793,23 +3827,27 @@ html[data-mf-theme="dark"] #authentication .muted {
           }
         },2000);
       }
-      const stage=state.customerDisplayStage||(items.length?"amount":"idle");
+      const stage=state.customerDisplayStage||(items.length?"amount":"idle");\n      const failedMethod=paymentFailure?paymentFailure.method:"";\n      const balanceDue=formatMoney(paymentFailure?paymentFailure.balanceDue:saleTotal());
       const displayTheme=prefs.customerDisplayTheme==="dark"?"dark":"light";
       const businessName=state.paymentSettings&&state.paymentSettings.businessName||state.organisation&&state.organisation.name||"";
       const displayItems=stage==="idle"?[]:items;
       if(local){
         if(stage==="thankyou"&&celebration){
           local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="thankyou-scene"><div class="thankyou-check">✓</div><div class="thankyou-eyebrow">ORDER COMPLETE</div><h1>Thank you'+(celebration.customerName?', <span>'+escapeHtml(celebration.customerName)+'</span>':'!')+'</h1><p class="thankyou-business">for shopping with us at <strong>'+escapeHtml(celebration.businessName||businessName)+'</strong></p><div class="thankyou-caption">WE APPRECIATE YOU</div></div></div>';
+        }else if(stage==="retry"){
+          local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(escapeHtml(businessName))+'<section class="customer-payment-retry"><div class="retry-symbol">↻</div><div class="retry-kicker">PAYMENT NOT RECEIVED</div><h1>Please try again</h1><p>We could not confirm this payment. Please retry using the payment option shown next.</p><div class="customer-balance-due"><span>BALANCE NEEDED TO PAY</span><strong>'+balanceDue+'</strong></div><div class="retry-progress"><i></i></div></section></div>';
         }else if(stage==="amount"){
           local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(escapeHtml(businessName))+'<section class="customer-display-total-panel"><div class="customer-display-label">TOTAL AMOUNT DUE</div><div class="customer-display-total">'+amountText+'</div><p class="customer-display-hint">Updating your order…</p></section></div>';
         }else if(stage==="payment"){
+          local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(escapeHtml(businessName))+'<div class="customer-display-checkout-layout"><div class="customer-display-order-column">'+renderCustomerBasket(displayItems,String(state.organisation&&state.organisation.currency||"KES"))+'</div><aside class="customer-display-payment-column"><section class="customer-display-total-panel"><div class="customer-display-label">BALANCE NEEDED TO PAY</div><div class="customer-display-total">'+balanceDue+'</div><p class="customer-display-hint">Please try again using the payment option below</p></section>'+renderPaymentPoster(balanceDue,methods,businessName,selectedReceiveType||"")+'</aside></div><footer class="customer-display-footer">Payment method attempted: '+escapeHtml(failedMethod||"Not confirmed")+'</footer></div>';
+
           local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(escapeHtml(businessName))+'<div class="customer-display-checkout-layout"><div class="customer-display-order-column">'+renderCustomerBasket(displayItems,String(state.organisation&&state.organisation.currency||"KES"))+'</div><aside class="customer-display-payment-column"><section class="customer-display-total-panel"><div class="customer-display-label">TOTAL AMOUNT DUE</div><div class="customer-display-total">'+amountText+'</div><p class="customer-display-hint">Please pay using one of the options below</p></section>'+renderPaymentPoster(amountText,methods,businessName,selectedReceiveType)+'</aside></div><footer class="customer-display-footer">Please confirm the business name and amount before making payment</footer></div>';
         }else{
           local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(escapeHtml(businessName))+'<section class="customer-display-idle"><div class="customer-display-idle-icon">✦</div><div class="customer-display-idle-kicker">WELCOME</div><h1>Ready when you are.</h1><p>Your items and total will appear here when the cashier starts your order.</p></section><footer class="customer-display-footer">THANK YOU FOR SHOPPING WITH US</footer></div>';
         }
       }
       if(!ids.length||!state.token){if(local)local.classList.remove("hidden");return;}
-      const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:displayItems.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments,receiveMethods:methods,selectedReceiveType:selectedReceiveType,displayStage:stage,theme:displayTheme,celebration:celebration}).catch(function(){return null;});};
+      const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:displayItems.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments,receiveMethods:methods,selectedReceiveType:selectedReceiveType,displayStage:stage,theme:displayTheme,celebration:celebration,paymentFailure:paymentFailure?{active:true,method:paymentFailure.method,balanceDue:paymentFailure.balanceDue}:null}).catch(function(){return null;});};
       const results=await Promise.all(ids.map(payloadFor));
       const remoteActive=results.some(x=>x&&x.success&&!x.closed);
       if(local)local.classList.toggle("hidden",remoteActive&&!state.localCustomerViewOpen);
@@ -3865,15 +3903,20 @@ html[data-mf-theme="dark"] #authentication .muted {
         const customer=String(d.celebration.customerName||""),shop=String(d.celebration.businessName||r.organisation||"");
         displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="thankyou-scene"><div class="thankyou-check">✓</div><div class="thankyou-eyebrow">ORDER COMPLETE</div><h1>Thank you'+(customer?', <span>'+escapeHtml(customer)+'</span>':'!')+'</h1><p class="thankyou-business">for shopping with us at <strong>'+escapeHtml(shop)+'</strong></p><div class="thankyou-caption">WE APPRECIATE YOU</div></div></main>');return;
       }
+      if(stage==="retry"){
+        const failedMethod=d.paymentFailure&&d.paymentFailure.method||"payment method";
+        const balance=currency+' '+Number(d.paymentFailure&&d.paymentFailure.balanceDue!=null?d.paymentFailure.balanceDue:d.total||0).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
+        displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(business)+'<section class="customer-payment-retry"><div class="retry-symbol">↻</div><div class="retry-kicker">PAYMENT NOT RECEIVED</div><h1>Please try again</h1><p>We could not confirm this payment. Please retry using the payment option shown next.</p><div class="customer-balance-due"><span>BALANCE NEEDED TO PAY</span><strong>'+balance+'</strong></div><div class="retry-progress"><i></i></div></section></main>');return;
+      }
       if(stage==="amount"){
         displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(business)+'<section class="customer-display-total-panel"><div class="customer-display-label">TOTAL AMOUNT DUE</div><div class="customer-display-total">'+amount+'</div><p class="customer-display-hint">Updating your order…</p></section></main>');return;
       }
       if(stage==="idle"||!Array.isArray(d.items)||!d.items.length){
         displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(business)+'<section class="customer-display-idle"><div class="customer-display-idle-icon">✦</div><div class="customer-display-idle-kicker">WELCOME</div><h1>Ready when you are.</h1><p>Your items and total will appear here when the cashier starts your order.</p></section><footer class="customer-display-footer">THANK YOU FOR SHOPPING WITH US</footer></main>');return;
       }
-      const poster=renderPaymentPoster(amount,d.receiveMethods||[],r.organisation||"",d.selectedReceiveType||"");
+      const due=currency+" "+Number(d.paymentFailure&&d.paymentFailure.balanceDue!=null?d.paymentFailure.balanceDue:d.total||0).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2});\n      const poster=renderPaymentPoster(due,d.receiveMethods||[],r.organisation||"",d.selectedReceiveType||"");
       const basket=renderCustomerBasket(d.items,currency);
-      displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(business)+'<div class="customer-display-checkout-layout"><div class="customer-display-order-column">'+basket+'</div><aside class="customer-display-payment-column"><section class="customer-display-total-panel"><div class="customer-display-label">TOTAL AMOUNT DUE</div><div class="customer-display-total">'+amount+'</div><p class="customer-display-hint">Please pay using one of the options below</p></section>'+poster+'</aside></div><footer class="customer-display-footer">Please confirm the business name and amount before making payment</footer></main>');
+      displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(business)+'<div class="customer-display-checkout-layout"><div class="customer-display-order-column">'+basket+'</div><aside class="customer-display-payment-column"><section class="customer-display-total-panel"><div class="customer-display-label">BALANCE NEEDED TO PAY</div><div class="customer-display-total">'+due+'</div><p class="customer-display-hint">Please try again using the payment option below</p></section>'+poster+'</aside></div><footer class="customer-display-footer">Please confirm the business name and amount before making payment</footer></main>');
     }
     if(new URLSearchParams(location.search).get('display')==='1')window.addEventListener('load',openCustomerDisplayMode);
 
@@ -4468,7 +4511,7 @@ html[data-mf-theme="dark"] #authentication .muted {
               <div id="paymentInputs" class="sale-field-payment-extra"></div>
               <div id="customerReceiveChoiceWrap" class="customer-receive-choice sale-field-receive"><label for="saleReceiveMethod">Customer display payment option</label><select id="saleReceiveMethod" onchange="syncCustomerDisplay()"><option value="">Show all saved options</option>${(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[]).map(m=>'<option value="'+escapeHtml(m.type)+'">'+escapeHtml(paymentMethodTitle(m))+'</option>').join("")}</select><p class="tiny muted">Shown with the live total on the customer screen.</p></div>
               <div class="sale-field sale-field-note"><label for="saleMemo">Note / reference</label><input id="saleMemo" placeholder="Optional reference"></div>
-              <div class="sale-submit-area"><button id="saveSaleButton" class="btn full" onclick="submitSale()">✓ COMPLETE SALE · ENTER</button><p class="tiny muted sale-key-help"><strong>Complete sale · Enter</strong> · After sale: Enter prints receipt · Delete discards it.</p></div>
+              <div class="sale-payment-failed-action"><button type="button" class="btn secondary full" onclick="markPaymentUnsuccessful()">↻ PAYMENT UNSUCCESSFUL · TRY AGAIN</button><span>Shows a retry message and outstanding balance on the customer screen.</span></div><div class="sale-submit-area"><button id="saveSaleButton" class="btn full" onclick="submitSale()">✓ COMPLETE SALE · ENTER</button><p class="tiny muted sale-key-help"><strong>Complete sale · Enter</strong> · After sale: Enter prints receipt · Delete discards it.</p></div>
               <p class="notice sale-payment-notice">Payment methods are recorded for bookkeeping; provider payments are not automatically verified.</p>
             </div>
           </section>
