@@ -3959,7 +3959,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
     }
 
     async function navigate(page) {
-      if (state.offlineMode && page !== "overview" && page !== "download" && page !== "tutorial" && page !== "sale") {
+      if (state.offlineMode && page !== "overview" && page !== "download" && page !== "tutorial" && page !== "sale" && page !== "settings") {
         notify("This section needs a live connection. Your saved dashboard remains available offline.", true);
         return;
       }
@@ -4719,6 +4719,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
           <div><span class="muted tiny">Sales today</span><p><strong>${formatMoney(daily.salesTotal)}</strong></p></div>
           <div><span class="muted tiny">Expenses today</span><p><strong>${formatMoney(daily.expensesTotal)}</strong></p></div>
           <div><span class="muted tiny">Cash received</span><p><strong>${formatMoney(daily.cashSales)}</strong></p></div>
+          <div><span class="muted tiny">Refunds</span><p><strong>${formatMoney(daily.refundsTotal||0)}</strong></p></div>
           <div><span class="muted tiny">M-Pesa received</span><p><strong>${formatMoney(daily.mpesaSales)}</strong></p></div>
         </div></div>`;
         const salesValue=Number(stats.sales||0), expenseValue=Number(stats.expenses||0), profitValue=Number(stats.profit||0);
@@ -5208,6 +5209,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       const savedCustomerPhone = $("saleCustomerPhone") ? $("saleCustomerPhone").value.trim() : "";
       const total = saleTotal();
       const method = $("saleMethod").value;
+      if (state.offlineMode && method !== "Cash") { notify("Only cash sales can be safely saved offline. Reconnect to accept electronic or credit payments.", true); return; }
       const customerPhone = method === "Deni" ? savedCustomerPhone : "";
       if (method === "Deni" && !customerName) {
         notify("Enter the customer's name for a Deni sale.", true);
