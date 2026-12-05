@@ -2594,7 +2594,12 @@ html[data-mf-theme="dark"] #authentication .muted {
 
     /* Payment method setup and customer-facing branded payment artwork */
     #application .receive-method-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
-    #application .receive-method-card{border:1px solid var(--border);border-radius:15px;padding:14px;background:var(--page);min-width:0}
+    #application .receive-method-card{border:1px solid var(--border);border-radius:15px;padding:14px;background:var(--page);min-width:0;cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}
+    #application .receive-method-card.is-selected{border:2px solid var(--orange);padding:13px;background:var(--panel);box-shadow:0 8px 22px rgba(226,126,48,.12)}
+    #application .receive-method-status{margin-left:auto;font-size:10px;font-style:normal;font-weight:800;color:var(--muted);white-space:nowrap}
+    #application .receive-method-card.is-selected .receive-method-status{color:var(--orange)}
+    #application .required-mark{font-size:10px;color:var(--orange);font-weight:800}
+    #application .receive-method-fields label{display:block;margin-top:10px}
     #application .receive-method-choice{display:flex;align-items:flex-start;gap:10px;margin:0;cursor:pointer}
     #application .receive-method-choice input{width:19px;height:19px;flex:0 0 19px;margin-top:2px;accent-color:var(--orange)}
     #application .receive-method-choice span{display:block}
@@ -3752,7 +3757,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       ];
       const paymentMethodCardsHtml=methodCards.map(m=>{
         const saved=savedMethod(m.type),enabled=Boolean(saved.number);
-        return '<article class="receive-method-card"><label class="receive-method-choice"><input type="checkbox" id="payMethod_'+m.type+'" '+(enabled?'checked':'')+' onchange="togglePaymentMethodFields(\''+m.type+'\')"><span><strong>'+m.title+'</strong><small>'+m.hint+'</small></span></label><div id="paymentFields_'+m.type+'" class="receive-method-fields '+(enabled?'':'hidden')+'"><label>'+m.numberLabel+'</label><input id="paymentNumber_'+m.type+'" inputmode="tel" maxlength="20" value="'+escapeHtml(saved.number||'')+'" placeholder="'+m.numberPlaceholder+'"><label>'+m.extraLabel+'</label><input id="paymentExtra_'+m.type+'" maxlength="100" value="'+escapeHtml(saved[m.extraKey]||'')+'" placeholder="'+m.extraLabel+'"><label>Extra customer instructions (optional)</label><input id="paymentInstructions_'+m.type+'" maxlength="180" value="'+escapeHtml(saved.instructions||'')+'" placeholder="e.g. Use your invoice number as reference"></div></article>';
+        return '<article class="receive-method-card '+(enabled?'is-selected':'')+'" onclick="openPaymentMethodCard(event,\''+m.type+'\')"><label class="receive-method-choice"><input type="checkbox" id="payMethod_'+m.type+'" '+(enabled?'checked':'')+' onchange="togglePaymentMethodFields(\''+m.type+'\')"><span><strong>'+m.title+'</strong><small>'+m.hint+'</small></span><em class="receive-method-status">'+(enabled?'Selected · details open':'Tap to configure')+'</em></label><div id="paymentFields_'+m.type+'" class="receive-method-fields '+(enabled?'':'hidden')+'"><label>'+m.numberLabel+' <span class="required-mark">* required</span></label><input id="paymentNumber_'+m.type+'" inputmode="tel" maxlength="20" value="'+escapeHtml(saved.number||'')+'" placeholder="'+m.numberPlaceholder+'"><label>'+m.extraLabel+' <span class="muted tiny">(optional)</span></label><input id="paymentExtra_'+m.type+'" maxlength="100" value="'+escapeHtml(saved[m.extraKey]||'')+'" placeholder="'+m.extraLabel+'"><label>Extra customer instructions <span class="muted tiny">(optional)</span></label><input id="paymentInstructions_'+m.type+'" maxlength="180" value="'+escapeHtml(saved.instructions||'')+'" placeholder="e.g. Use your invoice number as reference"></div></article>';
       }).join("");
       const paymentSettingsHtml=state.user&&state.user.role==="CEO"?
         '<section class="panel settings-section payment-methods-settings"><div class="settings-section-heading"><span class="settings-section-icon">▣</span><div><h3>Customer payment methods</h3><p class="muted tiny">Choose every method your business accepts. Customers will see a clear payment guide with the amount due.</p></div></div>'+
@@ -3807,8 +3812,15 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
 
     function togglePaymentMethodFields(type){
-      const check=$("payMethod_"+type),fields=$("paymentFields_"+type);
-      if(fields)fields.classList.toggle("hidden",!check||!check.checked);
+      const check=$("payMethod_"+type),fields=$("paymentFields_"+type),card=check&&check.closest(".receive-method-card");
+      const enabled=Boolean(check&&check.checked);
+      if(fields)fields.classList.toggle("hidden",!enabled);
+      if(card){card.classList.toggle("is-selected",enabled);const status=card.querySelector(".receive-method-status");if(status)status.textContent=enabled?"Selected · details open":"Tap to configure";}
+    }
+    function openPaymentMethodCard(event,type){
+      if(event&&event.target&&event.target.closest("input,button,select,textarea,.receive-method-fields,label"))return;
+      const check=$("payMethod_"+type);if(!check)return;
+      check.checked=!check.checked;togglePaymentMethodFields(type);
     }
     async function savePaymentSettings(){
       if(state.paymentSettingsBusy)return;
@@ -3820,6 +3832,8 @@ html[data-mf-theme="dark"] #authentication .muted {
         recipientName:type!=="PAYBILL"?($("paymentExtra_"+type)?$("paymentExtra_"+type).value.trim():""):"",
         instructions:$("paymentInstructions_"+type)?$("paymentInstructions_"+type).value.trim():""
       }));
+      const incomplete=receiveMethods.find(m=>!m.number);
+      if(incomplete){const names={PAYBILL:"Paybill number",POCHI:"Pochi phone number",TILL:"Till number",MPESA_PERSONAL:"M-Pesa phone number",AIRTEL_MONEY:"Airtel Money phone number",SEND_MONEY:"Recipient phone number"};notify("Enter the "+(names[incomplete.type]||"payment number")+" for the selected method, or untick it.",true);const field=$("paymentNumber_"+incomplete.type);if(field){field.focus();field.scrollIntoView({behavior:"smooth",block:"center"});}return;}
       const paybill=receiveMethods.find(m=>m.type==="PAYBILL"),till=receiveMethods.find(m=>m.type==="TILL");
       const payload={
         businessName:$("paymentBusinessName")?$("paymentBusinessName").value.trim():"",
