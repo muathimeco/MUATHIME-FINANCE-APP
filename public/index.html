@@ -3097,7 +3097,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         <label for="loginCode">PERSONAL ACCESS CODE</label>
         <input id="loginCode" class="code-input" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" autocorrect="off" placeholder="CEO-XXXXXXXXXX" autocomplete="current-password" aria-describedby="loginCodeHelp" onkeydown="if(event.key==='Enter') signIn()">
         <p id="loginCodeHelp" class="tiny">Use the code assigned to you by your organisation.</p>
-        <label class="remember-row"><input id="rememberMe" type="checkbox"> <span>Remember my access code and keep me signed in on this device</span></label>
+        <label class="remember-row"><input id="rememberMe" type="checkbox"> <span>Keep me signed in on this device (your access code is never saved)</span></label>
         <button id="loginButton" class="btn full auth-submit" type="button" onclick="window.signIn()">Sign in to Muathime <span aria-hidden="true">→</span></button>
         <button class="recovery-link device-login-toggle" type="button" onclick="toggleLoginDevicePair()">Connect with a device code instead</button>
         <div id="loginDevicePairPanel" class="hidden recovery-panel device-login-panel">
@@ -3816,8 +3816,9 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         state.organisation = result.organisation;
 
         if ($("rememberMe").checked) {
-          if (!storageSet("mf_token", state.token)) notify("Your browser blocked Remember Me. You can still sign in, but may need to enter your code again next visit.");
-          if (!storageSet("mf_saved_access_code", code)) notify("Your browser could not save your access code. You may need to enter it next time.", true);
+          if (!storageSet("mf_token", state.token)) notify("Your browser blocked Remember Me. You can still sign in, but may need to sign in again next visit.");
+          // Access codes are credentials. Never persist them in browser storage.
+          storageRemove("mf_saved_access_code");
         } else {
           storageRemove("mf_token");
           storageRemove("mf_saved_access_code");
@@ -6469,13 +6470,9 @@ async function receivePurchaseOrderUi(id){
       submitSale();
     });
     
-    // Restore only information the user explicitly asked this device to remember.
-    // The access code stays on this device until Remember Me is unchecked or site data is cleared.
-    const rememberedAccessCode = storageGet("mf_saved_access_code", "");
-    if (rememberedAccessCode && $("loginCode")) {
-      $("loginCode").value = rememberedAccessCode;
-      $("rememberMe").checked = true;
-    }
+    // A legacy version stored the raw access code in localStorage. Remove it on upgrade.
+    // Remember Me now stores only the revocable, time-limited session token.
+    storageRemove("mf_saved_access_code");
     const rememberedToken = storageGet("mf_token", "");
     window.setTimeout(hideStartupScreen,1800);
     if (rememberedToken) {
