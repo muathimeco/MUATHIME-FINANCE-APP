@@ -6389,7 +6389,7 @@ function renderTutorial(){
     }
 async function receivePurchaseOrderUi(id){
       if(!confirm("Receive this order and add its quantity to inventory?"))return;
-      try{const r=await callServer("receivePurchaseOrder",{orderId:id});state.supplierData={suppliers:r.suppliers,orders:r.orders};if(r.products)state.products=r.products;renderPage();notify("Stock received and inventory updated.");}
+      try{const r=await callServer("receivePurchaseOrder",{orderId:id});state.supplierData={suppliers:r.suppliers,orders:r.orders,supplierPayments:r.supplierPayments||[]};if(r.products)state.products=r.products;renderPage();notify("Stock received and inventory updated.");}
       catch(e){notify(e.message,true);}
     }
 
