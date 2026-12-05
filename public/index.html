@@ -5218,7 +5218,6 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
 
       state.saleSubmitting = true;
       state.saleClientTxId = state.saleClientTxId || (window.crypto && crypto.randomUUID ? crypto.randomUUID() : "MF-" + Date.now() + "-" + Math.random().toString(36).slice(2));
-      salePayload.receiptVerificationCode = salePayload.receiptVerificationCode || createLocalReceiptVerificationCode();
       const saleButton = document.getElementById("saveSaleButton");
       if (saleButton) { saleButton.disabled = true; saleButton.textContent = "Saving sale…"; }
       const salePayload = {
@@ -5231,6 +5230,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         memo: $("saleMemo").value
       };
       try {
+        salePayload.receiptVerificationCode = salePayload.receiptVerificationCode || createLocalReceiptVerificationCode();
         if(state.offlineMode||(typeof navigator!=="undefined"&&navigator.onLine===false)){queueOfflineSale(salePayload,total);return;}
         const result = await callServer("sale", salePayload);
         if (!result || result.success !== true) throw new Error("The sale could not be confirmed by the server.");
