@@ -4955,7 +4955,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             <input id="saleProductSearch" placeholder="Search product name or SKU…" autocomplete="off" oninput="searchSaleProducts()" ${state.products.length ? "" : "disabled"}>
             <div id="saleProductResults" class="product-results"></div>
             <div id="selectedSaleProduct" class="tiny muted">Choose a product to add it to the basket.</div>
-            <div class="sale-quantity-row"><div><label>Quantity</label><input id="saleQuantity" type="number" min="0.001" step="0.001" value="1"></div><button class="btn sale-add-button" onclick="addSaleItem()">Add to sale</button></div>
+            <div class="sale-quantity-row"><div><label>Quantity (optional)</label><input id="saleQuantity" type="number" min="0.001" step="0.001" value="1"></div><button class="btn sale-add-button" onclick="addSaleItem()">Add to sale</button></div>
             <div class="sale-checkout-fields">
               <div class="sale-checkout-title"><h3>Checkout</h3><span>Enter completes the sale</span></div>
               <div class="sale-field sale-field-previous"><label for="previousCustomerSelect">Previous customer</label><select id="previousCustomerSelect" onchange="usePreviousCustomer(this.value)"><option value="">Walk-in / choose previous</option>${previousCustomerOptionsHtml()}</select></div>
