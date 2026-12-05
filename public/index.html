@@ -3646,6 +3646,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       document.body.classList.toggle("mf-compact",p.density==="compact");
       document.documentElement.classList.toggle("mf-compact",p.density==="compact");
       applyTheme(p.theme);
+      syncCustomerDisplay();
       notify("Your Muathime preferences have been saved on this device.");
     }
     function getRegisteredDevices(){
