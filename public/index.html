@@ -2790,7 +2790,9 @@ html[data-mf-theme="dark"] #authentication .muted {
       devicePairingBusy: false,
       devicePairingResult: null,
       paymentSettings: null,
-      paymentSettingsBusy: false
+      paymentSettingsBusy: false,
+      customerDisplayCelebration: null,
+      customerDisplayCelebrationTimer: null
     };
 
     const $ = function (id) {
@@ -3531,7 +3533,9 @@ html[data-mf-theme="dark"] #authentication .muted {
         if(local)local.classList.remove("hidden");
         return;
       }
-      const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:items.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments,receiveMethods:methods}).catch(function(){return null;});};
+      const prefs=readAppPreferences();
+      const celebration=state.customerDisplayCelebration||null;
+      const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:items.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments,receiveMethods:methods,theme:prefs.customerDisplayTheme||"light",celebration:celebration}).catch(function(){return null;});};
       const results=await Promise.all(ids.map(payloadFor));
       const remoteActive=results.some(x=>x&&x.success&&!x.closed);
       if(local)local.classList.toggle("hidden",remoteActive&&!state.localCustomerViewOpen);
@@ -3566,11 +3570,18 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     function renderCustomerDisplayData(r){
       const d=r.display||{},items=Array.isArray(d.items)?d.items:[],currency=escapeHtml(r.currency||'KES');
+      const displayTheme=d.theme==="dark"?"dark":"light";
+      if(d.celebration&&d.celebration.active){
+        const customer=String(d.celebration.customerName||"");
+        const business=String(d.celebration.businessName||r.organisation||"");
+        displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="thankyou-scene"><div class="thankyou-orbit"></div><div class="thankyou-spark">✦</div><div class="thankyou-check">✓</div><div class="thankyou-eyebrow">ORDER COMPLETE</div><h1>Thank you'+(customer?', <span>'+escapeHtml(customer)+'</span>':'!')+'</h1><p class="thankyou-business">for shopping with us at <strong>'+escapeHtml(business)+'</strong></p><div class="thankyou-rule"></div><div class="thankyou-caption">WE APPRECIATE YOU</div></div></main>');
+        return;
+      }
       let rows=items.map(x=>'<div class="customer-display-item"><span>'+escapeHtml(x.name)+' <small>× '+Number(x.qty)+'</small></span><strong>'+currency+' '+(Number(x.price)*Number(x.qty)).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong></div>').join('');
       let pay='';if(d.showPaymentDetails&&Array.isArray(d.payments)){pay='<div class="customer-display-payments"><h3>PAYMENT BREAKDOWN</h3>'+d.payments.map(p=>'<div class="customer-display-item"><span>'+escapeHtml(p.method)+'</span><strong>'+currency+' '+Number(p.amount||0).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2})+'</strong></div>').join('')+'</div>';}
       const amount=currency+' '+Number(d.total||0).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2});
       const poster=renderPaymentPoster(amount,d.receiveMethods||[],r.organisation||"");
-      displayScreen('<main class="customer-display-page"><div class="customer-display-brand">MUATHIME <span>LIVE CUSTOMER CHECKOUT</span></div><section class="customer-display-live"><div class="customer-display-shop">'+escapeHtml(r.organisation||'Welcome')+'</div><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+amount+'</div><div class="customer-display-items">'+(rows||'<p class="muted">Items will appear here as they are scanned.</p>')+'</div>'+pay+poster+'<p class="customer-display-footer">Thank you for shopping with us</p></section></main>');
+      displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="customer-display-brand">MUATHIME <span>LIVE CUSTOMER CHECKOUT</span></div><section class="customer-display-live"><div class="customer-display-shop">'+escapeHtml(r.organisation||'Welcome')+'</div><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+amount+'</div><div class="customer-display-items">'+(rows||'<p class="muted">Items will appear here as they are scanned.</p>')+'</div>'+pay+poster+'<p class="customer-display-footer">Thank you for shopping with us</p></section></main>');
     }
     if(new URLSearchParams(location.search).get('display')==='1')window.addEventListener('load',openCustomerDisplayMode);
 
@@ -3585,7 +3596,8 @@ html[data-mf-theme="dark"] #authentication .muted {
         theme:$("prefTheme")?$("prefTheme").value:(document.documentElement.dataset.mfTheme||"light"),
         defaultPayment:$("prefPayment")?$("prefPayment").value:"Cash",
         showPaymentDetails:$("prefShowPaymentDetails")?$("prefShowPaymentDetails").checked:false,
-        deviceName:$("prefDeviceName")?$("prefDeviceName").value.trim():""
+        deviceName:$("prefDeviceName")?$("prefDeviceName").value.trim():"",
+        customerDisplayTheme:$("prefCustomerDisplayTheme")?$("prefCustomerDisplayTheme").value:(readAppPreferences().customerDisplayTheme||"light")
       });
       storageSet("mf_app_preferences",JSON.stringify(p));
       document.body.classList.toggle("mf-compact",p.density==="compact");
@@ -3670,6 +3682,7 @@ html[data-mf-theme="dark"] #authentication .muted {
         '</section>'+
         '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">▤</span><div><h3>Sales & customer display</h3><p class="muted tiny">Choose checkout defaults and what customers can see.</p></div></div>'+
           '<label for="prefPayment">DEFAULT PAYMENT METHOD</label><select id="prefPayment"><option '+((p.defaultPayment||"Cash")==="Cash"?"selected":"")+'>Cash</option><option '+(p.defaultPayment==="M-Pesa"?"selected":"")+'>M-Pesa</option><option '+(p.defaultPayment==="Airtel Money"?"selected":"")+'>Airtel Money</option><option '+(p.defaultPayment==="Card"?"selected":"")+'>Card</option></select>'+
+          '<label for="prefCustomerDisplayTheme">CUSTOMER DISPLAY THEME</label><select id="prefCustomerDisplayTheme"><option value="light" '+((p.customerDisplayTheme||"light")==="light"?"selected":"")+' >Light — warm and bright</option><option value="dark" '+(p.customerDisplayTheme==="dark"?"selected":"")+' >Dark — elegant and cinematic</option></select>'+
           '<label class="settings-check"><input id="prefShowPaymentDetails" type="checkbox" '+(p.showPaymentDetails?"checked":"")+'> <span>Show payment method and split amounts on customer displays</span></label>'+
           '<button class="btn full settings-save" onclick="saveAppPreferences()">Save checkout preferences</button>'+
           '<div class="settings-info"><strong>Display information only</strong><p>Customer displays show the live sale basket and amount due. They do not expose the staff dashboard, reports, employee records or account controls.</p></div>'+
@@ -4475,6 +4488,10 @@ html[data-mf-theme="dark"] #authentication .muted {
         buildNavigation();
         renderPage();
         updatePaymentInputs();
+        state.customerDisplayCelebration={active:true,customerName:state.lastReceipt.customer||"",businessName:state.lastReceipt.organisation||state.organisation&&state.organisation.name||""};
+        if(state.customerDisplayCelebrationTimer)clearTimeout(state.customerDisplayCelebrationTimer);
+        await syncCustomerDisplay();
+        state.customerDisplayCelebrationTimer=setTimeout(function(){state.customerDisplayCelebration=null;syncCustomerDisplay();},6500);
         showReceiptDecision();
         refreshStockBadge();
         notify("Sale confirmed. Choose what to do with receipt " + state.lastReceipt.number + ".");
