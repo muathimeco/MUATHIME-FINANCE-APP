@@ -149,7 +149,7 @@ jobs:
               "brand:cleanText_(m.brand,40)",
               "mark:cleanText_(m.mark,12)",
               "countryCode:cleanText_(m.countryCode,2)",
-              "display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration}"
+              "display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration,paymentFailure}"
           ]
           api_missing = [item for item in api_required if item not in api]
           if api_missing:
@@ -260,6 +260,11 @@ jobs:
               "STEP 2",
               "saleMethod",
               "Complete sale · Enter",
+              "PAYMENT UNSUCCESSFUL · TRY AGAIN",
+              "function markPaymentUnsuccessful()",
+              "customer-payment-retry",
+              "BALANCE NEEDED TO PAY",
+              "'retry'",
               "chooseReceiptAction(\"print\")",
               "chooseReceiptAction(\"discard\")",
               "VISA_CARD",
