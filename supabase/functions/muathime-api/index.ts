@@ -257,6 +257,8 @@ async function api(sessionToken,action,payload){
     case 'getPaymentSettings':return await getPaymentSettings_(ctx);
     case 'savePaymentSettings':return await savePaymentSettings_(ctx,payload);
     case 'logout':await sbPatch_('sessions','token_hash=eq.'+enc_(ctx.tokenHash),{status:'REVOKED',ended_at:nowIso_()});return {success:true};
+    case 'stocktake':return await stocktake_(ctx,payload);
+    case 'stocktakeHistory':return await stocktakeHistory_(ctx);
     case 'saveProduct':return await saveProduct_(ctx,payload);
     case 'deleteProduct':return await deleteProduct_(ctx,payload);
     case 'sale':return await recordSale_(ctx,payload);
@@ -421,6 +423,20 @@ async function saveProduct_(ctx,d){
     p_batch_number:batchNo||null,p_expiry_date:expiryDate||null
   });
   return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
+}
+async function stocktakeHistory_(ctx){
+  requirePermission_(ctx,'manageInventory');
+  const rows=await sbSelect_('inventory_movements','select=id,product_id,member_id,movement_type,quantity_change,quantity_after,notes,product_name,actor_name,created_at,reference_id&organisation_id=eq.'+ctx.orgId+'&movement_type=eq.stocktake&order=created_at.desc&limit=30');
+  return rows.map(r=>({id:r.id,productId:r.product_id,productName:r.product_name||'Product',quantityChange:Number(r.quantity_change||0),quantityAfter:Number(r.quantity_after||0),notes:r.notes||'',actorName:r.actor_name||'Team member',at:r.created_at||''}));
+}
+async function stocktake_(ctx,d){
+  requirePermission_(ctx,'manageInventory');
+  const productId=cleanText_(d.productId,80),counted=quantityNumber_(d.countedQuantity,'Counted quantity',0,100000000);
+  const reason=cleanText_(d.reason,80),note=cleanText_(d.note||'',180),clientTxId=cleanText_(d.clientTxId,100);
+  if(!productId||!reason||!clientTxId)throw new Error('Choose a product, a reason and submit the count again.');
+  const saved=await sbRpc_('mf_stocktake_adjust',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_product_id:productId,p_counted_quantity:counted,p_reason:reason,p_note:note,p_client_tx_id:clientTxId});
+  const products=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
+  return Object.assign({},saved||{},{success:true,products:products,history:await stocktakeHistory_(ctx)});
 }
 async function deleteProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const id=cleanText_(d.id,80),p=await sbOne_('products','select=*&id=eq.'+id+'&organisation_id=eq.'+ctx.orgId);if(!p)throw new Error('Product not found.');await sbPatch_('products','id=eq.'+id+'&organisation_id=eq.'+ctx.orgId,{status:'ARCHIVED',updated_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_ARCHIVED',{productId:id,name:p.product_name});return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};}
 
