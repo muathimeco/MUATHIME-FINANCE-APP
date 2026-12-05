@@ -5778,7 +5778,7 @@ function renderInventory() {
         id: nameInput.dataset.productId || "",
         name: nameInput.value,
         sku: $("productSku").value,
-        qty: $("productQty").value.trim() || "0",
+        qty: $("productQty").value.trim(),
         unit: $("productUnit")?$("productUnit").value.trim():"pcs",
         reorderAt: $("productReorder").value,
         cost: $("productCost").value,
