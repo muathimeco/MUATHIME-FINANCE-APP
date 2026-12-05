@@ -3430,10 +3430,14 @@ html[data-mf-theme="dark"] #authentication .muted {
       if (page === "overview" || page === "settings") {
         try { await loadPairedDevices(false); }
         catch (error) { state.pairedDevices=[]; notify(error.message,true); }
-        if(state.user && state.user.role==="CEO"){
+        if(state.user){
           try { const payment=await callServer("getPaymentSettings"); state.paymentSettings=payment.settings||{}; }
           catch(error){ state.paymentSettings={}; notify(error.message,true); }
         }
+      }
+      if(page==="sale"&&!state.paymentSettings&&state.user){
+        try{const payment=await callServer("getPaymentSettings");state.paymentSettings=payment.settings||{};}
+        catch(error){state.paymentSettings={};}
       }
 
       if (page === "codes") {
