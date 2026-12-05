@@ -53,6 +53,7 @@ jobs:
           grep -q 'mf_record_supplier_payment' supabase/functions/muathime-api/index.ts
           grep -q 'function recordSupplierPaymentUi' public/index.html
           grep -q 'supplierPayments' supabase/functions/muathime-api/index.ts
+          grep -q 'not KRA eTIMS tax invoices' public/index.html
           grep -q 'create or replace function public.mf_stocktake_adjust' supabase/migrations/20261205232449_audited_stocktake_adjustment.sql
           grep -q 'grant execute on function public.mf_stocktake_adjust' supabase/migrations/20261205232449_audited_stocktake_adjustment.sql
           grep -q 'to service_role' supabase/migrations/20261205232449_audited_stocktake_adjustment.sql
