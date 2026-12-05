@@ -3948,7 +3948,6 @@ html[data-mf-theme="dark"] #authentication .muted {
           <section class="panel sale-basket-panel">
             <div class="panel-head sale-section-heading"><div><h3 style="margin:0">Current sale</h3><span class="tiny">Scanned products appear here</span></div><span class="pill">${state.saleItems.length} item${state.saleItems.length===1?"":"s"}</span></div>
             <div id="saleBasket" class="sale-basket-list">${renderBasket()}</div>
-            <div class="sale-basket-total"><span>Amount due</span><strong>${formatMoney(saleTotal())}</strong></div>
           </section>
           <section class="panel sale-checkout-panel">
             <div class="panel-head sale-section-heading"><div><h3 style="margin:0">Add products & checkout</h3><span class="tiny">Scan or search, then enter payment details</span></div><span class="pill">Fast checkout</span></div>
@@ -4002,15 +4001,14 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
 
     function renderBasket() {
-      if (!state.saleItems.length) return `<div class="empty">Your basket is empty.</div>`;
-
-      return state.saleItems.map(function (item, index) {
+      const itemsHtml = state.saleItems.length ? state.saleItems.map(function (item, index) {
         return `<div class="line-item">
           <span>${escapeHtml(item.name)} × ${item.qty}</span>
           <span><strong>${formatMoney(item.price * item.qty)}</strong>
-          <button class="btn secondary" onclick="removeSaleItem(${index})">×</button></span>
+          <button class="btn secondary" onclick="removeSaleItem(${index})" aria-label="Remove ${escapeHtml(item.name)}">×</button></span>
         </div>`;
-      }).join("") + `<p><strong>Total: ${formatMoney(saleTotal())}</strong></p>`;
+      }).join("") : `<div class="empty">Your basket is empty. Scan a product or search by name to begin.</div>`;
+      return itemsHtml + `<div class="sale-basket-total"><span>Amount due</span><strong>${formatMoney(saleTotal())}</strong></div>`;
     }
 
     function saleTotal() {
