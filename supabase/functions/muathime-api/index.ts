@@ -224,10 +224,11 @@ async function updateCustomerDisplay_(ctx,d){
  requirePermission_(ctx,'makeSales');const id=cleanText_(d.displayId,80),row=await sbOne_('customer_displays','select=id,display_token_hash&organisation_id=eq.'+ctx.orgId+'&id=eq.'+enc_(id)+'&access_mode=eq.display&status=eq.ACTIVE');if(!row||!row.display_token_hash)return {success:false,closed:true};
  const items=(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>({name:cleanText_(x.name,100),qty:integer_(x.qty,'Quantity',1,1000000),price:moneyNumber_(x.price,'Price')}));
  const total=roundMoney_(items.reduce((s,x)=>s+x.qty*x.price,0)),show=Boolean(d.showPaymentDetails),payments=show&&Array.isArray(d.payments)?d.payments.slice(0,5).map(x=>({method:cleanText_(x.method,30),amount:moneyNumber_(x.amount,'Payment amount')})):[];
- const receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,4).map(m=>({type:cleanText_(m.type,20),number:cleanText_(m.number,20),accountReference:cleanText_(m.accountReference,40),recipientName:cleanText_(m.recipientName,100),instructions:cleanText_(m.instructions,180)})):[];
+ const receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,6).map(m=>({type:cleanText_(m.type,20),number:cleanText_(m.number,20),accountReference:cleanText_(m.accountReference,40),recipientName:cleanText_(m.recipientName,100),instructions:cleanText_(m.instructions,180)})):[];
+ const selectedReceiveType=cleanText_(d.selectedReceiveType,20);
  const theme=d.theme==='dark'?'dark':'light';
  const celebration=d.celebration&&d.celebration.active?{active:true,customerName:cleanText_(d.celebration.customerName,100),businessName:cleanText_(d.celebration.businessName,100)}:null;
- await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId,{display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,theme,celebration},updated_at:nowIso_()});return {success:true,total};
+ await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId,{display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,theme,celebration},updated_at:nowIso_()});return {success:true,total};
 }
 async function closeCustomerDisplay_(ctx,d){await sbPatch_('customer_displays','id=eq.'+enc_(cleanText_(d.displayId,80))+'&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&access_mode=eq.display',{status:'CLOSED',updated_at:nowIso_()});return {success:true};}
 async function pairCustomerDisplay_(d,clientIp){
@@ -323,12 +324,12 @@ async function savePaymentSettings_(ctx,d){
   const tillNumber=cleanText_(d.tillNumber,20).replace(/\s+/g,'');
   const accountReference=cleanText_(d.accountReference,40);
   const customerInstructions=cleanText_(d.customerInstructions,250);
-  let receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,4):[];
+  let receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,6):[];
   if(!receiveMethods.length&&Boolean(d.receiveEnabled)){
     const legacyNumber=paymentType==='PAYBILL'?paybillNumber:tillNumber;
     if(legacyNumber)receiveMethods=[{type:paymentType,number:legacyNumber,accountReference:accountReference,instructions:customerInstructions}];
   }
-  const allowedReceiveTypes=['PAYBILL','TILL','POCHI','SEND_MONEY'];
+  const allowedReceiveTypes=['PAYBILL','TILL','POCHI','SEND_MONEY','MPESA_PERSONAL','AIRTEL_MONEY'];
   receiveMethods=receiveMethods.map(function(m){
     const type=cleanText_(m&&m.type,20).toUpperCase();
     if(!allowedReceiveTypes.includes(type))throw new Error('Choose a supported customer payment method.');
@@ -339,7 +340,8 @@ async function savePaymentSettings_(ctx,d){
     if(type==='PAYBILL'||type==='TILL'){
       if(!/^\d{5,10}$/.test(number))throw new Error('Enter a valid 5–10 digit '+(type==='PAYBILL'?'Paybill':'Till')+' number.');
     }else if(!/^\\+?\d{9,13}$/.test(number)){
-      throw new Error('Enter a valid phone number for '+(type==='POCHI'?'Pochi la Biashara':'Send Money')+'.');
+      const label=type==='POCHI'?'Pochi la Biashara':type==='AIRTEL_MONEY'?'Airtel Money':type==='MPESA_PERSONAL'?'M-Pesa personal number':'Send Money';
+      throw new Error('Enter a valid phone number for '+label+'.');
     }
     return {type:type,number:number,accountReference:accountReference,recipientName:recipientName,instructions:instructions};
   });
