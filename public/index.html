@@ -10,6 +10,10 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Muathime Finance — Business Management & POS">
   <meta property="og:description" content="A simple business POS and management app for Kenyan shops, market traders and SMEs.">
+  <meta property="og:image" content="https://muathimeco.github.io/MUATHIME-FINANCE-APP/icons/muathime-512.svg">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Muathime Finance | Business POS">
+  <meta name="twitter:description" content="A simple business POS for Kenyan shops, market traders and SMEs.">
   <meta property="og:url" content="https://muathimeco.github.io/MUATHIME-FINANCE-APP/">
   <link rel="canonical" href="https://muathimeco.github.io/MUATHIME-FINANCE-APP/">
   <link rel="sitemap" type="application/xml" href="./sitemap.xml">
@@ -4954,7 +4958,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             <input id="saleProductSearch" placeholder="Search product name or SKU…" autocomplete="off" oninput="searchSaleProducts()" ${state.products.length ? "" : "disabled"}>
             <div id="saleProductResults" class="product-results"></div>
             <div id="selectedSaleProduct" class="tiny muted">Choose a product to add it to the basket.</div>
-            <div class="sale-quantity-row"><div><label>Quantity</label><input id="saleQuantity" type="number" min="0.001" step="0.001" value="1"></div><button class="btn sale-add-button" onclick="addSaleItem()">Add to sale</button></div>
+            <div class="sale-quantity-row"><div><label>Quantity <span class="optional-label">OPTIONAL · DEFAULTS TO 1</span></label><input id="saleQuantity" type="number" min="0.001" step="0.001" value="1" placeholder="1"></div><button class="btn sale-add-button" onclick="addSaleItem()">Add to sale</button></div>
             <div class="sale-checkout-fields">
               <div class="sale-checkout-title"><h3>Checkout</h3><span>Enter completes the sale</span></div>
               <div class="sale-field sale-field-previous"><label for="previousCustomerSelect">Previous customer</label><select id="previousCustomerSelect" onchange="usePreviousCustomer(this.value)"><option value="">Walk-in / choose previous</option>${previousCustomerOptionsHtml()}</select></div>
@@ -5006,7 +5010,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const product = state.products.find(function (item) {
         return item.id === productId;
       });
-      const quantity = Number($("saleQuantity").value);
+      const quantityRaw = String($("saleQuantity").value || "").trim();
+      const quantity = quantityRaw === "" ? 1 : Number(quantityRaw);
 
       if (!product || quantity <= 0 || quantity > product.qty) {
         notify("Choose a valid quantity within available stock.", true);
@@ -5034,6 +5039,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
 
       $("saleBasket").innerHTML = renderBasket();
+      if ($("saleQuantity")) $("saleQuantity").value = "1";
       syncCustomerDisplay();
       state.selectedSaleProductId = "";
       if ($("saleProductSearch")) $("saleProductSearch").value = "";
