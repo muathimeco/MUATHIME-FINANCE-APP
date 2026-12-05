@@ -4397,6 +4397,14 @@ html[data-mf-theme="dark"] #authentication .muted {
       const method = $("saleMethod").value;
       const total = saleTotal();
       const mixed = method.indexOf(" + ") !== -1;
+      const receiveSelect=$("saleReceiveMethod");
+      const savedReceiveMethods=state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[];
+      if(receiveSelect){
+        const preferredTypes=method==="Airtel Money"?["AIRTEL_MONEY"]:method.indexOf("M-Pesa")!==-1?["MPESA_PERSONAL","TILL","PAYBILL","POCHI","SEND_MONEY"]:[];
+        const preferred=savedReceiveMethods.find(m=>preferredTypes.includes(m.type));
+        if(preferred)receiveSelect.value=preferred.type;
+        else if(method==="Cash"||method==="Card"||method==="Deni")receiveSelect.value="";
+      }
 
       $("paymentInputs").innerHTML = mixed
         ? `<label>Cash amount received</label><input id="cashPart" type="number" min="0" step=".01" value="0" oninput="calculateChange()">
