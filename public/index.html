@@ -4732,6 +4732,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       }
       output += `<div class="panel"><div class="panel-head"><h3>Stock needing attention</h3><span class="pill">${alerts.length} alerts</span></div>${renderShortageTable(alerts)}</div></div>`;
       output += `<div class="dashboard-stack"><div class="panel"><h3>Quick actions</h3><div class="quick-actions">`;
+      output += `<button class="action-tile" onclick="stateTutorialAndOpen()"><span class="action-icon">◎</span>Step-by-step tutorial</button>`;
       if (state.permissions.makeSales) output += `<button class="action-tile" onclick="navigate('sale')"><span class="action-icon">＋</span>Record sale</button>`;
       if (state.permissions.makeSales || state.permissions.viewSalesActivity) output += `<button class="action-tile" onclick="navigate(&quot;receiptChecker&quot;)"><span class="action-icon">▥</span>Check a receipt</button>`;
       if (state.permissions.manageExpenses) output += `<button class="action-tile" onclick="navigate('expense')"><span class="action-icon">−</span>Record expense</button>`;
