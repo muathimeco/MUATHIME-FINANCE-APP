@@ -5618,8 +5618,15 @@ async function receivePurchaseOrderUi(id){
   // PWA shell caching only. Authenticated API calls and business data always stay network-only.
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
-        .catch(function (error) { console.warn("Muathime offline shell registration failed:", error); });
+      (function(){
+        var hadController=Boolean(navigator.serviceWorker.controller);
+        navigator.serviceWorker.addEventListener("controllerchange",function(){
+          if(hadController){window.location.reload();}
+        });
+        navigator.serviceWorker.register("./service-worker.js", { scope: "./", updateViaCache: "none" })
+          .then(function(registration){return registration.update().catch(function(){});})
+          .catch(function (error) { console.warn("Muathime offline shell registration failed:", error); });
+      })();
     });
   }
 </script>
