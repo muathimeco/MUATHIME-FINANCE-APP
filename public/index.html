@@ -3868,7 +3868,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       const check=$("payMethod_"+type),fields=$("paymentFields_"+type),card=check&&check.closest(".receive-method-card");
       const enabled=Boolean(check&&check.checked);
       if(fields)fields.classList.toggle("hidden",!enabled);
-      if(card){card.classList.toggle("is-selected",enabled);const status=card.querySelector(".receive-method-status");if(status)status.textContent=enabled?"Selected · details open":"Tap to configure";}
+      if(card){card.classList.toggle("is-selected",enabled);const status=card.querySelector(".receive-method-status");if(status)status.textContent=enabled?"Selected · details open":"Details not entered";const action=card.querySelector(".receive-details-button");if(action)action.textContent=enabled?"Edit details":"＋ Add details";}
     }
     function changePaymentCountry(code){
       if(!/^(KE|UG|TZ|RW|BI|SS|CD|SO|ET)$/.test(String(code)))return;
