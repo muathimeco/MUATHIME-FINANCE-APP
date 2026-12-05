@@ -3858,7 +3858,11 @@ html.low-performance #customerDisplayRoot *::after {
     function signOut() {
       if (state.receiptOpen) { notify("Complete the receipt decision before signing out.", true); return; }
       const currentOrgId=state.organisation&&(state.organisation.id||state.organisation.organisationId),currentMemberId=state.user&&state.user.id;
-      if(readOfflineSalesQueue().some(row=>row.organisationId===currentOrgId&&row.memberId===currentMemberId)){notify("Sync pending offline sales before signing out. Reconnect to protect the cashier's records.",true);return;}
+      const pendingOfflineCount=readOfflineSalesQueue().filter(row=>row.organisationId===currentOrgId&&row.memberId===currentMemberId).length;
+      if(pendingOfflineCount){
+        if(typeof navigator!=="undefined"&&navigator.onLine===false){notify("Keep this session open until internet returns so pending offline sales can sync.",true);return;}
+        if(!window.confirm(pendingOfflineCount+" offline sale(s) are still waiting to sync. They will remain saved on this device. Sign out anyway?"))return;
+      }
       stopCameraScanner();
       callServer("logout").catch(function () {});
       state.token = "";
