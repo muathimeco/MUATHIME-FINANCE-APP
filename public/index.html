@@ -2596,6 +2596,13 @@ html[data-mf-theme="dark"] #authentication .muted {
 
 
     /* Customer display themes and cinematic sale-complete sequence */
+    .customer-display-page .thankyou-scene *{color:#211b15!important}
+    .customer-display-page .thankyou-scene .thankyou-eyebrow,.customer-display-page .thankyou-scene .thankyou-caption{color:#b87937!important}
+    .customer-display-page .thankyou-scene h1 span{color:#d47b28!important}
+    .customer-display-theme-dark .thankyou-scene *{color:#fff4e5!important}
+    .customer-display-theme-dark .thankyou-scene .thankyou-eyebrow,.customer-display-theme-dark .thankyou-scene .thankyou-caption{color:#e9a24d!important}
+    .customer-display-theme-dark .thankyou-scene h1 span{color:#f0a64f!important}
+
     .customer-display-theme-light{background:radial-gradient(ellipse at 50% 0%,#fff4df 0%,#f5f2ed 58%,#eee6db 100%);color:#211b15}
     .customer-display-theme-dark{background:radial-gradient(ellipse at 50% 0%,#45301f 0%,#171411 58%,#0d0c0b 100%);color:#fff8ed}
     .customer-display-theme-dark .customer-display-brand,.customer-display-theme-dark .customer-display-shop,.customer-display-theme-dark .customer-display-label,.customer-display-theme-dark .customer-display-total,.customer-display-theme-dark .customer-display-item,.customer-display-theme-dark .customer-display-payments h3{color:#fff4e5!important}
@@ -3558,7 +3565,12 @@ html[data-mf-theme="dark"] #authentication .muted {
       const items=Array.isArray(state.saleItems)?state.saleItems:[];
       const rows=items.length?items.map(x=>'<div class="settings-device-row"><span>'+escapeHtml(x.name)+' × '+Number(x.qty)+'</span><strong>'+formatMoney(Number(x.price)*Number(x.qty))+'</strong></div>').join(""):'<p class="muted">Items added to the basket will appear here.</p>';
       if(local){
-        local.innerHTML='<div class="local-customer-heading">CUSTOMER CHECKOUT VIEW</div><div class="local-customer-total">'+amountText+'</div>'+rows+renderPaymentPoster(amountText,methods,state.paymentSettings&&state.paymentSettings.businessName||state.organisation&&state.organisation.name||"");
+        const displayTheme=prefs.customerDisplayTheme==="dark"?"dark":"light";
+        if(celebration&&celebration.active){
+          local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'"><div class="thankyou-scene" style="min-height:420px"><div class="thankyou-orbit"></div><div class="thankyou-spark">✦</div><div class="thankyou-check">✓</div><div class="thankyou-eyebrow">ORDER COMPLETE</div><h1>Thank you'+(celebration.customerName?', <span>'+escapeHtml(celebration.customerName)+'</span>':'!')+'</h1><p class="thankyou-business">for shopping with us at <strong>'+escapeHtml(celebration.businessName||state.organisation&&state.organisation.name||"")+'</strong></p><div class="thankyou-rule"></div><div class="thankyou-caption">WE APPRECIATE YOU</div></div></div>';
+        }else{
+          local.innerHTML='<div class="local-customer-heading">CUSTOMER CHECKOUT VIEW</div><div class="local-customer-total">'+amountText+'</div>'+rows+renderPaymentPoster(amountText,methods,state.paymentSettings&&state.paymentSettings.businessName||state.organisation&&state.organisation.name||"");
+        }
       }
       if(!ids.length||!state.token){
         if(local)local.classList.remove("hidden");
