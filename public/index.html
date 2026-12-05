@@ -3937,23 +3937,23 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
     function buildNavigation() {
       // Keep the original direct navigation: every permitted section is visible without a More menu.
       const links = [
-        ["overview", "◫", "Overview", true],
-        ["sale", "＋", "Sales", state.permissions.makeSales],
+        ["overview", "◫", "Home", true],
+        ["sale", "＋", "Sell", state.permissions.makeSales],
         ["receiptChecker", "▥", "Receipt check", state.permissions.makeSales || state.permissions.viewSalesActivity],
-        ["inventory", "▤", "Products & stock", state.permissions.manageInventory],
+        ["inventory", "▤", "Stock", state.permissions.manageInventory],
+        ["audit", "⌁", "Reports", state.permissions.viewAudit],
         ["expense", "−", "Expenses", state.permissions.manageExpenses],
-        ["team", "♙", "Team", state.permissions.manageTeam],
-        ["credits", "◉", "Credit accounts", state.permissions.manageCredits],
-        ["audit", "⌁", "Audit & finance", state.permissions.viewAudit],
-        ["salesActivity", "▣", "Sales activity", state.permissions.viewSalesActivity],
-        ["suppliers", "♧", "Suppliers & orders", state.permissions.manageInventory],
-        ["codes", "▣", "My access code", true],
+        ["team", "♙", "Staff", state.permissions.manageTeam],
+        ["credits", "◉", "Credit", state.permissions.manageCredits],
+        ["salesActivity", "▣", "Sales log", state.permissions.viewSalesActivity],
+        ["suppliers", "♧", "Suppliers", state.permissions.manageInventory],
+        ["codes", "▣", "Access code", true],
         ["activity", "◷", "My activity", true],
-        ["closing", "▤", "Daily closing", state.permissions.manageShifts],
+        ["closing", "▤", "Close day", state.permissions.manageShifts],
       ];
       $("navigation").innerHTML = links.filter(function(link){ return link[3]; }).map(function(link) {
         return `<button class="nav-button ${link[0] === state.currentPage ? "active" : ""}"
-          onclick="navigate('${link[0]}')" aria-label="${link[2]}" title="${link[2]}"><span aria-hidden="true">${link[1]}</span><small>${link[2]}</small></button>`;
+          onclick="navigate('${link[0]}')" data-page="${link[0]}" aria-label="${link[2]}" title="${link[2]}"><span aria-hidden="true">${link[1]}</span><small>${link[2]}</small></button>`;
       }).join("");
     }
 
@@ -5358,6 +5358,17 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
     .receipt-check-line { font-size:13px; }
     .receipt-check-total { font-size:16px; font-weight:900; }
     @media(max-width:650px) { .receipt-checker-input { grid-template-columns:1fr; } .receipt-checker-input .btn { width:100%; } .receipt-checker-buttons .btn { flex:1; } .nav-button { min-height:58px; min-width:66px; font-size:11px; } .nav-button small { font-size:11px; } .action-tile { min-height:70px; font-size:13px; } }
+
+    @media(max-width:650px) {
+      .sidebar .nav-button[data-page="expense"],
+      .sidebar .nav-button[data-page="team"],
+      .sidebar .nav-button[data-page="credits"],
+      .sidebar .nav-button[data-page="salesActivity"],
+      .sidebar .nav-button[data-page="suppliers"],
+      .sidebar .nav-button[data-page="codes"],
+      .sidebar .nav-button[data-page="activity"],
+      .sidebar .nav-button[data-page="closing"] { display:none !important; }
+    }
     /* All permitted sections remain directly visible in the existing navigation style. */
 </style></head><body><div class="actions"><button onclick="window.print()">Print</button><button onclick="downloadReceipt()">Save copy</button></div><main class="receipt"><div class="center"><div class="brand">${escapeHtml(r.organisation || "MUATHIME")}</div><div class="muted">SALES RECEIPT</div></div><hr class="rule"><div class="line"><span>Receipt</span><strong>${escapeHtml(r.number)}</strong></div><div class="line"><span>Date/time</span><span>${escapeHtml(r.dateText)}</span></div>${r.receiptVerificationCode?`<div class="verify"><strong>MUATHIME RECEIPT CHECK</strong>${code128Svg(r.receiptVerificationCode,44)}<div class="verify-code">${escapeHtml(r.receiptVerificationCode)}</div><div class="muted">Scan to verify this original receipt</div></div>`:`<div class="verify"><strong>OFFLINE RECEIPT</strong><div class="muted">Verification code will be available after this sale synchronises.</div></div>`}${r.customer?'<div class="line"><span>Customer</span><span>'+escapeHtml(r.customer)+'</span></div>':''}${r.showCashier!==false&&r.cashier?'<div class="line"><span>Cashier</span><span>'+escapeHtml(r.cashier)+'</span></div>':''}<hr class="rule"><table><tbody>${rows}</tbody></table><div class="line total"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></div><hr class="rule">${payments}${r.mpesaCode?`<div class="line"><span>M-Pesa ref.</span><strong>${escapeHtml(r.mpesaCode)}</strong></div>`:""}${Number(r.changeDue)>0?`<div class="line"><span>Change</span><strong>${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</strong></div>`:""}${r.memo?`<p>Note: ${escapeHtml(r.memo)}</p>`:""}<div class="foot">Thank you.</div></main>\x3cscript>function downloadReceipt(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.documentElement.outerHTML],{type:'text/html'}));a.download='Muathime-Receipt-${escapeHtml(r.number).replace(/[^A-Za-z0-9_-]/g,'-')}.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}\x3c/script>
 </body></html>`;
