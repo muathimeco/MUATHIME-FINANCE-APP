@@ -125,7 +125,9 @@ jobs:
               "MF_LOGIN_CODE_",
               "async function readJsonBody_(req,maxBytes)",
               "readJsonBody_(req,1048576)",
-              "Request body is too large."
+              "Request body is too large.",
+              "const requestedStage=cleanText_(d.displayStage,20);",
+              "display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration}"
           ]
           api_missing = [item for item in api_required if item not in api]
           if api_missing:
