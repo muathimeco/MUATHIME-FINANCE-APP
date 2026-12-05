@@ -3019,7 +3019,12 @@ html.low-performance #customerDisplayRoot *::after {
       #application .btn, #authentication .btn { min-height:56px !important; font-size:16px !important; }
     }
 
-</style>
+
+    .parked-sales-panel .settings-info-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .parked-sales-panel .row-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .parked-sales-panel .row-actions .btn{min-height:42px}
+    @media(max-width:650px){.parked-sales-panel .settings-info-row{align-items:flex-start}.parked-sales-panel .row-actions{width:100%}.parked-sales-panel .row-actions .btn{flex:1}}
+  </style>
 <script>
 (function () {
   try {
@@ -4765,8 +4770,8 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         <thead><tr><th>Product</th><th>Available</th><th>Reorder level</th></tr></thead>
         <tbody>${items.map(function (item) {
           return `<tr><td>${escapeHtml(item.name)}</td>
-            <td class="low-stock">${Number(item.qty)}</td>
-            <td>${Number(item.reorderAt)}</td></tr>`;
+            <td class="low-stock">${Number(item.qty)} ${escapeHtml(item.unit||"unit")}</td>
+            <td>${Number(item.reorderAt)} ${escapeHtml(item.unit||"unit")}</td></tr>`;
         }).join("")}</tbody>
       </table></div>`;
     }
@@ -6223,7 +6228,7 @@ function renderTutorial(){
       const products=Array.isArray(state.products)?state.products:[];
       return heading("Suppliers & purchase orders","Keep supplier contacts and record incoming stock.")+
         `<div class="panel"><h3>Add supplier</h3><div class="form-grid"><div><label>Supplier name</label><input id="supplierName" placeholder="Supplier / wholesaler"></div><div><label>Phone</label><input id="supplierPhone" placeholder="Phone number"></div><div><label>Email (optional)</label><input id="supplierEmail" type="email" placeholder="Email"></div></div><button class="btn full" onclick="saveSupplierUi()">Save supplier</button></div>
-        <div class="panel"><h3>Create purchase order</h3>${d.suppliers.length?`<div class="form-grid"><div><label>Supplier</label><select id="poSupplier">${d.suppliers.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="poProduct">${products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("")}</select></div><div><label>Quantity (in product unit)</label><input id="poQty" type="number" min="0.001" step="0.001" value="1"></div><div><label>Unit cost</label><input id="poCost" type="number" min="0" step=".01" value="0"></div><div><label>Batch / lot number</label><input id="poBatch" placeholder="Optional batch number"></div><div><label>Expiry date</label><input id="poExpiry" type="date"></div></div><button id="createPurchaseOrderButton" class="btn full" onclick="createPurchaseOrderUi()">Create purchase order</button>`:`<p class="notice">Add a supplier before creating a purchase order.</p>`}</div>
+        <div class="panel"><h3>Create purchase order</h3>${d.suppliers.length?`<div class="form-grid"><div><label>Supplier</label><select id="poSupplier">${d.suppliers.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="poProduct">${products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)} · ${escapeHtml(p.unit||"unit")}</option>`).join("")}</select></div><div><label>Quantity (in product unit)</label><input id="poQty" type="number" min="0.001" step="0.001" value="1"></div><div><label>Unit cost</label><input id="poCost" type="number" min="0" step=".01" value="0"></div><div><label>Batch / lot number</label><input id="poBatch" placeholder="Optional batch number"></div><div><label>Expiry date</label><input id="poExpiry" type="date"></div></div><button id="createPurchaseOrderButton" class="btn full" onclick="createPurchaseOrderUi()">Create purchase order</button>`:`<p class="notice">Add a supplier before creating a purchase order.</p>`}</div>
         <div class="panel"><h3>Suppliers</h3>${d.suppliers.length?`<div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th></tr></thead><tbody>${d.suppliers.map(s=>`<tr><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.phone)}</td><td>${escapeHtml(s.email)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No suppliers yet.</div>`}</div>
         <div class="panel"><h3>Purchase orders</h3>${d.orders.length?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Status</th>${state.permissions.viewFinance?"<th>Total</th>":""}<th>Action</th></tr></thead><tbody>${d.orders.map(o=>`<tr><td>${escapeHtml(o.number)}</td><td>${escapeHtml(o.status)}</td>${state.permissions.viewFinance?`<td>${formatMoney(o.total)}</td>`:""}<td>${o.status==="RECEIVED"?"Received":`<button class="btn secondary" onclick="receivePurchaseOrderUi('${o.id}')">Receive stock</button>`}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No purchase orders yet.</div>`}</div>`;
     }
