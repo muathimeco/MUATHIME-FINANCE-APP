@@ -2703,6 +2703,11 @@ html[data-mf-theme="dark"] #authentication .muted {
     @keyframes thankyou-expand{from{width:0;opacity:0}to{width:88px;opacity:1}}
     @media(prefers-reduced-motion:reduce){.thankyou-scene,.thankyou-check,.thankyou-scene h1,.thankyou-business,.thankyou-caption,.thankyou-rule,.thankyou-orbit,.thankyou-spark,.thankyou-scene:before,.thankyou-scene:after{animation:none!important}}
 
+    .payment-test-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:rgba(8,12,18,.82);backdrop-filter:blur(8px)}
+    .payment-test-window{width:min(760px,100%);max-height:92vh;overflow:auto;padding:18px;border:1px solid var(--border);border-radius:20px;background:var(--surface);box-shadow:0 28px 90px rgba(0,0,0,.4)}
+    .payment-test-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+    .payment-test-window .payment-poster{max-width:100%;margin:0 auto}
+    .payment-test-window>.tiny{margin-top:12px;text-align:center}
 </style>
 <script>
 (function () {
@@ -3819,7 +3824,7 @@ html[data-mf-theme="dark"] #authentication .muted {
           '<label for="paymentCountryCode">BUSINESS COUNTRY — PAYMENT OPTIONS</label><select id="paymentCountryCode" onchange="changePaymentCountry(this.value)">'+paymentCountries.map(c=>'<option value="'+c.code+'" '+(countryCode===c.code?'selected':'')+'>'+c.flag+' '+c.name+' · '+c.currency+'</option>').join('')+'</select><p class="tiny muted">Payment methods below are filtered for this country. Select only accounts your business has activated.</p>'+
           '<label for="paymentBusinessName">BUSINESS / ACCOUNT NAME</label><input id="paymentBusinessName" maxlength="100" value="'+escapeHtml(payment.businessName||state.organisation.name||'')+'" placeholder="Name customers should see">'+
           '<div class="payment-setup-step"><strong>STEP 1 · CHOOSE A PAYMENT METHOD</strong><span>Choose a payment account your business already has. The Paybill account form is shown first as an example; use “ENTER ACCOUNT DETAILS” on another card to open that provider’s own fields. Tick the method to include it when you save.</span></div><div class="receive-method-grid">'+paymentMethodCardsHtml+'</div><div class="payment-setup-step payment-details-step"><strong>STEP 2 · ENTER THE ACTUAL ACCOUNT DETAILS</strong><span>These are editable input fields, not just payment-type choices. Enter the Paybill/Till number, registered phone number or bank account details, plus the business or recipient name. Add customer instructions if needed, then press “Save payment methods”.</span></div>'+
-          '<div class="payment-poster-tools"><div class="settings-section-heading"><span class="settings-section-icon">✦</span><div><h3>Branded payment poster</h3><p class="muted tiny">Preview your saved details and save a reusable image. The checkout amount is added automatically at the counter.</p></div></div><div id="paymentPosterPreview">'+renderPaymentPoster("AMOUNT AT CHECKOUT",savedReceiveMethods,payment.businessName||state.organisation.name||"","")+'</div><button class="btn secondary full" type="button" onclick="downloadPaymentPoster()">↓ Save payment poster image (PNG)</button></div>'+
+          '<div class="payment-poster-tools"><div class="settings-section-heading"><span class="settings-section-icon">✦</span><div><h3>Customer payment preview</h3><p class="muted tiny">Preview the details you have entered and test the customer-facing screen before checkout.</p></div></div><div id="paymentPosterPreview">'+renderPaymentPoster("AMOUNT AT CHECKOUT",savedReceiveMethods,payment.businessName||state.organisation.name||"","")+'</div><div class="grid-two"><button class="btn secondary" type="button" onclick="previewPaymentSetup()">Preview current details</button><button class="btn secondary" type="button" onclick="testCustomerDisplay()">Test customer display</button></div><button class="btn secondary full" type="button" onclick="downloadPaymentPoster()">↓ Save payment poster image (PNG)</button></div>'+
           '<button class="btn full settings-save" type="button" onclick="savePaymentSettings()">Save payment methods</button>'+
           '<div class="settings-info"><strong>Important</strong><p>Muathime displays your payment instructions; it does not move money or confirm that a transfer arrived. Automatic M-Pesa verification and payouts require Safaricom Daraja integration and approved credentials. Never enter API secrets here.</p></div>'+
         '</section>'+
@@ -3859,8 +3864,8 @@ html[data-mf-theme="dark"] #authentication .muted {
           '<label class="settings-check"><input id="prefShowPaymentDetails" type="checkbox" '+(p.showPaymentDetails?"checked":"")+'> <span>Show payment method and split amounts on customer displays</span></label>'+
           '<button class="btn full settings-save" onclick="saveAppPreferences()">Save checkout preferences</button>'+
           '<div class="settings-info"><strong>Display information only</strong><p>Customer displays show the live sale basket and amount due. They do not expose the staff dashboard, reports, employee records or account controls.</p></div>'+
-        '</section>'+
         +paymentSettingsHtml+
+        '</section>'+
         '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">⌂</span><div><h3>Workspace information</h3><p class="muted tiny">Organisation details and account role.</p></div></div>'+
           '<div class="settings-info-row"><span>Organisation</span><strong>'+escapeHtml(state.organisation.name)+'</strong></div><div class="settings-info-row"><span>Account role</span><strong>'+escapeHtml(String(state.user.role).replace(/_/g," "))+'</strong></div><div class="settings-info-row"><span>Category</span><strong>'+escapeHtml(state.organisation.category)+'</strong></div><div class="settings-info-row"><span>Currency</span><strong>'+escapeHtml(state.organisation.currency||"KES")+'</strong></div>'+
           '<p class="tiny muted">Organisation identity, staff permissions and financial access are controlled by your organisation’s authorised administrators.</p>'+
@@ -3933,6 +3938,28 @@ html[data-mf-theme="dark"] #authentication .muted {
         notify(result.message||"Payment methods saved.");
       }catch(error){notify(error.message||"Could not save payment methods.",true);}
       finally{state.paymentSettingsBusy=false;if(button){button.disabled=false;button.textContent="Save payment methods";}}
+    }
+
+    function collectPaymentSetupPreview(){
+      const businessName=$("paymentBusinessName")?$("paymentBusinessName").value.trim():(state.paymentSettings&&state.paymentSettings.businessName)||state.organisation.name||"";
+      const countryCode=$("paymentCountryCode")?$("paymentCountryCode").value:"KE";
+      const types=Array.from(document.querySelectorAll('.payment-methods-settings input[id^="payMethod_"]')).filter(el=>el.checked).map(el=>el.id.replace("payMethod_",""));
+      const methods=types.map(type=>{const check=$("payMethod_"+type),card=check&&check.closest(".receive-method-card");return {type:type,title:card&&card.dataset.title||type,brand:card&&card.dataset.brand||"",mark:card&&card.dataset.mark||"",color:card&&card.dataset.color||"",countryCode:countryCode,number:$("paymentNumber_"+type)?$("paymentNumber_"+type).value.trim():"",accountReference:type==="PAYBILL"?($("paymentExtra_"+type)?$("paymentExtra_"+type).value.trim():""):"",recipientName:type!=="PAYBILL"?($("paymentExtra_"+type)?$("paymentExtra_"+type).value.trim():""):"",instructions:$("paymentInstructions_"+type)?$("paymentInstructions_"+type).value.trim():""};});
+      return {businessName:businessName,methods:methods};
+    }
+    function previewPaymentSetup(){
+      const preview=$("paymentPosterPreview");if(!preview)return;
+      const data=collectPaymentSetupPreview();if(!data.methods.length){notify("Select at least one payment method to preview.",true);return;}
+      const missing=data.methods.find(m=>!m.number);if(missing){notify("Enter the account details for every selected method before previewing.",true);const field=$("paymentNumber_"+missing.type);if(field)field.focus();return;}
+      preview.innerHTML=renderPaymentPoster("KSh 1,250.00",data.methods,data.businessName,"");preview.scrollIntoView({behavior:"smooth",block:"nearest"});notify("Preview updated. Save payment methods to keep these details.");
+    }
+    function closePaymentSetupTest(){const overlay=$("paymentSetupTestOverlay");if(overlay)overlay.remove();}
+    function testCustomerDisplay(){
+      const data=collectPaymentSetupPreview();if(!data.methods.length){notify("Select at least one payment method before testing the display.",true);return;}
+      const missing=data.methods.find(m=>!m.number);if(missing){notify("Complete the account details for every selected method first.",true);const field=$("paymentNumber_"+missing.type);if(field)field.focus();return;}
+      closePaymentSetupTest();const overlay=document.createElement("div");overlay.id="paymentSetupTestOverlay";overlay.className="payment-test-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Customer display test");
+      overlay.innerHTML='<div class="payment-test-window"><div class="payment-test-toolbar"><strong>Customer display · Test preview</strong><button type="button" class="btn secondary" onclick="closePaymentSetupTest()">Close preview ✕</button></div>'+renderPaymentPoster("KSh 1,250.00",data.methods,data.businessName,"")+'<p class="tiny muted">Demo amount only. This test does not create a sale or send money.</p></div>';
+      overlay.addEventListener("click",function(event){if(event.target===overlay)closePaymentSetupTest();});document.body.appendChild(overlay);
     }
 
     async function refreshPairedDevices(){
