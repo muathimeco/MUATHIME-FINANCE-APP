@@ -763,6 +763,7 @@ async function exportBackup_(ctx){
   const credits=await readRows_('credits','select=id,customer_name,ledger_type,phone,credit_limit,balance,status,created_at&organisation_id=eq.'+ctx.orgId+'&limit=10000');
   const members=await readRows_('members','select=id,full_name,role,status,created_at,last_login_at&organisation_id=eq.'+ctx.orgId+'&limit=1000');
   let activity=[];try{activity=await readRows_('audit_logs','select=member_id,action,details,created_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');}catch(e){}
+  let inventoryMovements=[];try{inventoryMovements=await readRows_('inventory_movements','select=id,product_id,member_id,movement_type,quantity_change,quantity_after,notes,product_name,actor_name,reference_id,created_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=20000');}catch(e){}
   let saleRefunds=[],saleRefundItems=[];
   try{saleRefunds=await readRows_('sale_refunds','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');}catch(e){}
   try{saleRefundItems=await readRows_('sale_refund_items','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=20000');}catch(e){}
@@ -771,7 +772,7 @@ async function exportBackup_(ctx){
   try{purchaseOrders=await readRows_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&limit=5000');}catch(e){}
   try{batches=await readRows_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&limit=10000');}catch(e){}
   await auditInsert_(ctx.orgId,ctx.memberId,'WORKSPACE_BACKUP_EXPORTED',{createdAt:nowIso_()});
-  return {success:true,backupVersion:3,exportedAt:nowIso_(),organisation:org,products:products,transactions:transactions,expenses:expenses,credits:credits,members:members,suppliers:suppliers,purchaseOrders:purchaseOrders,batches:batches,saleRefunds:saleRefunds,saleRefundItems:saleRefundItems,auditLogs:activity};
+  return {success:true,backupVersion:3,exportedAt:nowIso_(),organisation:org,products:products,transactions:transactions,expenses:expenses,credits:credits,members:members,suppliers:suppliers,purchaseOrders:purchaseOrders,batches:batches,saleRefunds:saleRefunds,saleRefundItems:saleRefundItems,inventoryMovements:inventoryMovements,auditLogs:activity};
 }
 async function calculateStatistics_(orgId,products){return await sbRpc_('mf_financial_summary',{p_organisation_id:orgId});}
 async function calculateDailySummary_(orgId){return await sbRpc_('mf_daily_summary',{p_organisation_id:orgId,p_local_date:localDate_()});}
