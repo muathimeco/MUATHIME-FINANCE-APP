@@ -3020,6 +3020,8 @@ html.low-performance #customerDisplayRoot *::after {
     }
 
 
+    .cash-quick-buttons{display:flex;gap:7px;flex-wrap:wrap;margin:4px 0 8px}
+    .cash-quick-buttons .btn{min-height:38px;padding:7px 12px}
     .parked-sales-panel .settings-info-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
     .parked-sales-panel .row-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     .parked-sales-panel .row-actions .btn{min-height:42px}
@@ -5194,6 +5196,20 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       syncCustomerDisplay();
     }
 
+    function setCashTendered(amount){
+      const input=$("cashTendered");if(!input)return;
+      const minimum=$("cashPart")?Number($("cashPart").value||0):saleTotal();
+      if(Number(amount)+0.001<minimum){notify("That cash amount is below the required cash portion.",true);return;}
+      input.value=Number(amount).toFixed(2);calculateChange();
+    }
+    function cashQuickButtonsHtml(mixed){
+      if(!state.organisation||String(state.organisation.currency||"KES").toUpperCase()!=="KES")return "";
+      return '<div class="cash-quick-buttons">'+(mixed?"":'<button type="button" class="btn secondary" onclick="setCashTendered(saleTotal())">Exact</button>')+
+        '<button type="button" class="btn secondary" onclick="setCashTendered(500)">500</button>'+
+        '<button type="button" class="btn secondary" onclick="setCashTendered(1000)">1,000</button>'+
+        '<button type="button" class="btn secondary" onclick="setCashTendered(2000)">2,000</button></div>';
+    }
+
     function updatePaymentInputs() {
       const method = $("saleMethod").value;
       const total = saleTotal();
@@ -5223,6 +5239,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
             ? `<p class="tiny">Enter the customer's name and phone above. Both are required for a Deni sale and will be saved in Credit accounts.</p>`
           : `<p class="muted">Record ${escapeHtml(method)} as the payment method.</p>`;
 
+      if(method==="Cash"||mixed)$("paymentInputs").innerHTML+=cashQuickButtonsHtml(mixed);
       if (mixed && method.indexOf("M-Pesa") !== -1) {
         $("paymentInputs").innerHTML += `<label>M-Pesa confirmation code</label><input id="mpesaCode" maxlength="30" placeholder="e.g. QAB12CD34">`;
       }
