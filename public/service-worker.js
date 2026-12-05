@@ -1,5 +1,5 @@
 "use strict";
-const CACHE_NAME = "muathime-shell-v3";
+const CACHE_NAME = "muathime-shell-v4";
 const APP_SHELL = [
   "./index.html",
   "./manifest.webmanifest",
@@ -33,7 +33,7 @@ self.addEventListener("fetch", event => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).then(response => {
+      fetch(new Request(request, { cache: "no-store" })).then(response => {
         if (!response || !response.ok) return response;
         const copy = response.clone();
         return caches.open(CACHE_NAME)
