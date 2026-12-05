@@ -2434,6 +2434,56 @@ html[data-mf-theme="dark"] #authentication .muted {
       -webkit-text-fill-color: #8b1e18 !important;
       border: 1px solid #d98b84 !important; font-weight: 750 !important;
     }
+    /* Global toast lives outside #application: keep it themed and never render as a white box. */
+    #toast.toast {
+      position: fixed !important;
+      right: 22px !important;
+      bottom: 22px !important;
+      left: auto !important;
+      z-index: 99999 !important;
+      width: max-content !important;
+      max-width: min(390px, calc(100vw - 32px)) !important;
+      padding: 13px 17px !important;
+      border: 1px solid rgba(239,140,53,.55) !important;
+      border-left: 4px solid #ef8c35 !important;
+      border-radius: 13px !important;
+      background: #211d19 !important;
+      color: #fff7ed !important;
+      -webkit-text-fill-color: #fff7ed !important;
+      box-shadow: 0 14px 38px rgba(0,0,0,.24) !important;
+      font-size: 13px !important;
+      font-weight: 750 !important;
+      line-height: 1.45 !important;
+      pointer-events: none !important;
+    }
+    #toast.toast.error {
+      border-color: #d66a62 !important;
+      border-left-color: #f07870 !important;
+      background: #641f1d !important;
+      color: #fff4f2 !important;
+      -webkit-text-fill-color: #fff4f2 !important;
+    }
+    body.dark #toast.toast {
+      background: #30251c !important;
+      color: #fff7ed !important;
+      -webkit-text-fill-color: #fff7ed !important;
+      border-color: rgba(243,162,78,.65) !important;
+    }
+    body.dark #toast.toast.error {
+      background: #48201f !important;
+      color: #ffe2df !important;
+      -webkit-text-fill-color: #ffe2df !important;
+      border-color: #b85a52 !important;
+    }
+    @media (max-width: 650px) {
+      #toast.toast {
+        left: 12px !important;
+        right: 12px !important;
+        bottom: 100px !important;
+        width: auto !important;
+        max-width: none !important;
+      }
+    }
     #mainContent .panel[style*="border:2px solid #c43b3b"] {
       background: var(--surface) !important; color: var(--text) !important;
     }
