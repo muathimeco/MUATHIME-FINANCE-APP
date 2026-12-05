@@ -336,7 +336,7 @@ async function savePaymentSettings_(ctx,d){
     const legacyNumber=paymentType==='PAYBILL'?paybillNumber:tillNumber;
     if(legacyNumber)receiveMethods=[{type:paymentType,number:legacyNumber,accountReference:accountReference,instructions:customerInstructions}];
   }
-  const allowedReceiveTypes=['PAYBILL','TILL','POCHI','SEND_MONEY','MPESA_PERSONAL','AIRTEL_MONEY','AIRTEL_KE','AIRTEL_UG','AIRTEL_TZ','AIRTEL_RW','MTN_UG','MTN_RW','MTN_SS','MPESA_TZ','MIXX_TZ','HALOPESA_TZ','TTCL_PESA','AZAM_PESA','TANQR','MOBICASH_RW','LUMICASH_BI','SASAI_BI','SAMA_BI','IFARANGA_BI','MGURUSH_SS','MPESA_CD','ORANGE_CD','AFRIMONEY_CD','EVC_PLUS_SO','EDAHAB_SO','SAHAL_SO','ZAAD_SO','PREMIER_SO','TELEBIRR_ET','MPESA_ET','KACHA_ET','YAYA_ET','BANK_TRANSFER','PESALINK','VISA_CARD','MASTERCARD'];
+  const allowedReceiveTypes=['PAYBILL','TILL','POCHI','SEND_MONEY','MPESA_PERSONAL','AIRTEL_MONEY','AIRTEL_KE','AIRTEL_UG','AIRTEL_TZ','AIRTEL_RW','MTN_UG','MTN_RW','MTN_SS','MPESA_TZ','MIXX_TZ','HALOPESA_TZ','TTCL_PESA','AZAM_PESA','TANQR','MOBICASH_RW','LUMICASH_BI','SASAI_BI','SAMA_BI','IFARANGA_BI','MGURUSH_SS','MPESA_CD','ORANGE_CD','AFRIMONEY_CD','EVC_PLUS_SO','EDAHAB_SO','SAHAL_SO','ZAAD_SO','PREMIER_SO','TELEBIRR_ET','MPESA_ET','KACHA_ET','YAYA_ET','CBE_BIRR_ET','ESAHAL_SO','JEEB_SO','BANK_TRANSFER','PESALINK','VISA_CARD','MASTERCARD'];
   receiveMethods=receiveMethods.map(function(m){
     const type=cleanText_(m&&m.type,20).toUpperCase();
     if(!allowedReceiveTypes.includes(type))throw new Error('Choose a supported customer payment method.');
