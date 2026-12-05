@@ -41,7 +41,7 @@ const HtmlService={createHtmlOutputFromFile:()=>{throw new Error("HTML is served
  */
 'use strict';
 
-const MF = Object.freeze({NAME:'Muathime Finance',VERSION:'3.5.1',HTML_FILE:'index',TIME_ZONE:'Africa/Nairobi',SESSION_HOURS:12,MAX_MEMBERS:500,MAX_PRODUCTS:5000,MAX_ROWS:1000});
+const MF = Object.freeze({NAME:'Muathime Finance',VERSION:'3.5.2',HTML_FILE:'index',TIME_ZONE:'Africa/Nairobi',SESSION_HOURS:12,MAX_MEMBERS:500,MAX_PRODUCTS:5000,MAX_ROWS:1000});
 const MF_ROLES = Object.freeze({CEO:'CEO',ASSISTANT_CEO:'ASSISTANT_CEO',MANAGER:'MANAGER',CASHIER:'CASHIER',STOCK:'STOCK'});
 
 function doGet(){return HtmlService.createHtmlOutputFromFile(MF.HTML_FILE).setTitle(MF.NAME).addMetaTag('viewport','width=device-width, initial-scale=1, viewport-fit=cover');}
@@ -116,12 +116,12 @@ async function loginWithCode(code, clientIp){
   if(!await consumeRateLimit_('MF_LOGIN_CODE_'+h.slice(0,40),10,900))throw new Error('Too many attempts for this access code. Wait 15 minutes or ask the CEO to issue a replacement.');
   const indexes=await sbSelect_('access_codes','select=*&code_hash=eq.'+enc_(h)+'&status=eq.ACTIVE&limit=1');
   const ix=indexes[0];
-  if(ix && ix.code_kind==='ORGANISATION')throw new Error('That is your organisation code. Sign in with your personal CEO code, which was generated when the organisation was registered.');
-  if(!ix||ix.code_kind!=='MEMBER'||!ix.member_id)throw new Error('This personal access code was not found or has been revoked. Check the CEO/employee code and try again.');
+  if(ix && ix.code_kind==='ORGANISATION')throw new Error('Invalid personal access code. Check and try again.');
+  if(!ix||ix.code_kind!=='MEMBER'||!ix.member_id)throw new Error('Invalid personal access code. Check and try again.');
   const org=await sbOne_('organisations','select=*&id=eq.'+ix.organisation_id+'&status=eq.ACTIVE');
-  if(!org)throw new Error('This organisation is inactive.');
+  if(!org)throw new Error('Invalid personal access code. Check and try again.');
   const member=await sbOne_('members','select=*&id=eq.'+ix.member_id+'&organisation_id=eq.'+org.id+'&status=eq.ACTIVE');
-  if(!member||member.password_hash!==h)throw new Error('This employee access code is inactive.');
+  if(!member||member.password_hash!==h)throw new Error('Invalid personal access code. Check and try again.');
   const token=randomToken_(),expires=Date.now()+MF.SESSION_HOURS*3600000;
   await sbInsert_('sessions',{token_hash:hashSecret_(token),organisation_id:org.id,member_id:member.id,status:'ACTIVE',expires_at:new Date(expires).toISOString()});
   await sbPatch_('members','id=eq.'+member.id+'&organisation_id=eq.'+org.id,{last_login_at:nowIso_()});
@@ -900,7 +900,7 @@ Deno.serve(async req=>{
  if(req.method!=="POST")return apiResponse({error:"Method not allowed."},405,origin);
  if(!APP_URL||!APP_KEY||!APP_PEPPER)return apiResponse({error:"Finance API is not configured. Add the missing Edge Function secrets shown by the health check."},503,origin);
  try{const body=await readJsonBody_(req,1048576);let result;
-  const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||"unknown";
+  const clientIp=req.headers.get("cf-connecting-ip")||"unknown";
   if(body.action==="registerOrganisation")result=await registerOrganisation(body.payload||{},clientIp);
   else if(body.action==="recoverCeoCode")result=await recoverCeoCode(body.payload||{},clientIp);
   else if(body.action==="requestCodeRecovery")result=await requestCodeRecovery_(body.payload||{},clientIp);
@@ -913,8 +913,10 @@ Deno.serve(async req=>{
   else return apiResponse({error:"Unknown API action."},400,origin);
   return apiResponse(result,200,origin);
  }catch(error){
-  const message=error instanceof Error?error.message:"Request failed.";
-  let status=400;
+  const rawMessage=error instanceof Error?error.message:"Request failed.";
+  const internalError=/^(Database request failed|Database operation failed)/i.test(rawMessage);
+  const message=internalError?"The service could not complete this request. Please try again.":rawMessage;
+  let status=internalError?500:400;
   if(/too large/i.test(message))status=413;
   else if(/too many|rate limit|wait 15 minutes|wait 30 seconds/i.test(message))status=429;
   else if(/permission|not allowed|forbidden/i.test(message))status=403;
