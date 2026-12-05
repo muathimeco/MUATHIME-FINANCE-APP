@@ -136,6 +136,9 @@ jobs:
               "MGURUSH_SS",
               "AFRIMONEY_CD",
               "TELEBIRR_ET",
+              "CBE_BIRR_ET",
+              "ESAHAL_SO",
+              "JEEB_SO",
               "VISA_CARD",
               "slice(0,20)",
               "display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration}"
