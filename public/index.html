@@ -2760,6 +2760,73 @@ html[data-mf-theme="dark"] #authentication .muted {
 #customerDisplayRoot .customer-display-page .customer-display-footer,#application #localCustomerDisplay .customer-display-page .customer-display-footer{max-width:1440px;margin:28px auto 0;text-align:center;color:var(--customer-muted)!important;font-size:10px;letter-spacing:.1em}
 @media(max-width:850px){#customerDisplayRoot .customer-display-checkout-layout,#application #localCustomerDisplay .customer-display-checkout-layout{grid-template-columns:1fr}#customerDisplayRoot .customer-display-payment-column .payment-poster-methods,#application #localCustomerDisplay .customer-display-payment-column .payment-poster-methods{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}
 @media(max-width:520px){#customerDisplayRoot .customer-display-page,#application #localCustomerDisplay .customer-display-page{padding:14px}#customerDisplayRoot .customer-display-live-pill,#application #localCustomerDisplay .customer-display-live-pill{font-size:8px;padding:7px 9px}#customerDisplayRoot .customer-display-item,#application #localCustomerDisplay .customer-display-item{gap:8px}}
+
+    /* Dense cashier layout: keep the complete POS workflow visible on one desktop screen */
+    #application .sale-workspace{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:10px;align-items:start}
+    #application .sale-basket-panel,#application .sale-checkout-panel{top:78px}
+    #application .sale-basket-panel,#application .sale-checkout-panel{padding:12px}
+    #application .sale-section-heading{margin-bottom:8px;gap:6px}
+    #application .sale-section-heading h3{font-size:14px!important}
+    #application .sale-section-heading .tiny{font-size:10px;line-height:1.25}
+    #application .sale-basket-list{max-height:calc(100vh - 260px);min-height:90px;padding-right:2px}
+    #application .sale-basket-list .empty{min-height:95px;font-size:12px}
+    #application .sale-scan-panel{padding:8px;margin:0 0 8px;border-radius:10px}
+    #application .sale-scan-panel .panel-head{margin-bottom:5px}
+    #application .sale-scan-panel .panel-head h3{font-size:12px!important}
+    #application .sale-scan-panel label,#application .sale-checkout-fields label{font-size:10px;margin:0 0 3px;line-height:1.15}
+    #application .sale-scan-panel input,#application .sale-checkout-fields input,#application .sale-checkout-fields select{min-height:32px;height:32px;padding:5px 8px;font-size:12px}
+    #application .sale-scan-panel .scan-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center}
+    #application .sale-scan-panel .scan-row .btn{min-height:32px;padding:5px 9px;font-size:11px}
+    #application .sale-scan-panel .scan-option{display:flex;align-items:center;gap:5px;margin:5px 0 0;font-size:9px}
+    #application .sale-scan-panel .scan-status{margin-top:4px;font-size:9px;line-height:1.2}
+    #application .sale-checkout-panel>label{font-size:10px}
+    #application #saleProductSearch{min-height:32px;height:32px;padding:5px 8px;font-size:12px}
+    #application .sale-checkout-panel #selectedSaleProduct{font-size:10px;min-height:14px;margin:3px 0}
+    #application .sale-quantity-row{grid-template-columns:100px minmax(0,1fr);gap:6px;align-items:end}
+    #application .sale-quantity-row label{font-size:10px;margin-bottom:3px}
+    #application .sale-quantity-row input{min-height:32px;height:32px}
+    #application .sale-add-button{min-height:32px;height:32px;padding:4px 10px;font-size:11px}
+    #application .sale-checkout-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 9px;margin-top:9px;padding-top:8px}
+    #application .sale-checkout-title{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+    #application .sale-checkout-title h3{font-size:13px!important;margin:0}
+    #application .sale-checkout-title span{font-size:9px;color:var(--muted)}
+    #application .sale-field{display:flex;flex-direction:column;min-width:0;gap:2px}
+    #application .sale-field-previous{grid-column:1/-1}
+    #application .sale-field-payment-extra{grid-column:1/-1;min-width:0}
+    #application .sale-field-payment-extra:empty{display:none}
+    #application .sale-field-receive{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,.9fr);gap:4px 8px;align-items:center;margin:0;padding:0;border:0;background:transparent}
+    #application .sale-field-receive label{margin:0}
+    #application .sale-field-receive select{width:100%}
+    #application .sale-field-receive p{grid-column:1/-1;margin:0;font-size:9px;line-height:1.15}
+    #application .sale-field-note{grid-column:1/-1}
+    #application .sale-submit-area{grid-column:1/-1;display:flex;align-items:center;gap:10px}
+    #application .sale-checkout-fields .sale-submit-area .btn.full{flex:0 0 58%;min-height:37px;height:37px;font-size:12px;padding:5px 10px}
+    #application .sale-key-help{margin:0;text-align:left;font-size:9px;line-height:1.25}
+    #application .sale-payment-notice{grid-column:1/-1;margin:0;padding:5px 8px;font-size:9px;line-height:1.2}
+    #application .sale-basket-total{padding-top:6px;margin-top:6px;font-size:11px}
+    #application .sale-basket-total strong{font-size:14px}
+    #application .sale-checkout-panel{max-height:none;overflow:visible}
+    #application .sale-basket-panel{max-height:calc(100vh - 105px)}
+    #application .sale-basket-list{max-height:calc(100vh - 330px)}
+    @media(max-width:980px){
+      #application .sale-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+      #application .sale-basket-panel,#application .sale-checkout-panel{top:72px}
+    }
+    @media(max-width:760px){
+      #application .sale-workspace{grid-template-columns:minmax(0,1fr)!important}
+      #application .sale-basket-panel,#application .sale-checkout-panel{position:static;max-height:none;overflow:visible}
+      #application .sale-basket-list{max-height:260px;min-height:90px}
+      #application .sale-checkout-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media(max-width:420px){
+      #application .sale-checkout-fields{grid-template-columns:1fr}
+      #application .sale-field-previous,#application .sale-field-receive,#application .sale-field-note,#application .sale-submit-area,#application .sale-payment-notice{grid-column:1}
+      #application .sale-field-receive{display:flex;flex-direction:column;align-items:stretch}
+      #application .sale-submit-area{align-items:stretch;flex-direction:column}
+      #application .sale-checkout-fields .sale-submit-area .btn.full{flex-basis:auto;width:100%}
+      #application .sale-scan-panel .scan-row{grid-template-columns:minmax(0,1fr) auto}
+      #application .sale-scan-panel .scan-row .btn:last-child{grid-column:2}
+    }
 </style>
 <script>
 (function () {
@@ -4388,28 +4455,21 @@ html[data-mf-theme="dark"] #authentication .muted {
             <div id="selectedSaleProduct" class="tiny muted">Choose a product to add it to the basket.</div>
             <div class="sale-quantity-row"><div><label>Quantity</label><input id="saleQuantity" type="number" min="1" value="1"></div><button class="btn sale-add-button" onclick="addSaleItem()">Add to sale</button></div>
             <div class="sale-checkout-fields">
-              <h3>Checkout</h3><p class="tiny muted">1. Add products · 2. Select how the customer paid · 3. Press <strong>Enter</strong> to save the sale.</p>
-              <label for="previousCustomerSelect">Use previous customer details (optional)</label>
-              <select id="previousCustomerSelect" onchange="usePreviousCustomer(this.value)">
-                ${previousCustomerOptionsHtml()}
-              </select>
-              <label for="saleCustomerName">Customer name (optional; required for Deni)</label>
-              <input id="saleCustomerName" type="text" maxlength="100" placeholder="Leave blank for walk-in customer" autocomplete="name">
-              <label for="saleCustomerPhone">Customer phone (optional; required for Deni)</label>
-              <input id="saleCustomerPhone" type="tel" maxlength="30" placeholder="e.g. 07xx xxx xxx">
-              <label>Payment method</label>
-              <select id="saleMethod" onchange="updatePaymentInputs()"><option value="Cash">Cash</option>
+              <div class="sale-checkout-title"><h3>Checkout</h3><span>Enter completes the sale</span></div>
+              <div class="sale-field sale-field-previous"><label for="previousCustomerSelect">Previous customer</label><select id="previousCustomerSelect" onchange="usePreviousCustomer(this.value)"><option value="">Walk-in / choose previous</option>${previousCustomerOptionsHtml()}</select></div>
+              <div class="sale-field"><label for="saleCustomerName">Customer name</label><input id="saleCustomerName" type="text" maxlength="100" placeholder="Optional · required for Deni" autocomplete="name"></div>
+              <div class="sale-field"><label for="saleCustomerPhone">Customer phone</label><input id="saleCustomerPhone" type="tel" maxlength="30" placeholder="Optional · 07xx xxx xxx"></div>
+              <div class="sale-field sale-field-payment"><label for="saleMethod">Payment method</label><select id="saleMethod" onchange="updatePaymentInputs()"><option value="Cash">Cash</option>
                 ${(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[]).map(m=>'<option value="'+escapeHtml(m.title||m.type)+'">'+escapeHtml(m.title||m.type)+'</option>').join("")}
                 <option value="Card">Card / POS</option>${!(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)&&state.paymentSettings.receiveMethods.some(m=>m.title==="Bank Transfer"))?'<option value="Bank Transfer">Bank Transfer</option>':""}${!(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)&&state.paymentSettings.receiveMethods.some(m=>m.title==="PesaLink"))?'<option value="PesaLink">PesaLink</option>':""}
                 ${state.permissions.createDeniSale ? `<option value="Deni">Deni (pay later)</option>` : ""}
                 <option value="Cash + M-Pesa">Cash + M-Pesa</option><option value="Cash + Airtel Money">Cash + Airtel Money</option><option value="Cash + Card">Cash + Card</option>
-              </select>
-              <div id="paymentInputs"></div>
-              <div id="customerReceiveChoiceWrap" class="customer-receive-choice"><label for="saleReceiveMethod">Customer payment option to display</label><select id="saleReceiveMethod" onchange="syncCustomerDisplay()"><option value="">Show all saved options</option>${(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[]).map(m=>'<option value="'+escapeHtml(m.type)+'">'+escapeHtml(paymentMethodTitle(m))+'</option>').join("")}</select><p class="tiny muted">Choose an option and it appears immediately on the customer display with the current total.</p></div>
-              <label>Note / reference</label>
-              <input id="saleMemo" placeholder="Optional transaction note">
-              <button id="saveSaleButton" class="btn full" onclick="submitSale()">✓ COMPLETE SALE</button><p class="tiny muted sale-key-help">Keyboard: <strong>Complete sale · Enter</strong> · after sale press <kbd>Enter</kbd> to print the receipt or <kbd>Delete</kbd> to discard the receipt.</p><p class="tiny muted sale-key-help">Keyboard: <kbd>Enter</kbd> complete sale · after sale <kbd>Enter</kbd> print receipt · <kbd>Delete</kbd> discard receipt</p>
-              <p class="notice">Payment methods are recorded for bookkeeping. This version does not verify M-Pesa, Airtel or card payments against provider systems.</p>
+              </select></div>
+              <div id="paymentInputs" class="sale-field-payment-extra"></div>
+              <div id="customerReceiveChoiceWrap" class="customer-receive-choice sale-field-receive"><label for="saleReceiveMethod">Customer display payment option</label><select id="saleReceiveMethod" onchange="syncCustomerDisplay()"><option value="">Show all saved options</option>${(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[]).map(m=>'<option value="'+escapeHtml(m.type)+'">'+escapeHtml(paymentMethodTitle(m))+'</option>').join("")}</select><p class="tiny muted">Shown with the live total on the customer screen.</p></div>
+              <div class="sale-field sale-field-note"><label for="saleMemo">Note / reference</label><input id="saleMemo" placeholder="Optional reference"></div>
+              <div class="sale-submit-area"><button id="saveSaleButton" class="btn full" onclick="submitSale()">✓ COMPLETE SALE · ENTER</button><p class="tiny muted sale-key-help">After sale: Enter prints receipt · Delete discards it.</p></div>
+              <p class="notice sale-payment-notice">Payment methods are recorded for bookkeeping; provider payments are not automatically verified.</p>
             </div>
           </section>
         </div>`;
