@@ -2594,6 +2594,37 @@ html[data-mf-theme="dark"] #authentication .muted {
     #application .local-customer-display .payment-poster,#application .local-customer-display .payment-poster *{color:#fff!important;-webkit-text-fill-color:#fff!important}
     @media(max-width:600px){.customer-display-page .payment-poster-methods{grid-template-columns:1fr}}
 
+
+    /* Customer display themes and cinematic sale-complete sequence */
+    .customer-display-theme-light{background:radial-gradient(ellipse at 50% 0%,#fff4df 0%,#f5f2ed 58%,#eee6db 100%);color:#211b15}
+    .customer-display-theme-dark{background:radial-gradient(ellipse at 50% 0%,#45301f 0%,#171411 58%,#0d0c0b 100%);color:#fff8ed}
+    .customer-display-theme-dark .customer-display-brand,.customer-display-theme-dark .customer-display-shop,.customer-display-theme-dark .customer-display-label,.customer-display-theme-dark .customer-display-total,.customer-display-theme-dark .customer-display-item,.customer-display-theme-dark .customer-display-payments h3{color:#fff4e5!important}
+    .customer-display-theme-dark .customer-display-brand span,.customer-display-theme-dark .customer-display-item small,.customer-display-theme-dark .customer-display-footer{color:#d5ad82!important}
+    .customer-display-theme-dark .customer-display-card,.customer-display-theme-dark .customer-display-live{background:#211b16;border:1px solid #62472e;box-shadow:0 22px 80px #0008}
+    .customer-display-theme-dark .customer-display-items,.customer-display-theme-dark .customer-display-payments{border-color:#59432f}
+    .customer-display-theme-dark .customer-display-item{border-color:#493728}
+    .thankyou-scene{position:relative;min-height:100vh;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;isolation:isolate;animation:thankyou-enter .8s cubic-bezier(.2,.8,.2,1) both}
+    .thankyou-scene:before,.thankyou-scene:after{content:"";position:absolute;width:min(76vw,620px);aspect-ratio:1;border:1px solid currentColor;border-radius:50%;opacity:.12;z-index:-1;animation:thankyou-orbit 14s linear infinite}
+    .thankyou-scene:after{width:min(58vw,460px);animation-direction:reverse;animation-duration:19s}
+    .thankyou-orbit{position:absolute;width:12px;height:12px;border-radius:50%;background:#e99a42;box-shadow:0 0 30px 12px #e99a4266;top:18%;left:18%;animation:thankyou-float 3.4s ease-in-out infinite}
+    .thankyou-spark{font-size:clamp(28px,5vw,48px);color:#e99a42;animation:thankyou-sparkle 1.8s ease-in-out infinite}
+    .thankyou-check{display:grid;place-items:center;width:clamp(76px,12vw,112px);height:clamp(76px,12vw,112px);border-radius:50%;margin:14px 0 24px;background:linear-gradient(145deg,#f4b45f,#d47b28);color:#21170d;font-size:clamp(38px,6vw,56px);font-weight:900;box-shadow:0 14px 50px #d47b2840;animation:thankyou-pop .7s .12s cubic-bezier(.2,1.5,.5,1) both}
+    .thankyou-eyebrow,.thankyou-caption{font-size:11px;letter-spacing:.28em;font-weight:850;color:#b87937}
+    .thankyou-scene h1{font-size:clamp(38px,7vw,76px);line-height:1.08;letter-spacing:-.045em;margin:20px 0 12px;animation:thankyou-rise .8s .2s both}
+    .thankyou-scene h1 span{color:#e99a42}
+    .thankyou-business{font-size:clamp(17px,2.6vw,26px);opacity:.82;margin:0;animation:thankyou-rise .8s .35s both}
+    .thankyou-rule{height:2px;width:88px;background:linear-gradient(90deg,transparent,#e99a42,transparent);margin:30px 0 20px;animation:thankyou-expand 1s .4s both}
+    .thankyou-caption{opacity:.7;animation:thankyou-rise .8s .5s both}
+    .customer-display-theme-dark .thankyou-business{color:#fff4e5}
+    @keyframes thankyou-enter{from{opacity:0}to{opacity:1}}
+    @keyframes thankyou-rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes thankyou-pop{0%{opacity:0;transform:scale(.25) rotate(-25deg)}75%{transform:scale(1.12) rotate(4deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+    @keyframes thankyou-orbit{to{transform:rotate(360deg)}}
+    @keyframes thankyou-float{0%,100%{transform:translate(0,0)}50%{transform:translate(42px,28px)}}
+    @keyframes thankyou-sparkle{0%,100%{transform:scale(.85) rotate(-12deg);opacity:.65}50%{transform:scale(1.2) rotate(12deg);opacity:1}}
+    @keyframes thankyou-expand{from{width:0;opacity:0}to{width:88px;opacity:1}}
+    @media(prefers-reduced-motion:reduce){.thankyou-scene,.thankyou-check,.thankyou-scene h1,.thankyou-business,.thankyou-caption,.thankyou-rule,.thankyou-orbit,.thankyou-spark,.thankyou-scene:before,.thankyou-scene:after{animation:none!important}}
+
 </style>
 <script>
 (function () {
