@@ -3823,6 +3823,8 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
           storageRemove("mf_token");
           storageRemove("mf_saved_access_code");
         }
+        // Clear the credential from the visible form as soon as authentication succeeds.
+        if ($("loginCode")) $("loginCode").value = "";
 
         await loadApplication();
         if (loginAudio) loginAudio.ready.then(() => playLoginSound(loginAudio));
