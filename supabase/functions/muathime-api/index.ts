@@ -226,11 +226,11 @@ async function updateCustomerDisplay_(ctx,d){
  const total=roundMoney_(items.reduce((s,x)=>s+x.qty*x.price,0)),show=Boolean(d.showPaymentDetails),payments=show&&Array.isArray(d.payments)?d.payments.slice(0,5).map(x=>({method:cleanText_(x.method,30),amount:moneyNumber_(x.amount,'Payment amount')})):[];
  const receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,20).map(m=>({type:cleanText_(m.type,20),title:cleanText_(m.title,80),brand:cleanText_(m.brand,40),mark:cleanText_(m.mark,12),color:/^#[0-9a-fA-F]{6}$/.test(cleanText_(m.color,7))?cleanText_(m.color,7):'',countryCode:cleanText_(m.countryCode,2),number:cleanText_(m.number,30),accountReference:cleanText_(m.accountReference,40),recipientName:cleanText_(m.recipientName,100),instructions:cleanText_(m.instructions,180)})):[];
  const selectedReceiveType=cleanText_(d.selectedReceiveType,20);
- const requestedStage=cleanText_(d.displayStage,20);
- const displayStage=['amount','payment','thankyou','idle'].includes(requestedStage)?requestedStage:(items.length?'payment':'idle');
+ const requestedStage=cleanText_(d.displayStage,20);\n const paymentFailure=d.paymentFailure&&d.paymentFailure.active?{active:true,method:cleanText_(d.paymentFailure.method,80),balanceDue:Math.max(0,Math.min(total,Number(d.paymentFailure.balanceDue)||0))}:null;
+ const displayStage=['amount','payment','retry','thankyou','idle'].includes(requestedStage)?requestedStage:(items.length?'payment':'idle');
  const theme=d.theme==='dark'?'dark':'light';
  const celebration=d.celebration&&d.celebration.active?{active:true,customerName:cleanText_(d.celebration.customerName,100),businessName:cleanText_(d.celebration.businessName,100)}:null;
- await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId,{display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration},updated_at:nowIso_()});return {success:true,total};
+ await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId,{display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration,paymentFailure},updated_at:nowIso_()});return {success:true,total};
 }
 async function closeCustomerDisplay_(ctx,d){await sbPatch_('customer_displays','id=eq.'+enc_(cleanText_(d.displayId,80))+'&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&access_mode=eq.display',{status:'CLOSED',updated_at:nowIso_()});return {success:true};}
 async function pairCustomerDisplay_(d,clientIp){
