@@ -772,7 +772,7 @@ async function exportBackup_(ctx){
   try{purchaseOrders=await readRows_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&limit=5000');}catch(e){}
   try{batches=await readRows_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&limit=10000');}catch(e){}
   await auditInsert_(ctx.orgId,ctx.memberId,'WORKSPACE_BACKUP_EXPORTED',{createdAt:nowIso_()});
-  return {success:true,backupVersion:3,exportedAt:nowIso_(),organisation:org,products:products,transactions:transactions,expenses:expenses,credits:credits,members:members,suppliers:suppliers,purchaseOrders:purchaseOrders,batches:batches,saleRefunds:saleRefunds,saleRefundItems:saleRefundItems,inventoryMovements:inventoryMovements,auditLogs:activity};
+  return {success:true,backupVersion:4,exportedAt:nowIso_(),organisation:org,products:products,transactions:transactions,expenses:expenses,credits:credits,members:members,suppliers:suppliers,purchaseOrders:purchaseOrders,batches:batches,saleRefunds:saleRefunds,saleRefundItems:saleRefundItems,inventoryMovements:inventoryMovements,auditLogs:activity};
 }
 async function calculateStatistics_(orgId,products){return await sbRpc_('mf_financial_summary',{p_organisation_id:orgId});}
 async function calculateDailySummary_(orgId){return await sbRpc_('mf_daily_summary',{p_organisation_id:orgId,p_local_date:localDate_()});}
