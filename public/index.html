@@ -4197,8 +4197,8 @@ html[data-mf-theme="dark"] #authentication .muted {
               <select id="previousCustomerSelect" onchange="usePreviousCustomer(this.value)">
                 ${previousCustomerOptionsHtml()}
               </select>
-              <label for="saleCustomerName">Customer name</label>
-              <input id="saleCustomerName" type="text" maxlength="100" placeholder="Enter customer name" autocomplete="name">
+              <label for="saleCustomerName">Customer name (optional)</label>
+              <input id="saleCustomerName" type="text" maxlength="100" placeholder="Leave blank for walk-in customer" autocomplete="name">
               <label for="saleCustomerPhone">Customer phone (optional; required for Deni)</label>
               <input id="saleCustomerPhone" type="tel" maxlength="30" placeholder="e.g. 07xx xxx xxx">
               <label>Payment method</label>
@@ -4534,11 +4534,6 @@ html[data-mf-theme="dark"] #authentication .muted {
       const savedCustomerPhone = $("saleCustomerPhone") ? $("saleCustomerPhone").value.trim() : "";
       const total = saleTotal();
       const method = $("saleMethod").value;
-      if (method === "Deni" && !customerName) {
-        notify("Enter the customer's name for a Deni sale.", true);
-        if ($("saleCustomerName")) $("saleCustomerName").focus();
-        return;
-      }
       const customerPhone = method === "Deni" ? savedCustomerPhone : "";
       if (method === "Deni" && !customerPhone) {
         notify("Enter the customer's phone number for a Deni sale.", true);
@@ -4590,7 +4585,7 @@ html[data-mf-theme="dark"] #authentication .muted {
           dateText: new Date(result.createdAt || Date.now()).toLocaleString(),
           organisation: result.organisationName || state.organisation.name,
           currency: result.currency || state.organisation.currency,
-          customer: result.customerName || customerName,
+          customer: String(customerName || result.customerName || "").trim(),
           customerPhone: $("saleCustomerPhone") ? $("saleCustomerPhone").value.trim() : "",
           cashier: result.cashierName || (state.user && (state.user.displayName || state.user.name)) || "Cashier",
           showCashier: receiptCashierPreference(),
@@ -4673,14 +4668,14 @@ html[data-mf-theme="dark"] #authentication .muted {
 
 
     /* All permitted sections remain directly visible in the existing navigation style. */
-</style></head><body><div class="actions"><button onclick="window.print()">Print</button><button onclick="downloadReceipt()">Save copy</button></div><main class="receipt"><div class="center"><div class="brand">${escapeHtml(r.organisation || "MUATHIME")}</div><div class="muted">SALES RECEIPT</div></div><hr class="rule"><div class="line"><span>Receipt</span><strong>${escapeHtml(r.number)}</strong></div><div class="line"><span>Date/time</span><span>${escapeHtml(r.dateText)}</span></div><div class="line"><span>Customer</span><span>${escapeHtml(r.customer || "Walk-in")}</span></div>${r.showCashier!==false&&r.cashier?'<div class="line"><span>Cashier</span><span>'+escapeHtml(r.cashier)+'</span></div>':''}<hr class="rule"><table><tbody>${rows}</tbody></table><div class="line total"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></div><hr class="rule">${payments}${r.mpesaCode?`<div class="line"><span>M-Pesa ref.</span><strong>${escapeHtml(r.mpesaCode)}</strong></div>`:""}${Number(r.changeDue)>0?`<div class="line"><span>Change</span><strong>${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</strong></div>`:""}${r.memo?`<p>Note: ${escapeHtml(r.memo)}</p>`:""}<div class="foot">Thank you.</div></main>\x3cscript>function downloadReceipt(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.documentElement.outerHTML],{type:'text/html'}));a.download='Muathime-Receipt-${escapeHtml(r.number).replace(/[^A-Za-z0-9_-]/g,'-')}.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}\x3c/script>
+</style></head><body><div class="actions"><button onclick="window.print()">Print</button><button onclick="downloadReceipt()">Save copy</button></div><main class="receipt"><div class="center"><div class="brand">${escapeHtml(r.organisation || "MUATHIME")}</div><div class="muted">SALES RECEIPT</div></div><hr class="rule"><div class="line"><span>Receipt</span><strong>${escapeHtml(r.number)}</strong></div><div class="line"><span>Date/time</span><span>${escapeHtml(r.dateText)}</span></div>${r.customer?'<div class="line"><span>Customer</span><span>'+escapeHtml(r.customer)+'</span></div>':''}${r.showCashier!==false&&r.cashier?'<div class="line"><span>Cashier</span><span>'+escapeHtml(r.cashier)+'</span></div>':''}<hr class="rule"><table><tbody>${rows}</tbody></table><div class="line total"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></div><hr class="rule">${payments}${r.mpesaCode?`<div class="line"><span>M-Pesa ref.</span><strong>${escapeHtml(r.mpesaCode)}</strong></div>`:""}${Number(r.changeDue)>0?`<div class="line"><span>Change</span><strong>${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</strong></div>`:""}${r.memo?`<p>Note: ${escapeHtml(r.memo)}</p>`:""}<div class="foot">Thank you.</div></main>\x3cscript>function downloadReceipt(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.documentElement.outerHTML],{type:'text/html'}));a.download='Muathime-Receipt-${escapeHtml(r.number).replace(/[^A-Za-z0-9_-]/g,'-')}.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}\x3c/script>
 </body></html>`;
     }
 
     function receiptDecisionPreview(r) {
       const rows = (r.items || []).map(function(item) { return `<tr><td>${escapeHtml(item.name)}<br><small>${Number(item.qty)} x ${escapeHtml(formatReceiptMoney(item.price,r.currency))}</small></td><td style="text-align:right">${escapeHtml(formatReceiptMoney(item.lineTotal,r.currency))}</td></tr>`; }).join("");
       const paymentRows = (r.payments || []).map(function(p) { return `<p style="display:flex;justify-content:space-between;gap:8px;margin:3px 0"><span>${escapeHtml(p.method)}</span><strong>${escapeHtml(formatReceiptMoney(p.amount,r.currency))}</strong></p>`; }).join("");
-      return `<div style="text-align:center;font-weight:700">${escapeHtml(r.organisation || "MUATHIME")}<br><small>SALES RECEIPT</small></div><hr style="border:0;border-top:1px dashed #777;margin:8px 0"><p>Receipt: <strong>${escapeHtml(r.number)}</strong><br>Date/time: ${escapeHtml(r.dateText)}<br>Customer: ${escapeHtml(r.customer || "Walk-in")}${r.showCashier!==false&&r.cashier?'<br>Cashier: '+escapeHtml(r.cashier):''}</p><table style="width:100%;border-collapse:collapse"><tbody>${rows}</tbody></table><p style="display:flex;justify-content:space-between;font-size:16px;font-weight:700"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></p><hr style="border:0;border-top:1px dashed #777">${paymentRows}${r.mpesaCode?`<p>M-Pesa ref: ${escapeHtml(r.mpesaCode)}</p>`:""}${Number(r.changeDue)>0?`<p>Change: ${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</p>`:""}<p style="text-align:center;font-size:11px">Thank you.</p>`;
+      return `<div style="text-align:center;font-weight:700">${escapeHtml(r.organisation || "MUATHIME")}<br><small>SALES RECEIPT</small></div><hr style="border:0;border-top:1px dashed #777;margin:8px 0"><p>Receipt: <strong>${escapeHtml(r.number)}</strong><br>Date/time: ${escapeHtml(r.dateText)}${r.customer?'<br>Customer: '+escapeHtml(r.customer):''}${r.showCashier!==false&&r.cashier?'<br>Cashier: '+escapeHtml(r.cashier):''}</p><table style="width:100%;border-collapse:collapse"><tbody>${rows}</tbody></table><p style="display:flex;justify-content:space-between;font-size:16px;font-weight:700"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></p><hr style="border:0;border-top:1px dashed #777">${paymentRows}${r.mpesaCode?`<p>M-Pesa ref: ${escapeHtml(r.mpesaCode)}</p>`:""}${Number(r.changeDue)>0?`<p>Change: ${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</p>`:""}<p style="text-align:center;font-size:11px">Thank you.</p>`;
     }
 
     function showReceiptDecision() {
@@ -4755,7 +4750,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       if(phone.startsWith("0"))phone="254"+phone.slice(1);
       if(phone.startsWith("+"))phone=phone.slice(1);
       if(phone.length<10){notify("Enter a valid WhatsApp number, including country code.",true);return;}
-      const lines=["MUATHIME FINANCE — RECEIPT", "Receipt: "+r.number, "Business: "+r.organisation, "Customer: "+(r.customer||"Customer")];if(r.showCashier!==false&&r.cashier)lines.push("Cashier: "+r.cashier);lines.push("");
+      const lines=["MUATHIME FINANCE — RECEIPT", "Receipt: "+r.number, "Business: "+r.organisation];if(r.customer)lines.push("Customer: "+r.customer);if(r.showCashier!==false&&r.cashier)lines.push("Cashier: "+r.cashier);lines.push("");
       (r.items||[]).forEach(x=>lines.push(x.name+" × "+x.qty+" — "+formatReceiptMoney(x.lineTotal,r.currency)));
       lines.push("TOTAL: "+formatReceiptMoney(r.total,r.currency));
       (r.payments||[]).forEach(x=>lines.push(x.method+": "+formatReceiptMoney(x.amount,r.currency)));
