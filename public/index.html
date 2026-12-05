@@ -3230,6 +3230,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       creditAccountAttempt: null,
       purchaseOrderBusy: false,
       purchaseOrderAttempt: null,
+      supplierPaymentBusy: false,
+      supplierPaymentAttempt: null,
       productSaving: false,
       stocktakeBusy: false,
       stocktakeAttempt: null,
@@ -4427,6 +4429,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">⌂</span><div><h3>Workspace information</h3><p class="muted tiny">Organisation details and account role.</p></div></div>'+
           '<div class="settings-info-row"><span>Organisation</span><strong>'+escapeHtml(state.organisation.name)+'</strong></div><div class="settings-info-row"><span>Account role</span><strong>'+escapeHtml(String(state.user.role).replace(/_/g," "))+'</strong></div><div class="settings-info-row"><span>Category</span><strong>'+escapeHtml(state.organisation.category)+'</strong></div><div class="settings-info-row"><span>Currency</span><strong>'+escapeHtml(state.organisation.currency||"KES")+'</strong></div>'+
           '<p class="tiny muted">Organisation identity, staff permissions and financial access are controlled by your organisation’s authorised administrators.</p>'+
+        '</section>'+
+        '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">§</span><div><h3>Tax invoicing & KRA eTIMS</h3><p class="muted tiny">Clear separation between shop receipts and official tax invoices.</p></div></div>'+
+          '<p>Muathime currently creates operational sales receipts. They are <strong>not KRA eTIMS tax invoices</strong> and are not submitted to KRA. If your business is required to issue eTIMS invoices, continue using the KRA-approved solution that applies to your business until a verified integration is available.</p>'+
+          '<a href="https://www.kra.go.ke/online-services/etims" target="_blank" rel="noopener noreferrer">Open official KRA eTIMS guidance ↗</a>'+
         '</section>'+
       '</div>';
     }
@@ -6309,20 +6315,51 @@ function renderTutorial(){
         `<div class="panel"><h3>Recent activity</h3>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Action</th><th>Details</th><th>Date</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${escapeHtml(a.action)}</td><td>${escapeHtml(JSON.stringify(a.details||{}))}</td><td>${escapeHtml(a.at||"")}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No activity has been recorded for your account yet.</div>`}</div>`;
     }
     function renderSuppliers(){
-      // The API can return a partial/empty payload after a fresh workspace or
-      // interrupted request. Always normalise collections before reading .length
-      // or calling .map(), so this screen cannot take down the whole dashboard.
       const raw=state.supplierData&&typeof state.supplierData==="object"?state.supplierData:{};
       const suppliers=Array.isArray(raw.suppliers)?raw.suppliers:[];
       const orders=Array.isArray(raw.orders)?raw.orders:[];
-      const d={suppliers:suppliers,orders:orders};
+      const payments=Array.isArray(raw.supplierPayments)?raw.supplierPayments:[];
       const products=Array.isArray(state.products)?state.products:[];
-      return heading("Suppliers & purchase orders","Keep supplier contacts and record incoming stock.")+
+      const finance=Boolean(state.permissions.viewFinance);
+      const supplierOptions=suppliers.map(s=>`<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} · due ${formatMoney(s.balanceDue||0)}</option>`).join("");
+      const supplierRows=suppliers.length?`<div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th>${finance?"<th>Outstanding</th>":""}</tr></thead><tbody>${suppliers.map(s=>`<tr><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.phone||"—")}</td><td>${escapeHtml(s.email||"—")}</td>${finance?`<td>${formatMoney(s.balanceDue||0)}</td>`:""}</tr>`).join("")}</tbody></table></div>`:'<div class="empty">No suppliers yet.</div>';
+      const orderRows=orders.length?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Status</th>${finance?"<th>Total</th>":""}<th>Action</th></tr></thead><tbody>${orders.map(o=>`<tr><td>${escapeHtml(o.number)}</td><td>${escapeHtml(o.status)}</td>${finance?`<td>${formatMoney(o.total)}</td>`:""}<td>${o.status==="RECEIVED"?"Received":`<button class="btn secondary" onclick="receivePurchaseOrderUi('${o.id}')">Receive stock</button>`}</td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">No purchase orders yet.</div>';
+      const paymentRows=payments.length?`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Supplier</th><th>Amount</th><th>Method</th><th>Recorded by</th></tr></thead><tbody>${payments.map(p=>`<tr><td>${escapeHtml(p.at?new Date(p.at).toLocaleString():"—")}</td><td>${escapeHtml(p.supplierName||"Supplier")}</td><td>${formatMoney(p.amount)}</td><td>${escapeHtml(p.method||"—")}</td><td>${escapeHtml(p.actorName||"Team member")}</td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">No supplier payments recorded yet.</div>';
+      return heading("Suppliers & purchase orders","Track who supplies your stock, what you owe and what you have paid.")+
         `<div class="panel"><h3>Add supplier</h3><div class="form-grid"><div><label>Supplier name</label><input id="supplierName" placeholder="Supplier / wholesaler"></div><div><label>Phone</label><input id="supplierPhone" placeholder="Phone number"></div><div><label>Email (optional)</label><input id="supplierEmail" type="email" placeholder="Email"></div></div><button class="btn full" onclick="saveSupplierUi()">Save supplier</button></div>
-        <div class="panel"><h3>Create purchase order</h3>${d.suppliers.length?`<div class="form-grid"><div><label>Supplier</label><select id="poSupplier">${d.suppliers.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="poProduct">${products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)} · ${escapeHtml(p.unit||"unit")}</option>`).join("")}</select></div><div><label>Quantity (in product unit)</label><input id="poQty" type="number" min="0.001" step="0.001" value="1"></div><div><label>Unit cost</label><input id="poCost" type="number" min="0" step=".01" value="0"></div><div><label>Batch / lot number</label><input id="poBatch" placeholder="Optional batch number"></div><div><label>Expiry date</label><input id="poExpiry" type="date"></div></div><button id="createPurchaseOrderButton" class="btn full" onclick="createPurchaseOrderUi()">Create purchase order</button>`:`<p class="notice">Add a supplier before creating a purchase order.</p>`}</div>
-        <div class="panel"><h3>Suppliers</h3>${d.suppliers.length?`<div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th></tr></thead><tbody>${d.suppliers.map(s=>`<tr><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.phone)}</td><td>${escapeHtml(s.email)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No suppliers yet.</div>`}</div>
-        <div class="panel"><h3>Purchase orders</h3>${d.orders.length?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Status</th>${state.permissions.viewFinance?"<th>Total</th>":""}<th>Action</th></tr></thead><tbody>${d.orders.map(o=>`<tr><td>${escapeHtml(o.number)}</td><td>${escapeHtml(o.status)}</td>${state.permissions.viewFinance?`<td>${formatMoney(o.total)}</td>`:""}<td>${o.status==="RECEIVED"?"Received":`<button class="btn secondary" onclick="receivePurchaseOrderUi('${o.id}')">Receive stock</button>`}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No purchase orders yet.</div>`}</div>`;
+        <div class="panel"><h3>Create purchase order</h3>${suppliers.length?`<div class="form-grid"><div><label>Supplier</label><select id="poSupplier">${suppliers.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="poProduct">${products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)} · ${escapeHtml(p.unit||"unit")}</option>`).join("")}</select></div><div><label>Quantity (in product unit)</label><input id="poQty" type="number" min="0.001" step="0.001" value="1"></div><div><label>Unit cost</label><input id="poCost" type="number" min="0" step=".01" value="0"></div><div><label>Batch / lot number</label><input id="poBatch" placeholder="Optional batch number"></div><div><label>Expiry date</label><input id="poExpiry" type="date"></div></div><button id="createPurchaseOrderButton" class="btn full" onclick="createPurchaseOrderUi()">Create purchase order</button>`:'<p class="notice">Add a supplier before creating a purchase order.</p>'}</div>
+        <div class="panel"><h3>Supplier balances</h3><p class="tiny">A received purchase order adds to the amount owed. Recording a payment reduces the balance. This records payments already made; it does not send or verify money.</p>${supplierRows}</div>
+        ${finance?`<div class="panel"><h3>Record supplier payment</h3>${suppliers.length?`<div class="form-grid"><div class="span-two"><label for="supplierPaymentSupplier">Supplier</label><select id="supplierPaymentSupplier">${supplierOptions}</select></div><div><label for="supplierPaymentAmount">Amount paid</label><input id="supplierPaymentAmount" type="number" min="0.01" step="0.01" placeholder="0.00"></div><div><label for="supplierPaymentMethod">How was it paid?</label><select id="supplierPaymentMethod"><option>Cash</option><option>M-Pesa</option><option>Airtel Money</option><option>Bank Transfer</option><option>Card</option><option>Cheque</option><option>Other</option></select></div><div class="span-two"><label for="supplierPaymentNote">Reference / note (optional)</label><input id="supplierPaymentNote" maxlength="180" placeholder="Receipt number or short note"></div></div><button id="recordSupplierPaymentButton" class="btn full" type="button" onclick="recordSupplierPaymentUi()">Record payment</button>`:'<div class="empty">Add a supplier before recording a payment.</div>'}</div>
+        <div class="panel"><h3>Recent supplier payments</h3>${paymentRows}</div>`:""}
+        <div class="panel"><h3>Purchase orders</h3>${orderRows}</div>`;
     }
+
+    async function recordSupplierPaymentUi(){
+      if(state.supplierPaymentBusy)return;
+      if(!state.permissions.viewFinance){notify("Only authorised finance roles can record supplier payments.",true);return;}
+      const supplierId=$("supplierPaymentSupplier")?$("supplierPaymentSupplier").value:"";
+      const amountRaw=$("supplierPaymentAmount")?$("supplierPaymentAmount").value:"";
+      const amount=Number(amountRaw),method=$("supplierPaymentMethod")?$("supplierPaymentMethod").value:"",note=$("supplierPaymentNote")?$("supplierPaymentNote").value.trim():"";
+      if(!supplierId){notify("Choose a supplier.",true);return;}
+      if(amountRaw===""||!Number.isFinite(amount)||amount<=0){notify("Enter an amount greater than zero.",true);return;}
+      const fingerprint=JSON.stringify([supplierId,amount,method,note]);
+      if(!state.supplierPaymentAttempt||state.supplierPaymentAttempt.fingerprint!==fingerprint){
+        const id=window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
+        state.supplierPaymentAttempt={fingerprint:fingerprint,clientTxId:"SP-"+id};
+      }
+      state.supplierPaymentBusy=true;
+      const button=$("recordSupplierPaymentButton");
+      if(button){button.disabled=true;button.textContent="Saving payment record…";}
+      try{
+        const result=await callServer("recordSupplierPayment",{supplierId:supplierId,amount:amount,method:method,note:note,clientTxId:state.supplierPaymentAttempt.clientTxId});
+        state.supplierPaymentAttempt=null;
+        state.supplierData={suppliers:result.suppliers||[],orders:result.orders||[],supplierPayments:result.supplierPayments||[]};
+        renderPage();
+        notify(result.duplicate?"This supplier payment was already recorded. No duplicate was added.":"Supplier payment recorded. Remaining balance: "+formatMoney(result.balanceDue||0));
+      }catch(error){notify(error.message||"Supplier payment could not be recorded.",true);}
+      finally{state.supplierPaymentBusy=false;if(button&&button.isConnected){button.disabled=false;button.textContent="Record payment";}}
+    }
+
     async function saveSupplierUi(){
       const name=$("supplierName").value.trim();if(!name){notify("Enter supplier name.",true);return;}
       try{state.supplierData=await callServer("saveSupplier",{name:name,phone:$("supplierPhone").value,email:$("supplierEmail").value});renderPage();notify("Supplier saved.");}
@@ -6356,7 +6393,7 @@ function renderTutorial(){
     }
 async function receivePurchaseOrderUi(id){
       if(!confirm("Receive this order and add its quantity to inventory?"))return;
-      try{const r=await callServer("receivePurchaseOrder",{orderId:id});state.supplierData={suppliers:r.suppliers,orders:r.orders};if(r.products)state.products=r.products;renderPage();notify("Stock received and inventory updated.");}
+      try{const r=await callServer("receivePurchaseOrder",{orderId:id});state.supplierData={suppliers:r.suppliers,orders:r.orders,supplierPayments:r.supplierPayments||[]};if(r.products)state.products=r.products;renderPage();notify("Stock received and inventory updated.");}
       catch(e){notify(e.message,true);}
     }
 
