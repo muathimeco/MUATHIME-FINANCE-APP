@@ -3298,7 +3298,7 @@ html.low-performance #customerDisplayRoot *::after {
     function renderOfflineStatus() {
       const main=$("mainContent"); if(!main)return;
       let banner=main.querySelector(".offline-mode-banner");
-      if(state.offlineMode&&!banner) main.insertAdjacentHTML("afterbegin",'<div class="offline-mode-banner" role="status"><strong>Offline mode</strong><span>Saved workspace data is available. Cash sales can be queued; live payments and other server actions need internet.</span></div>');
+      if(state.offlineMode&&!banner) main.insertAdjacentHTML("afterbegin",'<div class="offline-mode-banner" role="status"><strong>Offline mode</strong><span>Last saved information only is available. Cash sales can be queued; live payments and other server actions need internet.</span></div>');
       else if(!state.offlineMode&&banner)banner.remove();
       const old=main.querySelector(".mf-offline-queue-banner");if(old)old.remove();
       const orgId=state.organisation&&(state.organisation.id||state.organisation.organisationId),memberId=state.user&&state.user.id;
@@ -6143,6 +6143,9 @@ async function receivePurchaseOrderUi(id){
           if (state.currentPage === "sale") updatePaymentInputs();
           refreshStockBadge();
           refreshNotificationBadge();
+          hideStartupScreen();
+          renderOfflineStatus();
+          syncOfflineSales();
         })
         .catch(function (error) {
           if ((typeof navigator !== "undefined" && navigator.onLine === false || isNetworkUnavailableError(error)) && openOfflineSnapshot()) return;
