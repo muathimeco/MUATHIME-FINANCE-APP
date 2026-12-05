@@ -209,8 +209,11 @@ jobs:
           if '["download", "⬇", "Download", true]' in source:
               raise SystemExit("Download must use the compact app/login buttons, not occupy a main navigation slot.")
           sw = Path("public/service-worker.js").read_text(encoding="utf-8")
-          if "muathime-shell-v8" not in sw or "Never cache authentication, financial APIs" not in sw:
+          if not re.search(r'const CACHE_NAME="muathime-shell-v\d+";', sw) or "Never cache authentication, financial APIs" not in sw:
               raise SystemExit("Offline shell cache version or API cache-exclusion guard is missing.")
+          for required_asset in ["./qrcode.js", "./receipt.html"]:
+              if required_asset not in sw:
+                  raise SystemExit("Offline receipt verification asset is missing from the app shell: " + required_asset)
           manifest = json.loads(Path("public/manifest.webmanifest").read_text(encoding="utf-8"))
           if manifest.get("display") != "standalone" or not manifest.get("icons"):
               raise SystemExit("PWA manifest must declare standalone display and app icons.")
