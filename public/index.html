@@ -4569,6 +4569,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         overview: renderOverview,
         sale: renderSale,
         receiptChecker: renderReceiptChecker,
+        tutorial: renderTutorial,
         expense: renderExpense,
         inventory: renderInventory,
         credits: renderCredits,
@@ -5384,6 +5385,21 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
     .receipt-check-line { font-size:13px; }
 .receipt-check-total { font-size:16px; font-weight:900; }
 
+
+.mf-tutorial-card{max-width:760px;margin:0 auto;padding:clamp(16px,3vw,28px)}
+.mf-tutorial-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mf-tutorial-top select{width:auto;min-width:130px}
+.mf-tutorial-progress{height:8px;border-radius:99px;background:var(--border);overflow:hidden;margin:18px 0 24px}
+.mf-tutorial-progress span{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .2s ease}
+.mf-tutorial-content{min-height:310px;display:flex;flex-direction:column;gap:14px}
+.mf-tutorial-number{font-size:42px;line-height:1;font-weight:900;opacity:.16}
+.mf-tutorial-content h2{margin:0;font-size:clamp(22px,4vw,30px)}
+.mf-tutorial-content p{font-size:17px;line-height:1.65;max-width:62ch}
+.mf-tutorial-where,.mf-tutorial-tip{display:grid;gap:5px;padding:13px 15px;border-radius:13px;background:var(--surface-2,var(--surface))}
+.mf-tutorial-tip{border-inline-start:4px solid var(--accent)}
+.mf-tutorial-controls{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
+.mf-tutorial-controls .btn{min-width:120px}
+@media(max-width:600px){.mf-tutorial-controls .btn{flex:1}.mf-tutorial-content{min-height:0}.mf-tutorial-content p{font-size:16px}}
     .receipt-refund-box { border-top:1px solid var(--border); padding-top:14px; display:grid; gap:10px; }
     .receipt-refund-box h4 { margin:0; }
     .receipt-refund-item { display:grid; grid-template-columns:auto minmax(0,1fr) 86px; align-items:center; gap:10px; border:1px solid var(--border); border-radius:12px; padding:10px; }
@@ -5931,6 +5947,82 @@ function renderTeam() {
       catch(error){state.receiptCheckResult=null;const target=$("receiptCheckResult");if(target)target.innerHTML='<div class="receipt-check-result is-invalid"><strong>Could not check receipt</strong><span>'+escapeHtml(error.message||"Please try again.")+'</span></div>';notify(error.message||"Could not check receipt.",true);}
     }
 
+
+const MF_TUTORIAL_TEXT={
+en:{title:"Muathime, step by step",intro:"Small steps. Clear words. Come back any time.",where:"WHERE TO GO",tip:"REMEMBER",back:"Back",next:"Next step",open:"Open this screen",finish:"Finish tutorial",steps:[
+["Your Home screen","See important shop numbers, stock warnings and shortcuts here.","Tap Home in the menu.","If you are lost, come back Home.","overview"],
+["Make a sale","Tap Sell. Search for a product or scan its barcode. Tap it to add it. Scan again to add one more.","Tap Sell.","Check the basket and total before payment.","sale"],
+["Scan the right thing","Smart Scan knows product and Muathime receipt codes. Product codes add items. Receipt codes open Receipt Check. Unknown codes show help.","Tap Sell or Receipt Check.","If scanning fails, type the code by hand.","sale"],
+["Take payment","Choose Cash, M-Pesa or a method set by your business. For split payment, enter each part. Check the total and change.","Open Sell and find Payment.","Do not mark money paid until you receive or confirm it.","sale"],
+["Receipts and refunds","Every new Muathime receipt has a code. Scan or type it to see items, cashier and payment. A manager can refund eligible items.","Tap Receipt Check.","Refunds need manager or owner permission. Choose the right quantity and reason.","receiptChecker"],
+["Products and stock","Open Stock to add products, change prices or quantities, and set low-stock warnings.","Tap Stock.","Search first so you do not create the same product twice.","inventory"],
+["People and devices","Staff have their own access codes and roles. Connect a customer screen without sharing your personal code.","Open Staff or Settings, then Devices.","Give each person only the access they need.","team"],
+["Settings and offline use","Settings controls appearance, payments, devices and help language. Saved information can be viewed offline.","Open Settings.","A sale waiting to sync is not yet confirmed by the server.","settings"]
+]},
+sw:{title:"Muathime, hatua kwa hatua",intro:"Hatua ndogo. Maneno rahisi. Rudi hapa wakati wowote.",where:"PAKWENDA",tip:"KUMBUKA",back:"Rudi",next:"Hatua inayofuata",open:"Fungua sehemu hii",finish:"Maliza mafunzo",steps:[
+["Ukurasa wa Mwanzo","Hapa unaona taarifa za duka, tahadhari za stoo na vitufe vya haraka.","Gusa Mwanzo.","Ukipotea, rudi Mwanzo.","overview"],
+["Kuuza bidhaa","Gusa Uza. Tafuta bidhaa au soma msimbo wake. Gusa bidhaa kuiweka kwenye kikapu.","Gusa Uza.","Angalia kikapu na jumla kabla ya malipo.","sale"],
+["Kusoma msimbo","Smart Scan hutambua bidhaa na risiti za Muathime. Msimbo wa bidhaa huongeza bidhaa. Msimbo wa risiti hufungua Kagua Risiti.","Gusa Uza au Kagua Risiti.","Ukishindwa kusoma msimbo, uandike mwenyewe.","sale"],
+["Kupokea malipo","Chagua Pesa taslimu, M-Pesa au njia iliyowekwa. Kwa malipo ya sehemu, weka kila kiasi. Angalia jumla na chenji.","Fungua Uza kisha Malipo.","Usithibitishe malipo kabla hujapokea pesa.","sale"],
+["Risiti na marejesho","Kila risiti mpya ina msimbo. Isome au andika msimbo kuona bidhaa, mhudumu na malipo. Meneja anaweza kurejesha bidhaa zinazostahili.","Gusa Kagua Risiti.","Marejesho yanahitaji ruhusa ya meneja au mmiliki.","receiptChecker"],
+["Bidhaa na stoo","Fungua Stoo kuongeza bidhaa, kubadilisha bei au idadi na kuweka tahadhari.","Gusa Stoo.","Tafuta kwanza ili usiweke bidhaa mara mbili.","inventory"],
+["Watu na vifaa","Wafanyakazi wana misimbo na ruhusa zao. Unganisha skrini ya mteja bila kushiriki msimbo wako.","Fungua Wafanyakazi au Mipangilio kisha Vifaa.","Mpe kila mtu ruhusa anazohitaji tu.","team"],
+["Mipangilio na bila intaneti","Mipangilio hubadilisha mwonekano, malipo, vifaa na lugha ya msaada. Taarifa zilizohifadhiwa zinaweza kuonekana bila intaneti.","Fungua Mipangilio.","Muamala unaosubiri kusawazishwa bado haujathibitishwa.","settings"]
+]},
+fr:{title:"Muathime, étape par étape",intro:"De petites étapes. Des mots simples. Revenez quand vous voulez.",where:"OÙ ALLER",tip:"À RETENIR",back:"Retour",next:"Étape suivante",open:"Ouvrir cet écran",finish:"Terminer",steps:[
+["Votre accueil","La page principale montre les chiffres, les alertes de stock et les raccourcis.","Touchez Accueil.","Si vous êtes perdu, revenez à l'accueil.","overview"],
+["Faire une vente","Touchez Vendre. Cherchez un produit ou scannez son code. Touchez-le pour l'ajouter.","Touchez Vendre.","Vérifiez le panier et le total avant le paiement.","sale"],
+["Scanner le bon élément","Smart Scan distingue les produits et les reçus Muathime. Le code produit ajoute un article. Le code reçu ouvre la vérification.","Touchez Vendre ou Vérifier un reçu.","Si le scan échoue, saisissez le code manuellement.","sale"],
+["Recevoir un paiement","Choisissez Espèces, M-Pesa ou un moyen configuré. Pour un paiement partagé, saisissez chaque montant.","Ouvrez Vendre puis Paiement.","Ne marquez pas un paiement reçu avant confirmation.","sale"],
+["Reçus et remboursements","Chaque reçu possède un code. Scannez-le ou saisissez-le pour voir les articles, le caissier et le paiement.","Touchez Vérifier un reçu.","Un responsable ou le propriétaire doit autoriser le remboursement.","receiptChecker"],
+["Produits et stock","Ouvrez Stock pour ajouter un produit, changer son prix ou sa quantité et créer une alerte.","Touchez Stock.","Recherchez d'abord pour éviter les doublons.","inventory"],
+["Équipe et appareils","Chaque employé a son code et ses droits. Connectez un écran client sans partager votre code.","Ouvrez Équipe ou Paramètres puis Appareils.","Donnez uniquement les droits nécessaires.","team"],
+["Paramètres et hors ligne","Les paramètres gèrent l'apparence, les paiements, les appareils et la langue de l'aide.","Ouvrez Paramètres.","Une vente en attente n'est pas encore confirmée par le serveur.","settings"]
+]},
+es:{title:"Muathime, paso a paso",intro:"Pasos pequeños. Palabras claras. Vuelve cuando quieras.",where:"DÓNDE IR",tip:"RECUERDA",back:"Atrás",next:"Siguiente",open:"Abrir esta pantalla",finish:"Terminar",steps:[
+["Tu inicio","Aquí ves los datos importantes, avisos de stock y accesos rápidos.","Pulsa Inicio.","Si te pierdes, vuelve a Inicio.","overview"],
+["Hacer una venta","Pulsa Vender. Busca un producto o escanea su código. Tócalo para añadirlo.","Pulsa Vender.","Revisa el carrito y el total antes del pago.","sale"],
+["Escanear lo correcto","Smart Scan distingue productos y recibos. El código de producto añade un artículo. El de recibo abre su comprobación.","Pulsa Vender o Comprobar recibo.","Si falla el escaneo, escribe el código.","sale"],
+["Recibir el pago","Elige efectivo, M-Pesa u otro método configurado. Para dividir el pago, escribe cada parte.","Abre Vender y mira Pago.","No marques el pago como recibido hasta confirmarlo.","sale"],
+["Recibos y reembolsos","Cada recibo tiene un código. Escanéalo o escríbelo para ver artículos, cajero y pago.","Pulsa Comprobar recibo.","Los reembolsos necesitan permiso de gerente o propietario.","receiptChecker"],
+["Productos y stock","Abre Stock para añadir productos, cambiar precios o cantidades y crear avisos.","Pulsa Stock.","Busca primero para no crear duplicados.","inventory"],
+["Equipo y dispositivos","Cada empleado tiene su código y permisos. Conecta una pantalla para clientes sin compartir tu código.","Abre Equipo o Ajustes y luego Dispositivos.","Da solo los permisos necesarios.","team"],
+["Ajustes y sin conexión","Ajustes controla apariencia, pagos, dispositivos e idioma de ayuda.","Abre Ajustes.","Una venta pendiente aún no está confirmada por el servidor.","settings"]
+]},
+ar:{title:"Muathime، خطوة بخطوة",intro:"خطوات صغيرة وكلمات واضحة. يمكنك العودة متى شئت.",where:"أين تذهب",tip:"تذكّر",back:"رجوع",next:"التالي",open:"افتح هذه الصفحة",finish:"إنهاء الدليل",steps:[
+["الصفحة الرئيسية","هنا ترى أرقام المتجر وتنبيهات المخزون والاختصارات.","اضغط الرئيسية.","إذا ضعت، ارجع إلى الرئيسية.","overview"],
+["إتمام البيع","اضغط بيع. ابحث عن المنتج أو امسح رمزه. اضغط عليه لإضافته.","اضغط بيع.","راجع السلة والمجموع قبل الدفع.","sale"],
+["مسح الرمز الصحيح","يميز Smart Scan بين المنتج وإيصال Muathime. رمز المنتج يضيفه ورمز الإيصال يفتح الفحص.","اضغط بيع أو فحص الإيصال.","إذا لم يعمل المسح، اكتب الرمز يدوياً.","sale"],
+["استلام الدفع","اختر النقد أو M-Pesa أو طريقة أخرى. تحقق من المبلغ والباقي قبل الحفظ.","افتح بيع ثم الدفع.","لا تسجل الدفع قبل تأكيد استلامه.","sale"],
+["الإيصالات والاسترداد","لكل إيصال رمز. امسحه أو اكتبه لرؤية المنتجات والبائع وطريقة الدفع.","اضغط فحص الإيصال.","يتطلب الاسترداد موافقة المدير أو المالك.","receiptChecker"],
+["المنتجات والمخزون","افتح المخزون لإضافة منتج أو تغيير السعر والكمية أو تنبيه انخفاض المخزون.","اضغط المخزون.","ابحث أولاً حتى لا تضيف المنتج مرتين.","inventory"],
+["الفريق والأجهزة","لكل موظف رمز وصلاحيات. اربط شاشة العميل دون مشاركة رمزك الشخصي.","افتح الفريق أو الإعدادات ثم الأجهزة.","امنح كل شخص الصلاحيات التي يحتاجها فقط.","team"],
+["الإعدادات والعمل دون إنترنت","تتحكم الإعدادات في المظهر والدفع والأجهزة ولغة المساعدة.","افتح الإعدادات.","العملية التي تنتظر المزامنة لم يتم تأكيدها بعد.","settings"]
+]}
+};
+function stateTutorialAndOpen(){state.tutorialIndex=0;navigate("tutorial");}
+function setTutorialLanguage(language){
+ const allowed=["en","sw","fr","es","ar"],next=allowed.indexOf(language)>=0?language:"en";
+ const prefs=Object.assign({},readAppPreferences(),{tutorialLanguage:next});
+ storageSet("mf_app_preferences",JSON.stringify(prefs));state.tutorialIndex=0;renderPage();
+}
+function tutorialMove(delta){
+ const language=readAppPreferences().tutorialLanguage||"en",t=MF_TUTORIAL_TEXT[language]||MF_TUTORIAL_TEXT.en;
+ state.tutorialIndex=Math.max(0,Math.min(t.steps.length-1,(Number(state.tutorialIndex)||0)+delta));renderPage();
+}
+function tutorialOpenScreen(){
+ const language=readAppPreferences().tutorialLanguage||"en",t=MF_TUTORIAL_TEXT[language]||MF_TUTORIAL_TEXT.en;
+ const step=t.steps[Math.max(0,Math.min(t.steps.length-1,Number(state.tutorialIndex)||0))];navigate(step[4]);
+}
+function tutorialFinish(){navigate("overview");}
+function renderTutorial(){
+ const language=readAppPreferences().tutorialLanguage||"en",t=MF_TUTORIAL_TEXT[language]||MF_TUTORIAL_TEXT.en;
+ const index=Math.max(0,Math.min(t.steps.length-1,Number(state.tutorialIndex)||0)),step=t.steps[index];
+ const progress=Math.round((index+1)/t.steps.length*100),rtl=language==="ar";
+ const options=[["en","English"],["sw","Kiswahili"],["fr","Français"],["es","Español"],["ar","العربية"]];
+ const choices=options.map(function(x){return '<option value="'+x[0]+'" '+(x[0]===language?"selected":"")+'>'+x[1]+'</option>';}).join("");
+ return heading(t.title,t.intro)+'<section class="panel mf-tutorial-card" dir="'+(rtl?"rtl":"ltr")+'"><div class="mf-tutorial-top"><span class="pill">'+(index+1)+' / '+t.steps.length+'</span><select aria-label="Tutorial language" onchange="setTutorialLanguage(this.value)">'+choices+'</select></div><div class="mf-tutorial-progress"><span style="width:'+progress+'%"></span></div><div class="mf-tutorial-content"><div class="mf-tutorial-number">'+String(index+1).padStart(2,"0")+'</div><h2>'+escapeHtml(step[0])+'</h2><p>'+escapeHtml(step[1])+'</p><div class="mf-tutorial-where"><strong>'+escapeHtml(t.where)+'</strong><span>'+escapeHtml(step[2])+'</span></div><div class="mf-tutorial-tip"><strong>'+escapeHtml(t.tip)+'</strong><span>'+escapeHtml(step[3])+'</span></div><button class="btn full" type="button" onclick="tutorialOpenScreen()">'+escapeHtml(t.open)+'</button></div><div class="mf-tutorial-controls"><button class="btn secondary" type="button" onclick="tutorialMove(-1)" '+(index===0?"disabled":"")+'>'+escapeHtml(t.back)+'</button>'+(index===t.steps.length-1?'<button class="btn" type="button" onclick="tutorialFinish()">'+escapeHtml(t.finish)+'</button>':'<button class="btn" type="button" onclick="tutorialMove(1)">'+escapeHtml(t.next)+'</button>')+'</div></section>';
+}
     function renderSalesActivity() {
       const rows = state.salesActivity || [];
       return heading("Sales activity", "Review sales recorded by your team. Transaction amounts and financial totals are restricted for this role.") +
@@ -6369,6 +6461,11 @@ async function receivePurchaseOrderUi(id){
       window.verifyReceiptNow = verifyReceiptNow;
       window.clearReceiptChecker = clearReceiptChecker;
       window.submitReceiptRefund = submitReceiptRefund;
+      window.stateTutorialAndOpen = stateTutorialAndOpen;
+      window.setTutorialLanguage = setTutorialLanguage;
+      window.tutorialMove = tutorialMove;
+      window.tutorialOpenScreen = tutorialOpenScreen;
+      window.tutorialFinish = tutorialFinish;
       window.useGeneratedCode = useGeneratedCode;
       window.useRecoveredCeoCode = useRecoveredCeoCode;
       var login = document.getElementById("loginButton");
