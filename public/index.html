@@ -3584,7 +3584,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       return '<div class="panel customer-display-control"><div class="panel-head"><div><h3>Customer payment display</h3><p class="muted tiny">The customer sees the running total and payment instructions on a paired screen, or here if no second screen is connected.</p></div></div><label class="remember-row"><input id="showCustomerPaymentDetails" type="checkbox" '+(p.showPaymentDetails!==false?'checked':'')+' onchange="syncCustomerDisplay()"> <span>Also show split payment amounts</span></label><button class="btn secondary full" type="button" onclick="toggleLocalCustomerView()">Toggle customer view on this device</button><div id="localCustomerDisplay" class="local-customer-display hidden" aria-live="polite"></div><div id="customerDisplayConnectResult" class="hidden notice"></div></div>';
     }
     function paymentMethodTitle(method){
-      return ({PAYBILL:"M-PESA PAYBILL",TILL:"M-PESA BUY GOODS TILL",POCHI:"POCHI LA BIASHARA",SEND_MONEY:"SEND MONEY",MPESA_PERSONAL:"M-PESA PERSONAL NUMBER",AIRTEL_MONEY:"AIRTEL MONEY"})[method.type]||"PAYMENT METHOD";
+      return ({PAYBILL:"M-PESA PAYBILL",TILL:"M-PESA BUY GOODS TILL",POCHI:"POCHI LA BIASHARA",SEND_MONEY:"SEND MONEY",MPESA_PERSONAL:"M-PESA PERSONAL NUMBER",AIRTEL_MONEY:"AIRTEL MONEY",BANK_TRANSFER:"BANK TRANSFER",PESALINK:"PESALINK"})[method.type]||"PAYMENT METHOD";
     }
     function renderPaymentPoster(amountText,methods,businessName,selectedType){
       const all=Array.isArray(methods)?methods:[];
@@ -3597,6 +3597,17 @@ html[data-mf-theme="dark"] #authentication .muted {
         return '<div class="payment-poster-method"><small>'+escapeHtml(title)+'</small><strong>'+escapeHtml(m.number||"")+'</strong>'+(extra?'<span>'+escapeHtml(extra)+'</span>':'')+(instruction?'<span>'+escapeHtml(instruction)+'</span>':'')+'</div>';
       }).join("");
       return '<section class="payment-poster"><div class="payment-poster-brand">MUATHIME FINANCE · '+escapeHtml(businessName||"YOUR PURCHASE")+'</div><div class="payment-poster-kicker">AMOUNT TO PAY</div><div class="payment-poster-amount">'+escapeHtml(amountText)+'</div><div class="payment-poster-subtitle">'+(selectedType?'PAY USING THIS OPTION':'Choose one of the payment options below')+'</div><div class="payment-poster-methods">'+cards+'</div><div class="payment-poster-instructions">Please confirm the business name and amount before sending. Keep your transaction message as proof of payment.</div></section>';
+    }
+
+    function downloadPaymentPoster(){
+      const settings=state.paymentSettings||{},methods=Array.isArray(settings.receiveMethods)?settings.receiveMethods:[];
+      if(!methods.length){notify("Save at least one payment method before downloading the poster.",true);return;}
+      const business=String(settings.businessName||state.organisation&&state.organisation.name||"MUATHIME CUSTOMER");
+      const xml=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+      const rows=methods.map((m,i)=>{const y=390+i*112,title=paymentMethodTitle(m),extra=m.type==="PAYBILL"?(m.accountReference?"Account / reference: "+m.accountReference:"Use your account or invoice reference"):String(m.recipientName||"");return '<rect x="76" y="'+y+'" width="928" height="92" rx="18" fill="#ffffff" fill-opacity=".10" stroke="#ffffff" stroke-opacity=".22"/><text x="108" y="'+(y+31)+'" font-family="Arial,sans-serif" font-size="17" font-weight="700" letter-spacing="2" fill="#ffd29e">'+xml(title)+'</text><text x="108" y="'+(y+67)+'" font-family="Arial,sans-serif" font-size="30" font-weight="800" fill="#ffffff">'+xml(m.number)+'</text>'+(extra?'<text x="970" y="'+(y+61)+'" text-anchor="end" font-family="Arial,sans-serif" font-size="16" fill="#f7e8d8">'+xml(extra.slice(0,45))+'</text>':'')+(m.instructions?'<text x="108" y="'+(y+86)+'" font-family="Arial,sans-serif" font-size="12" fill="#f7e8d8">'+xml(m.instructions.slice(0,100))+'</text>':'');}).join("");
+      const height=Math.max(760,470+methods.length*112+150);
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="'+height+'" viewBox="0 0 1080 '+height+'"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#171b22"/><stop offset=".58" stop-color="#26313d"/><stop offset="1" stop-color="#a95d25"/></linearGradient><radialGradient id="glow"><stop stop-color="#f59e45" stop-opacity=".55"/><stop offset="1" stop-color="#f59e45" stop-opacity="0"/></radialGradient></defs><rect width="1080" height="'+height+'" rx="34" fill="url(#bg)"/><circle cx="980" cy="80" r="310" fill="url(#glow)"/><text x="76" y="94" font-family="Arial,sans-serif" font-size="22" font-weight="900" letter-spacing="7" fill="#ffffff">MUATHIME FINANCE</text><text x="76" y="190" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#ffd29e">PAYMENT DETAILS</text><text x="76" y="250" font-family="Arial,sans-serif" font-size="48" font-weight="900" fill="#ffffff">'+xml(business.slice(0,34))+'</text><text x="76" y="310" font-family="Arial,sans-serif" font-size="18" fill="#f4e5d5">Choose your preferred payment method</text>'+rows+'<text x="76" y="'+(height-72)+'" font-family="Arial,sans-serif" font-size="16" fill="#f4e5d5">Please confirm the business name and amount before sending.</text><text x="76" y="'+(height-38)+'" font-family="Arial,sans-serif" font-size="12" letter-spacing="3" fill="#ffd29e">POWERED BY MUATHIME FINANCE</text></svg>';
+      const blob=new Blob([svg],{type:"image/svg+xml;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="muathime-payment-poster.svg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);notify("Your Muathime payment poster has been saved.");
     }
     async function createCustomerDisplayUi(){
       if(state.customerDisplayBusy)return;state.customerDisplayBusy=true;
@@ -3753,7 +3764,9 @@ html[data-mf-theme="dark"] #authentication .muted {
         {type:"TILL",title:"M-Pesa Till",hint:"Customers pay through Lipa na M-Pesa → Buy Goods",numberLabel:"Till number",numberPlaceholder:"e.g. 123456",extraLabel:"Business name",extraKey:"recipientName"},
         {type:"MPESA_PERSONAL",title:"M-Pesa Personal Number",hint:"Customers use Send Money to pay your registered M-Pesa number",numberLabel:"M-Pesa phone number",numberPlaceholder:"e.g. 07XX XXX XXX",extraLabel:"Registered recipient name",extraKey:"recipientName"},
         {type:"AIRTEL_MONEY",title:"Airtel Money",hint:"Customers send Airtel Money to your registered number",numberLabel:"Airtel Money phone number",numberPlaceholder:"e.g. 073X XXX XXX",extraLabel:"Registered recipient name",extraKey:"recipientName"},
-        {type:"SEND_MONEY",title:"Other Send Money",hint:"Customers send money to your registered phone number",numberLabel:"Recipient phone number",numberPlaceholder:"e.g. 07XX XXX XXX",extraLabel:"Recipient name",extraKey:"recipientName"}
+        {type:"SEND_MONEY",title:"Other Send Money",hint:"Customers send money to your registered phone number",numberLabel:"Recipient phone number",numberPlaceholder:"e.g. 07XX XXX XXX",extraLabel:"Recipient name",extraKey:"recipientName"},
+        {type:"BANK_TRANSFER",title:"Bank Transfer",hint:"Customers transfer to your business bank account",numberLabel:"Bank account number",numberPlaceholder:"Enter account number",extraLabel:"Bank name / account name",extraKey:"recipientName"},
+        {type:"PESALINK",title:"PesaLink",hint:"Customers pay using their bank's PesaLink option",numberLabel:"PesaLink phone or account",numberPlaceholder:"Enter phone or account",extraLabel:"Recipient / bank name",extraKey:"recipientName"}
       ];
       const paymentMethodCardsHtml=methodCards.map(m=>{
         const saved=savedMethod(m.type),enabled=Boolean(saved.number);
@@ -3763,6 +3776,7 @@ html[data-mf-theme="dark"] #authentication .muted {
         '<section class="panel settings-section payment-methods-settings"><div class="settings-section-heading"><span class="settings-section-icon">▣</span><div><h3>Customer payment methods</h3><p class="muted tiny">Choose every method your business accepts. Customers will see a clear payment guide with the amount due.</p></div></div>'+
           '<label for="paymentBusinessName">BUSINESS / ACCOUNT NAME</label><input id="paymentBusinessName" maxlength="100" value="'+escapeHtml(payment.businessName||state.organisation.name||'')+'" placeholder="Name customers should see">'+
           '<div class="receive-method-grid">'+paymentMethodCardsHtml+'</div>'+
+          '<div class="payment-poster-tools"><div class="settings-section-heading"><span class="settings-section-icon">✦</span><div><h3>Branded payment poster</h3><p class="muted tiny">Preview your saved details and save a reusable image. The checkout amount is added automatically at the counter.</p></div></div><div id="paymentPosterPreview">'+renderPaymentPoster("AMOUNT AT CHECKOUT",savedReceiveMethods,payment.businessName||state.organisation.name||"","")+'</div><button class="btn secondary full" type="button" onclick="downloadPaymentPoster()">↓ Save payment poster image (SVG)</button></div>'+
           '<button class="btn full settings-save" type="button" onclick="savePaymentSettings()">Save payment methods</button>'+
           '<div class="settings-info"><strong>Important</strong><p>Muathime displays your payment instructions; it does not move money or confirm that a transfer arrived. Automatic M-Pesa verification and payouts require Safaricom Daraja integration and approved credentials. Never enter API secrets here.</p></div>'+
         '</section>'+
@@ -3824,7 +3838,7 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     async function savePaymentSettings(){
       if(state.paymentSettingsBusy)return;
-      const methodTypes=["PAYBILL","POCHI","TILL","MPESA_PERSONAL","AIRTEL_MONEY","SEND_MONEY"];
+      const methodTypes=["PAYBILL","POCHI","TILL","MPESA_PERSONAL","AIRTEL_MONEY","SEND_MONEY","BANK_TRANSFER","PESALINK"];
       const receiveMethods=methodTypes.filter(type=>$("payMethod_"+type)&&$("payMethod_"+type).checked).map(type=>({
         type:type,
         number:$("paymentNumber_"+type)?$("paymentNumber_"+type).value.trim():"",
@@ -3854,6 +3868,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       try{
         const result=await callServer("savePaymentSettings",payload);
         state.paymentSettings={...payload,payoutEnabled:false};
+        const preview=$("paymentPosterPreview");if(preview)preview.innerHTML=renderPaymentPoster("AMOUNT AT CHECKOUT",receiveMethods,payload.businessName,"");
         notify(result.message||"Payment methods saved.");
       }catch(error){notify(error.message||"Could not save payment methods.",true);}
       finally{state.paymentSettingsBusy=false;if(button){button.disabled=false;button.textContent="Save payment methods";}}
@@ -4477,7 +4492,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       const receiveSelect=$("saleReceiveMethod");
       const savedReceiveMethods=state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[];
       if(receiveSelect){
-        const preferredTypes=method==="Airtel Money"?["AIRTEL_MONEY"]:method.indexOf("M-Pesa")!==-1?["MPESA_PERSONAL","TILL","PAYBILL","POCHI","SEND_MONEY"]:[];
+        const preferredTypes=method==="Airtel Money"?["AIRTEL_MONEY"]:method.indexOf("M-Pesa")!==-1?["PAYBILL","TILL","POCHI","MPESA_PERSONAL","SEND_MONEY"]:[];
         const preferred=savedReceiveMethods.find(m=>preferredTypes.includes(m.type));
         if(preferred)receiveSelect.value=preferred.type;
         else if(method==="Cash"||method==="Card"||method==="Deni")receiveSelect.value="";
