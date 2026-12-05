@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#171126">
   <meta name="description" content="Muathime is a simple, secure business management and POS app for Kenyan shops, market traders and SMEs. Manage sales, stock, receipts, suppliers, expenses and staff.">
   <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="referrer" content="no-referrer">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Muathime Finance — Business Management & POS">
   <meta property="og:description" content="A simple business POS and management app for Kenyan shops, market traders and SMEs.">
@@ -5006,7 +5007,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const product = state.products.find(function (item) {
         return item.id === productId;
       });
-      const quantity = Number($("saleQuantity").value);
+      const quantityRaw = String($("saleQuantity").value || "").trim();
+      const quantity = quantityRaw === "" ? 1 : Number(quantityRaw);
 
       if (!product || quantity <= 0 || quantity > product.qty) {
         notify("Choose a valid quantity within available stock.", true);
@@ -5034,6 +5036,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
 
       $("saleBasket").innerHTML = renderBasket();
+      if ($("saleQuantity")) $("saleQuantity").value = "1";
       syncCustomerDisplay();
       state.selectedSaleProductId = "";
       if ($("saleProductSearch")) $("saleProductSearch").value = "";
