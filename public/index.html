@@ -4468,7 +4468,7 @@ html[data-mf-theme="dark"] #authentication .muted {
               <div id="paymentInputs" class="sale-field-payment-extra"></div>
               <div id="customerReceiveChoiceWrap" class="customer-receive-choice sale-field-receive"><label for="saleReceiveMethod">Customer display payment option</label><select id="saleReceiveMethod" onchange="syncCustomerDisplay()"><option value="">Show all saved options</option>${(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[]).map(m=>'<option value="'+escapeHtml(m.type)+'">'+escapeHtml(paymentMethodTitle(m))+'</option>').join("")}</select><p class="tiny muted">Shown with the live total on the customer screen.</p></div>
               <div class="sale-field sale-field-note"><label for="saleMemo">Note / reference</label><input id="saleMemo" placeholder="Optional reference"></div>
-              <div class="sale-submit-area"><button id="saveSaleButton" class="btn full" onclick="submitSale()">✓ COMPLETE SALE · ENTER</button><p class="tiny muted sale-key-help">After sale: Enter prints receipt · Delete discards it.</p></div>
+              <div class="sale-submit-area"><button id="saveSaleButton" class="btn full" onclick="submitSale()">✓ COMPLETE SALE · ENTER</button><p class="tiny muted sale-key-help"><strong>Complete sale · Enter</strong> · After sale: Enter prints receipt · Delete discards it.</p></div>
               <p class="notice sale-payment-notice">Payment methods are recorded for bookkeeping; provider payments are not automatically verified.</p>
             </div>
           </section>
