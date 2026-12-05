@@ -1,5 +1,5 @@
 "use strict";
-const CACHE_NAME = "muathime-shell-v4";
+const CACHE_NAME = "muathime-shell-v5";
 const APP_SHELL = [
   "./index.html",
   "./manifest.webmanifest",
