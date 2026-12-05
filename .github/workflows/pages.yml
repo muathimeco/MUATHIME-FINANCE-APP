@@ -200,7 +200,7 @@ jobs:
               "M-Pesa Personal Number",
               "Airtel Money",
               "Other Send Money",
-              "paymentNumber_"+incomplete.type,
+              "paymentNumber_",
               "* required",
               "paymentBusinessName"
           ]
