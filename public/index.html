@@ -3604,28 +3604,44 @@ html[data-mf-theme="dark"] #authentication .muted {
       '</div>';
     }
 
+    function togglePaymentMethodFields(type){
+      const check=$("payMethod_"+type),fields=$("paymentFields_"+type);
+      if(fields)fields.classList.toggle("hidden",!check||!check.checked);
+    }
     async function savePaymentSettings(){
       if(state.paymentSettingsBusy)return;
+      const methodTypes=["PAYBILL","POCHI","TILL","SEND_MONEY"];
+      const receiveMethods=methodTypes.filter(type=>$("payMethod_"+type)&&$("payMethod_"+type).checked).map(type=>({
+        type:type,
+        number:$("paymentNumber_"+type)?$("paymentNumber_"+type).value.trim():"",
+        accountReference:type==="PAYBILL"?($("paymentExtra_"+type)?$("paymentExtra_"+type).value.trim():""):"",
+        recipientName:type!=="PAYBILL"?($("paymentExtra_"+type)?$("paymentExtra_"+type).value.trim():""):"",
+        instructions:$("paymentInstructions_"+type)?$("paymentInstructions_"+type).value.trim():""
+      }));
+      const paybill=receiveMethods.find(m=>m.type==="PAYBILL"),till=receiveMethods.find(m=>m.type==="TILL");
       const payload={
         businessName:$("paymentBusinessName")?$("paymentBusinessName").value.trim():"",
-        paymentType:$("paymentType")?$("paymentType").value:"PAYBILL",
-        paybillNumber:$("paymentPaybill")?$("paymentPaybill").value.trim():"",
-        tillNumber:$("paymentTill")?$("paymentTill").value.trim():"",
-        accountReference:$("paymentAccountReference")?$("paymentAccountReference").value.trim():"",
-        customerInstructions:$("paymentInstructions")?$("paymentInstructions").value.trim():"",
-        receiveEnabled:$("paymentReceiveEnabled")?$("paymentReceiveEnabled").checked:false,
+        paymentType:paybill?"PAYBILL":"TILL",
+        paybillNumber:paybill?paybill.number:"",
+        tillNumber:till?till.number:"",
+        accountReference:paybill?paybill.accountReference:"",
+        customerInstructions:paybill?paybill.instructions:"",
+        receiveEnabled:receiveMethods.length>0,
+        receiveMethods:receiveMethods,
         payoutShortcode:$("payoutShortcode")?$("payoutShortcode").value.trim():"",
         payoutEnvironment:$("payoutEnvironment")?$("payoutEnvironment").value:"sandbox"
       };
+      if(!payload.businessName){notify("Enter the business or account name customers should see.",true);return;}
+      if(!receiveMethods.length){notify("Choose at least one payment method, or leave all unchecked to hide payment instructions.",true);}
       state.paymentSettingsBusy=true;
-      const button=document.querySelector(".settings-section button[onclick=\"savePaymentSettings()\"]");
-      if(button){button.disabled=true;button.textContent="Saving payment details…";}
+      const button=document.querySelector(".payment-methods-settings button[onclick="savePaymentSettings()"]");
+      if(button){button.disabled=true;button.textContent="Saving payment methods…";}
       try{
         const result=await callServer("savePaymentSettings",payload);
         state.paymentSettings={...payload,payoutEnabled:false};
-        notify(result.message||"Payment details saved.");
-      }catch(error){notify(error.message||"Could not save payment details.",true);}
-      finally{state.paymentSettingsBusy=false;if(button){button.disabled=false;button.textContent="Save payment details";}}
+        notify(result.message||"Payment methods saved.");
+      }catch(error){notify(error.message||"Could not save payment methods.",true);}
+      finally{state.paymentSettingsBusy=false;if(button){button.disabled=false;button.textContent="Save payment methods";}}
     }
 
     async function refreshPairedDevices(){
