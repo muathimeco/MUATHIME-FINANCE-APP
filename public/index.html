@@ -4145,7 +4145,7 @@ html[data-mf-theme="dark"] #authentication .muted {
                 <option>Cash + M-Pesa</option><option>Cash + Airtel Money</option><option>Cash + Card</option>
               </select>
               <div id="paymentInputs"></div>
-              <div id="customerReceiveChoiceWrap" class="customer-receive-choice"><label for="saleReceiveMethod">Customer payment option to display</label><select id="saleReceiveMethod" onchange="syncCustomerDisplay()"><option value="">Show all saved options</option>'+(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[]).map(m=>'<option value="'+escapeHtml(m.type)+'">'+escapeHtml(paymentMethodTitle(m))+'</option>').join("")+'</select><p class="tiny muted">Choose an option and it appears immediately on the customer display with the current total.</p></div>
+              <div id="customerReceiveChoiceWrap" class="customer-receive-choice"><label for="saleReceiveMethod">Customer payment option to display</label><select id="saleReceiveMethod" onchange="syncCustomerDisplay()"><option value="">Show all saved options</option>${(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[]).map(m=>'<option value="'+escapeHtml(m.type)+'">'+escapeHtml(paymentMethodTitle(m))+'</option>').join("")}</select><p class="tiny muted">Choose an option and it appears immediately on the customer display with the current total.</p></div>
               <label>Note / reference</label>
               <input id="saleMemo" placeholder="Optional transaction note">
               <button id="saveSaleButton" class="btn full" onclick="submitSale()">Complete sale</button>
