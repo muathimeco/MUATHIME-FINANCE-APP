@@ -3350,7 +3350,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         const product=state.products.find(p=>p.id===item.id);
         if(!product)throw new Error("A product is missing from this device's saved catalogue. Reconnect before selling it.");
         if(Number(item.qty)<=0||Number(item.qty)>Number(product.qty))throw new Error("Insufficient locally available stock for "+item.name+". Reconnect and refresh stock.");
-        return {id:item.id,name:item.name,qty:Number(item.qty),price:Number(item.price),lineTotal:Number(item.qty)*Number(item.price)};
+        return {id:item.id,name:item.name,qty:Number(item.qty),unit:item.unit||"unit",price:Number(item.price),lineTotal:Number(item.qty)*Number(item.price)};
       });
       const clientTxId=payload.clientTxId;
       if(!clientTxId||queue.some(row=>row.clientTxId===clientTxId))throw new Error("This sale already exists in the offline queue. Do not submit it again.");
@@ -4910,7 +4910,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
             <input id="saleProductSearch" placeholder="Search product name or SKU…" autocomplete="off" oninput="searchSaleProducts()" ${state.products.length ? "" : "disabled"}>
             <div id="saleProductResults" class="product-results"></div>
             <div id="selectedSaleProduct" class="tiny muted">Choose a product to add it to the basket.</div>
-            <div class="sale-quantity-row"><div><label>Quantity</label><input id="saleQuantity" type="number" min="1" value="1"></div><button class="btn sale-add-button" onclick="addSaleItem()">Add to sale</button></div>
+            <div class="sale-quantity-row"><div><label>Quantity</label><input id="saleQuantity" type="number" min="0.001" step="0.001" value="1"></div><button class="btn sale-add-button" onclick="addSaleItem()">Add to sale</button></div>
             <div class="sale-checkout-fields">
               <div class="sale-checkout-title"><h3>Checkout</h3><span>Enter completes the sale</span></div>
               <div class="sale-field sale-field-previous"><label for="previousCustomerSelect">Previous customer</label><select id="previousCustomerSelect" onchange="usePreviousCustomer(this.value)"><option value="">Walk-in / choose previous</option>${previousCustomerOptionsHtml()}</select></div>
@@ -4942,7 +4942,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
     function renderBasket() {
       const itemsHtml = state.saleItems.length ? state.saleItems.map(function (item, index) {
         return `<div class="line-item">
-          <span>${escapeHtml(item.name)} × ${item.qty}</span>
+          <span>${escapeHtml(item.name)} × ${item.qty} ${escapeHtml(item.unit||"unit")}</span>
           <span><strong>${formatMoney(item.price * item.qty)}</strong>
           <button class="btn secondary" onclick="removeSaleItem(${index})" aria-label="Remove ${escapeHtml(item.name)}">×</button></span>
         </div>`;
@@ -4984,7 +4984,8 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
           id: product.id,
           name: product.name,
           qty: quantity,
-          price: product.price
+          price: product.price,
+          unit: product.unit||"unit"
         });
       }
 
@@ -5053,7 +5054,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         }else notify("Unknown barcode. Ask a stock manager to register this product.",true);
         return;
       }
-      if (Number(product.qty) < 1) { notify(product.name + " is out of stock. Ask a stock manager to replenish it.", true); return; }
+      if (Number(product.qty) <= 0) { notify(product.name + " is out of stock. Ask a stock manager to replenish it.", true); return; }
       const existing = state.saleItems.find(function(item) { return item.id === product.id; });
       const available = Number(product.qty);
       const nextQuantity = existing ? Number(existing.qty) + 1 : 1;
@@ -5062,7 +5063,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         return;
       }
       if (existing) existing.qty = nextQuantity;
-      else state.saleItems.push({id:product.id,name:product.name,qty:1,price:Number(product.price||0)});
+      else state.saleItems.push({id:product.id,name:product.name,qty:1,price:Number(product.price||0),unit:product.unit||"unit"});
       const basket = $("saleBasket");
       if (basket) basket.innerHTML = renderBasket();
       if ($("saleQuantity")) $("saleQuantity").value = "1";
@@ -5166,7 +5167,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         return (p.name + " " + (p.sku || "")).toLowerCase().includes(q) && Number(p.qty) > 0;
       }).slice(0, 20);
       box.innerHTML = matches.length ? matches.map(function (p) {
-        return `<button type="button" class="product-result" onclick="selectSaleProduct('${p.id}')"><span>${escapeHtml(p.name)} <span class="tiny">${escapeHtml(p.sku || "")}</span></span><strong>${Number(p.qty)} left</strong></button>`;
+        return `<button type="button" class="product-result" onclick="selectSaleProduct('${p.id}')"><span>${escapeHtml(p.name)} <span class="tiny">${escapeHtml(p.sku || "")}</span></span><strong>${Number(p.qty)} ${escapeHtml(p.unit||"unit")} left</strong></button>`;
       }).join("") : `<div class="empty">No matching products in stock.</div>`;
       box.style.display = "block";
     }
@@ -5176,7 +5177,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       if (!p) return;
       state.selectedSaleProductId = id;
       $("saleProductSearch").value = p.name;
-      $("selectedSaleProduct").textContent = p.name + " · " + p.qty + " available · " + formatMoney(p.price);
+      $("selectedSaleProduct").textContent = p.name + " · " + p.qty + " " + (p.unit||"unit") + " available · " + formatMoney(p.price);
       $("saleProductResults").style.display = "none";
     }
 
@@ -5411,7 +5412,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
 
     function buildReceiptHtml(r) {
       const rows = (r.items || []).map(function(item){
-        return `<tr><td>${escapeHtml(item.name)}<small>${Number(item.qty)} x ${escapeHtml(formatReceiptMoney(item.price,r.currency))}</small></td><td class="num">${escapeHtml(formatReceiptMoney(item.lineTotal,r.currency))}</td></tr>`;
+        return `<tr><td>${escapeHtml(item.name)}<small>${Number(item.qty)} ${escapeHtml(item.unit||"unit")} x ${escapeHtml(formatReceiptMoney(item.price,r.currency))}</small></td><td class="num">${escapeHtml(formatReceiptMoney(item.lineTotal,r.currency))}</td></tr>`;
       }).join("");
       const payments = (r.payments || []).map(function(p){return `<div class="line"><span>${escapeHtml(p.method)}</span><strong>${escapeHtml(formatReceiptMoney(p.amount,r.currency))}</strong></div>`;}).join("");
       return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${escapeHtml(r.number)}</title><style>
@@ -5688,8 +5689,9 @@ function renderInventory() {
           <div class="form-grid">
             <div class="span-two"><label>Product name</label><input id="productName"></div>
             <div><label>SKU / Barcode</label><div class="scan-row"><input id="productSku" placeholder="Enter or scan barcode"><button class="btn secondary" type="button" onclick="startCameraScanner('inventory')">Use camera</button></div></div>
-            <div><label>Quantity</label><input id="productQty" type="number" min="0" value="0"></div>
-            <div><label>Reorder level</label><input id="productReorder" type="number" min="0" value="5"></div>
+            <div><label>Stock quantity</label><input id="productQty" type="number" min="0" step="0.001" value="0"></div>
+            <div><label>Unit</label><input id="productUnit" list="productUnitOptions" maxlength="20" value="pcs" placeholder="pcs, kg, litre, metre"><datalist id="productUnitOptions"><option value="pcs"><option value="kg"><option value="g"><option value="litre"><option value="ml"><option value="metre"><option value="cm"><option value="pack"><option value="box"><option value="crate"><option value="dozen"><option value="bag"><option value="bottle"><option value="pair"><option value="service"></datalist></div>
+            <div><label>Low-stock alert at</label><input id="productReorder" type="number" min="0" step="0.001" value="5"></div>
             <div><label>Unit cost</label><input id="productCost" type="number" min="0" step=".01" value="0"></div>
             <div><label>Selling price</label><input id="productPrice" type="number" min="0" step=".01" value="0"></div>
             <div><label>Wholesale price (optional)</label><input id="productWholesale" type="number" min="0" step=".01" value="0"></div>
@@ -5718,8 +5720,8 @@ function renderInventory() {
       const filtered = state.products.filter(function (p) { return (p.name + " " + (p.sku || "")).toLowerCase().includes(q); });
       return filtered.slice(0, 100).map(function (product) {
               return `<tr><td>${escapeHtml(product.name)}</td><td>${escapeHtml(product.sku)}</td>
-                <td class="${product.qty <= product.reorderAt ? "low-stock" : ""}">${product.qty}</td>
-                <td>${product.reorderAt}</td><td>${formatMoney(product.cost)}</td>
+                <td class="${product.qty <= product.reorderAt ? "low-stock" : ""}">${product.qty} ${escapeHtml(product.unit||"unit")}</td>
+                <td>${product.reorderAt} ${escapeHtml(product.unit||"unit")}</td><td>${formatMoney(product.cost)}</td>
                 <td>${formatMoney(product.price)}</td>
                 <td><button class="btn secondary" onclick="editProduct('${product.id}')">Edit</button></td></tr>`;
             }).join("") + (filtered.length > 100 ? `<tr><td colspan="7" class="tiny">Showing 100 of ${filtered.length}. Search to narrow the list.</td></tr>` : "");
@@ -5742,6 +5744,7 @@ function renderInventory() {
       $("productName").dataset.productId = product.id;
       $("productSku").value = product.sku;
       $("productQty").value = product.qty;
+      if($("productUnit"))$("productUnit").value=product.unit||"unit";
       $("productReorder").value = product.reorderAt;
       $("productCost").value = product.cost;
       $("productPrice").value = product.price;
@@ -5757,6 +5760,7 @@ function renderInventory() {
         name: nameInput.value,
         sku: $("productSku").value,
         qty: $("productQty").value,
+        unit: $("productUnit")?$("productUnit").value.trim():"pcs",
         reorderAt: $("productReorder").value,
         cost: $("productCost").value,
         price: $("productPrice").value,
@@ -5772,7 +5776,7 @@ function renderInventory() {
       const button=$("saveProductButton");
       if(button){button.disabled=true;button.textContent="Saving item…";}
       try {
-        if(state.offlineMode||!navigator.onLine){const existing=state.products.find(p=>p.id===payload.id);if(existing)throw new Error("Offline editing of existing stock is paused to prevent overwriting sales made on another device. Reconnect to edit existing products.");await queueOfflineAction("saveProduct",payload);const local={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),qty:Number(payload.qty||0),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0)};const idx=state.products.findIndex(p=>p.id===payload.id);if(idx>=0)state.products[idx]=local;else state.products.push(local);saveOfflineSnapshot();notify("New product saved locally. It will synchronize when internet returns.",true);renderPage();refreshStockBadge();return;}
+        if(state.offlineMode||!navigator.onLine){const existing=state.products.find(p=>p.id===payload.id);if(existing)throw new Error("Offline editing of existing stock is paused to prevent overwriting sales made on another device. Reconnect to edit existing products.");await queueOfflineAction("saveProduct",payload);const local={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),qty:Number(payload.qty||0),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs")};const idx=state.products.findIndex(p=>p.id===payload.id);if(idx>=0)state.products[idx]=local;else state.products.push(local);saveOfflineSnapshot();notify("New product saved locally. It will synchronize when internet returns.",true);renderPage();refreshStockBadge();return;}
         const result = await callServer("saveProduct", payload);
         state.products = result.products;
         try { state.batches = await callServer("batches"); } catch (_) {}
@@ -6219,7 +6223,7 @@ function renderTutorial(){
       const products=Array.isArray(state.products)?state.products:[];
       return heading("Suppliers & purchase orders","Keep supplier contacts and record incoming stock.")+
         `<div class="panel"><h3>Add supplier</h3><div class="form-grid"><div><label>Supplier name</label><input id="supplierName" placeholder="Supplier / wholesaler"></div><div><label>Phone</label><input id="supplierPhone" placeholder="Phone number"></div><div><label>Email (optional)</label><input id="supplierEmail" type="email" placeholder="Email"></div></div><button class="btn full" onclick="saveSupplierUi()">Save supplier</button></div>
-        <div class="panel"><h3>Create purchase order</h3>${d.suppliers.length?`<div class="form-grid"><div><label>Supplier</label><select id="poSupplier">${d.suppliers.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="poProduct">${products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("")}</select></div><div><label>Quantity</label><input id="poQty" type="number" min="1" value="1"></div><div><label>Unit cost</label><input id="poCost" type="number" min="0" step=".01" value="0"></div><div><label>Batch / lot number</label><input id="poBatch" placeholder="Optional batch number"></div><div><label>Expiry date</label><input id="poExpiry" type="date"></div></div><button id="createPurchaseOrderButton" class="btn full" onclick="createPurchaseOrderUi()">Create purchase order</button>`:`<p class="notice">Add a supplier before creating a purchase order.</p>`}</div>
+        <div class="panel"><h3>Create purchase order</h3>${d.suppliers.length?`<div class="form-grid"><div><label>Supplier</label><select id="poSupplier">${d.suppliers.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}</select></div><div><label>Product</label><select id="poProduct">${products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("")}</select></div><div><label>Quantity (in product unit)</label><input id="poQty" type="number" min="0.001" step="0.001" value="1"></div><div><label>Unit cost</label><input id="poCost" type="number" min="0" step=".01" value="0"></div><div><label>Batch / lot number</label><input id="poBatch" placeholder="Optional batch number"></div><div><label>Expiry date</label><input id="poExpiry" type="date"></div></div><button id="createPurchaseOrderButton" class="btn full" onclick="createPurchaseOrderUi()">Create purchase order</button>`:`<p class="notice">Add a supplier before creating a purchase order.</p>`}</div>
         <div class="panel"><h3>Suppliers</h3>${d.suppliers.length?`<div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Email</th></tr></thead><tbody>${d.suppliers.map(s=>`<tr><td>${escapeHtml(s.name)}</td><td>${escapeHtml(s.phone)}</td><td>${escapeHtml(s.email)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No suppliers yet.</div>`}</div>
         <div class="panel"><h3>Purchase orders</h3>${d.orders.length?`<div class="table-wrap"><table><thead><tr><th>Order</th><th>Status</th>${state.permissions.viewFinance?"<th>Total</th>":""}<th>Action</th></tr></thead><tbody>${d.orders.map(o=>`<tr><td>${escapeHtml(o.number)}</td><td>${escapeHtml(o.status)}</td>${state.permissions.viewFinance?`<td>${formatMoney(o.total)}</td>`:""}<td>${o.status==="RECEIVED"?"Received":`<button class="btn secondary" onclick="receivePurchaseOrderUi('${o.id}')">Receive stock</button>`}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No purchase orders yet.</div>`}</div>`;
     }
