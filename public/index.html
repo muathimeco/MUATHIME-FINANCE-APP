@@ -5567,7 +5567,7 @@ function renderInventory() {
       const button=$("saveProductButton");
       if(button){button.disabled=true;button.textContent="Saving item…";}
       try {
-        if(state.offlineMode||!navigator.onLine){await queueOfflineAction("saveProduct",payload,"PRODUCT-"+payload.id);const local={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),qty:Number(payload.qty||0),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0)};const idx=state.products.findIndex(p=>p.id===payload.id);if(idx>=0)state.products[idx]=local;else state.products.push(local);saveOfflineSnapshot();notify("Inventory change saved locally. It will synchronize when internet returns.",true);renderPage();refreshStockBadge();return;}
+        if(state.offlineMode||!navigator.onLine){await queueOfflineAction("saveProduct",payload);const local={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),qty:Number(payload.qty||0),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0)};const idx=state.products.findIndex(p=>p.id===payload.id);if(idx>=0)state.products[idx]=local;else state.products.push(local);saveOfflineSnapshot();notify("Inventory change saved locally. It will synchronize when internet returns.",true);renderPage();refreshStockBadge();return;}
         const result = await callServer("saveProduct", payload);
         state.products = result.products;
         try { state.batches = await callServer("batches"); } catch (_) {}
@@ -5635,10 +5635,9 @@ async function repayCreditAccount(id) {
       const button = $("repayButton-" + id);
       if (button) { button.disabled = true; button.textContent = "Saving…"; }
       try {
-        const result = await callServer("repayCredit", {
-          id: id, amount: amount, method: method,
-          clientTxId: state.repaymentAttempts[id].clientTxId
-        });
+        const repaymentPayload={id:id,amount:amount,method:method,clientTxId:state.repaymentAttempts[id].clientTxId};
+        if(state.offlineMode||!navigator.onLine){if(String(id).indexOf("LOCAL-")===0)throw new Error("This account is still being created offline. Sync it before recording a repayment.");await queueOfflineAction("repayCredit",repaymentPayload,repaymentPayload.clientTxId);const account=(state.credits||[]).find(c=>c.id===id);if(account)account.balance=Math.max(0,Number(account.balance||0)-amount);saveOfflineSnapshot();delete state.repaymentAttempts[id];notify("Cash repayment saved locally and queued for synchronization.",true);renderPage();return;}
+        const result = await callServer("repayCredit", repaymentPayload);
         state.credits = result.credits || [];
         delete state.repaymentAttempts[id];
         notify(result.duplicate ? "This repayment was already saved; no duplicate was created." : "Repayment recorded.");
