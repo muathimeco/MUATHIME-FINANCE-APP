@@ -5376,7 +5376,14 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
     .receipt-check-meta { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; font-size:13px; }
     .receipt-check-lines { border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:8px 0; display:grid; gap:8px; }
     .receipt-check-line { font-size:13px; }
-    .receipt-check-total { font-size:16px; font-weight:900; }
+.receipt-check-total { font-size:16px; font-weight:900; }
+
+    .receipt-refund-box { border-top:1px solid var(--border); padding-top:14px; display:grid; gap:10px; }
+    .receipt-refund-box h4 { margin:0; }
+    .receipt-refund-item { display:grid; grid-template-columns:auto minmax(0,1fr) 86px; align-items:center; gap:10px; border:1px solid var(--border); border-radius:12px; padding:10px; }
+    .receipt-refund-item input[type=number] { min-height:40px; width:86px; }
+    .receipt-refund-item small { display:block; }
+
     @media(max-width:650px) { .receipt-checker-input { grid-template-columns:1fr; } .receipt-checker-input .btn { width:100%; } .receipt-checker-buttons .btn { flex:1; } .nav-button { min-height:58px; min-width:66px; font-size:11px; } .nav-button small { font-size:11px; } .action-tile { min-height:70px; font-size:13px; } }
 
     @media(max-width:650px) {
@@ -5885,11 +5892,29 @@ function renderTeam() {
         '<div id="receiptCheckResult" aria-live="polite">'+renderReceiptCheckResult(state.receiptCheckResult)+'</div></section>';
     }
     function renderReceiptCheckResult(result) {
-      if(!result)return '<div class="receipt-check-empty"><span class="action-icon">✓</span><strong>Ready to check</strong><span class="tiny">A verified receipt will show the original sale details here.</span></div>';
-      if(!result.verified)return '<div class="receipt-check-result is-invalid"><strong>Receipt not verified</strong><span>'+escapeHtml(result.message||"No matching receipt was found.")+'</span></div>';
-      const rows=(result.items||[]).map(function(item){return '<div class="receipt-check-line"><span>'+escapeHtml(item.name)+' × '+Number(item.quantity||0)+'</span><strong>'+escapeHtml(formatReceiptMoney(item.lineTotal||0,result.currency))+'</strong></div>';}).join("");
+      if(!result)return '<div class="receipt-check-empty"><span class="action-icon">✓</span><strong>Ready to check</strong><span class="tiny">Scan a product or receipt barcode, or enter an online receipt code.</span></div>';
+      if(!result.verified)return '<div class="receipt-check-result is-invalid"><strong>Receipt not verified</strong><span>'+escapeHtml(result.message||"No matching receipt was found.")+'</span><p class="tiny">Check the code, remove spaces, and try again. A product barcode belongs in Sales, not Receipt Check.</p></div>';
+      const rows=(result.items||[]).map(function(item,index){
+        const remaining=Number(item.remainingQuantity==null?item.quantity:item.remainingQuantity);
+        return '<div class="receipt-check-line"><span>'+escapeHtml(item.name)+' × '+Number(item.quantity||0)+'<small class="tiny" style="display:block">Refunded '+Number(item.refundedQuantity||0)+' · Remaining '+remaining+'</small></span><strong>'+escapeHtml(formatReceiptMoney(item.lineTotal||0,result.currency))+'</strong></div>';
+      }).join("");
       const statusClass=result.status==="VALID"?"is-valid":"is-invalid";
-      return '<div class="receipt-check-result '+statusClass+'"><div class="receipt-check-status"><strong>'+escapeHtml(result.statusLabel||"Receipt found")+'</strong><span class="pill">'+escapeHtml(result.status||"CHECKED")+'</span></div><div class="receipt-check-meta"><span>Receipt</span><strong>'+escapeHtml(result.receiptNumber||"—")+'</strong><span>Date</span><strong>'+escapeHtml(result.createdAt?new Date(result.createdAt).toLocaleString():"—")+'</strong><span>Cashier</span><strong>'+escapeHtml(result.cashierName||"—")+'</strong></div><div class="receipt-check-lines">'+(rows||'<span class="tiny">No item details were returned.</span>')+'</div><div class="receipt-check-total"><span>Original total</span><strong>'+escapeHtml(formatReceiptMoney(result.total||0,result.currency))+'</strong></div><p class="tiny">'+escapeHtml(result.message||"The receipt matches the original business record.")+'</p></div>';
+      const canRefund=Boolean(state.permissions.manageRefunds)&&["VALID","PARTIALLY_REFUNDED"].indexOf(result.status)>=0&&(result.items||[]).some(x=>Number(x.remainingQuantity==null?x.quantity:x.remainingQuantity)>0);
+      const refundRows=canRefund?'<section class="receipt-refund-box"><h4>Refund items</h4><p class="tiny">Select only the items the customer is returning. Choose whether good stock should go back into inventory.</p>'+(result.items||[]).map(function(item,index){const remaining=Number(item.remainingQuantity==null?item.quantity:item.remainingQuantity);return '<label class="receipt-refund-item"><input type="checkbox" id="receiptRefundSelect_'+index+'" '+(remaining>0?'':'disabled')+'><span><strong>'+escapeHtml(item.name)+'</strong><small class="tiny">Still eligible: '+remaining+'</small></span><input aria-label="Quantity to refund" id="receiptRefundQty_'+index+'" type="number" min="1" max="'+remaining+'" value="1" '+(remaining>0?'':'disabled')+'></label>';}).join("")+'<label for="receiptRefundMethod">Refund method</label><select id="receiptRefundMethod"><option>Cash</option><option>M-Pesa</option><option>Airtel Money</option><option>Card</option><option>Bank Transfer</option><option>PesaLink</option><option>Store Credit</option></select><label for="receiptRefundReason">Reason for refund</label><input id="receiptRefundReason" maxlength="300" placeholder="e.g. Wrong size / damaged item"><label class="settings-check"><input id="receiptRefundRestock" type="checkbox" checked> <span>Return suitable items to stock</span></label><button class="btn full" type="button" onclick="submitReceiptRefund()">Confirm selected refund</button></section>':(result.status==="VALID"||result.status==="PARTIALLY_REFUNDED"?"<p class=\"tiny\">"+(state.permissions.manageRefunds?"No refundable quantity remains.":"Refunds require manager or owner approval. Ask an authorised manager to sign in.")+"</p>":"");
+      return '<div class="receipt-check-result '+statusClass+'"><div class="receipt-check-status"><strong>'+escapeHtml(result.statusLabel||"Receipt found")+'</strong><span class="pill">'+escapeHtml(result.status||"CHECKED")+'</span></div><div class="receipt-check-meta"><span>Receipt</span><strong>'+escapeHtml(result.receiptNumber||"—")+'</strong><span>Date</span><strong>'+escapeHtml(result.createdAt?new Date(result.createdAt).toLocaleString():"—")+'</strong><span>Cashier</span><strong>'+escapeHtml(result.cashierName||"—")+'</strong><span>Payment</span><strong>'+escapeHtml((result.payments||[]).map(x=>x.method).join(", ")||"—")+'</strong></div><div class="receipt-check-lines">'+(rows||'<span class="tiny">No item details were returned.</span>')+'</div><div class="receipt-check-total"><span>Original total</span><strong>'+escapeHtml(formatReceiptMoney(result.total||0,result.currency))+'</strong></div><p class="tiny">'+escapeHtml(result.message||"The receipt matches the original business record.")+'</p>'+refundRows+'</div>';
+    }
+    async function submitReceiptRefund(){
+      const receipt=state.receiptCheckResult;if(!receipt||!receipt.verified||!receipt.saleId)return;
+      const items=[];(receipt.items||[]).forEach(function(item,index){const selected=$("receiptRefundSelect_"+index),qty=$("receiptRefundQty_"+index);if(selected&&selected.checked){items.push({saleItemId:item.id,quantity:Number(qty&&qty.value||0)});}});
+      if(!items.length){notify("Select at least one item to refund.",true);return;}
+      const reason=$("receiptRefundReason")?$("receiptRefundReason").value.trim():"";
+      if(!reason){notify("Enter a reason for the refund.",true);if($("receiptRefundReason"))$("receiptRefundReason").focus();return;}
+      const button=document.querySelector(".receipt-refund-box button");if(button){button.disabled=true;button.textContent="Processing refund…";}
+      try{
+        const result=await callServer("refundSale",{saleId:receipt.saleId,items:items,paymentMethod:$("receiptRefundMethod")?$("receiptRefundMethod").value:"Cash",reason:reason,restock:Boolean($("receiptRefundRestock")&&$("receiptRefundRestock").checked),clientTxId:window.crypto&&crypto.randomUUID?crypto.randomUUID():"RFD-"+Date.now()});
+        notify("Refund recorded · "+(result.refundNumber||"")+" · "+formatReceiptMoney(result.amount||0,receipt.currency));
+        await verifyReceiptCode($("receiptCheckCode")?$("receiptCheckCode").value:"");
+      }catch(error){notify(error.message||"Refund could not be completed.",true);if(button){button.disabled=false;button.textContent="Confirm selected refund";}}
     }
     async function verifyReceiptNow(){const input=$("receiptCheckCode");if(input)await verifyReceiptCode(input.value);}
     function clearReceiptChecker(){state.receiptCheckResult=null;const input=$("receiptCheckCode");if(input)input.value="";const box=$("receiptCheckResult");if(box)box.innerHTML=renderReceiptCheckResult(null);if(input)input.focus();}
@@ -6337,6 +6362,7 @@ async function receivePurchaseOrderUi(id){
       window.toggleTheme = toggleTheme;
       window.verifyReceiptNow = verifyReceiptNow;
       window.clearReceiptChecker = clearReceiptChecker;
+      window.submitReceiptRefund = submitReceiptRefund;
       window.useGeneratedCode = useGeneratedCode;
       window.useRecoveredCeoCode = useRecoveredCeoCode;
       var login = document.getElementById("loginButton");
