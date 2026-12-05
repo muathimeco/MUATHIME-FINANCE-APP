@@ -6360,7 +6360,7 @@ function renderTutorial(){
       finally{state.supplierPaymentBusy=false;if(button&&button.isConnected){button.disabled=false;button.textContent="Record payment";}}
     }
 
-    function saveSupplierUi(){
+    async function saveSupplierUi(){
       const name=$("supplierName").value.trim();if(!name){notify("Enter supplier name.",true);return;}
       try{state.supplierData=await callServer("saveSupplier",{name:name,phone:$("supplierPhone").value,email:$("supplierEmail").value});renderPage();notify("Supplier saved.");}
       catch(e){notify(e.message,true);}
