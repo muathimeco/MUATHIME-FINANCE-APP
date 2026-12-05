@@ -2620,6 +2620,9 @@ html[data-mf-theme="dark"] #authentication .muted {
     #application .receive-method-choice small{font-weight:500;color:var(--muted);margin-top:3px;line-height:1.4}
     #application .receive-method-fields{border-top:1px solid var(--border);margin-top:12px;padding-top:8px}
     #application .receive-method-fields input{min-height:42px}
+    #application .receive-details-button{padding:6px 10px!important;min-height:32px!important;font-size:11px!important;white-space:nowrap}
+    #application .receive-method-choice{align-items:center}
+    #application .receive-method-status{white-space:normal}
     #application .payment-poster{margin:16px auto 0;max-width:680px;border-radius:22px;padding:clamp(17px,3vw,28px);background:radial-gradient(circle at 95% 5%,rgba(255,196,116,.55),transparent 30%),linear-gradient(135deg,#21160f,#3d2516 58%,#8b4c20);color:#fff!important;box-shadow:0 18px 42px rgba(30,16,7,.22);text-align:left;overflow:hidden}
     #application .payment-poster *{color:#fff!important;-webkit-text-fill-color:#fff!important}
     #application .payment-poster-brand{font-size:10px;letter-spacing:.22em;font-weight:900;opacity:.8}
@@ -3798,7 +3801,7 @@ html[data-mf-theme="dark"] #authentication .muted {
       const methodCards=(providerRows[countryCode]||providerRows.KE).map(buildProvider).concat(universalMethods);
       const paymentMethodCardsHtml=methodCards.map(m=>{
         const saved=savedMethod(m.type),enabled=Boolean(saved.number);
-        return '<article class="receive-method-card '+(enabled?'is-selected':'')+'" data-title="'+m.title+'" data-brand="'+m.brand+'" data-mark="'+m.mark+'" data-color="'+m.color+'" onclick="openPaymentMethodCard(event,\''+m.type+'\')"><div class="receive-method-choice"><input type="checkbox" id="payMethod_'+m.type+'" '+(enabled?'checked':'')+' onchange="togglePaymentMethodFields(\''+m.type+'\')"><span class="provider-logo" style="--provider-color:'+m.color+'"><b>'+m.mark+'</b><small>'+m.brand+'</small></span><span class="receive-method-copy"><strong>'+m.title+'</strong><small>'+m.hint+'</small></span><em class="receive-method-status">'+(enabled?'Selected · details open':'Tap card to select')+'</em></div><div id="paymentFields_'+m.type+'" class="receive-method-fields '+(enabled?'':'hidden')+'"><label>'+m.numberLabel+' <span class="required-mark">* required</span></label><input id="paymentNumber_'+m.type+'" inputmode="text" maxlength="30" value="'+escapeHtml(saved.number||'')+'" placeholder="'+m.numberPlaceholder+'"><label>'+m.extraLabel+' <span class="muted tiny">(optional)</span></label><input id="paymentExtra_'+m.type+'" maxlength="100" value="'+escapeHtml(saved[m.extraKey]||'')+'" placeholder="'+m.extraLabel+'"><label>Extra customer instructions <span class="muted tiny">(optional)</span></label><input id="paymentInstructions_'+m.type+'" maxlength="180" value="'+escapeHtml(saved.instructions||'')+'" placeholder="e.g. Use your invoice number as reference"></div></article>';
+        return '<article class="receive-method-card '+(enabled?'is-selected':'')+'" data-title="'+m.title+'" data-brand="'+m.brand+'" data-mark="'+m.mark+'" data-color="'+m.color+'" onclick="openPaymentMethodCard(event,\''+m.type+'\')"><div class="receive-method-choice"><input type="checkbox" id="payMethod_'+m.type+'" '+(enabled?'checked':'')+' onchange="togglePaymentMethodFields(\''+m.type+'\')"><span class="provider-logo" style="--provider-color:'+m.color+'"><b>'+m.mark+'</b><small>'+m.brand+'</small></span><span class="receive-method-copy"><strong>'+m.title+'</strong><small>'+m.hint+'</small></span><em class="receive-method-status">'+(enabled?'Selected · details open':'Details not entered')+'</em><button type="button" class="btn secondary receive-details-button" onclick="selectPaymentMethod(\''+m.type+'\')">'+(enabled?'Edit details':'＋ Add details')+'</button></div><div id="paymentFields_'+m.type+'" class="receive-method-fields '+(enabled?'':'hidden')+'"><label>'+m.numberLabel+' <span class="required-mark">* required</span></label><input id="paymentNumber_'+m.type+'" inputmode="text" maxlength="30" value="'+escapeHtml(saved.number||'')+'" placeholder="'+m.numberPlaceholder+'"><label>'+m.extraLabel+' <span class="muted tiny">(optional)</span></label><input id="paymentExtra_'+m.type+'" maxlength="100" value="'+escapeHtml(saved[m.extraKey]||'')+'" placeholder="'+m.extraLabel+'"><label>Extra customer instructions <span class="muted tiny">(optional)</span></label><input id="paymentInstructions_'+m.type+'" maxlength="180" value="'+escapeHtml(saved.instructions||'')+'" placeholder="e.g. Use your invoice number as reference"></div></article>';
       }).join("");
             const paymentSettingsHtml=state.user&&state.user.role==="CEO"?
         '<section class="panel settings-section payment-methods-settings"><div class="settings-section-heading"><span class="settings-section-icon">▣</span><div><h3>Customer payment methods</h3><p class="muted tiny">Choose every method your business accepts. Customers will see a clear payment guide with the amount due.</p></div></div>'+
@@ -3854,6 +3857,13 @@ html[data-mf-theme="dark"] #authentication .muted {
       '</div>';
     }
 
+    function selectPaymentMethod(type){
+      const check=$("payMethod_"+type),fields=$("paymentFields_"+type);
+      if(!check)return;
+      check.checked=true;
+      togglePaymentMethodFields(type);
+      if(fields){fields.scrollIntoView({behavior:"smooth",block:"nearest"});const first=fields.querySelector("input");if(first)first.focus({preventScroll:true});}
+    }
     function togglePaymentMethodFields(type){
       const check=$("payMethod_"+type),fields=$("paymentFields_"+type),card=check&&check.closest(".receive-method-card");
       const enabled=Boolean(check&&check.checked);
