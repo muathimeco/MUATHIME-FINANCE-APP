@@ -3451,9 +3451,12 @@ html[data-mf-theme="dark"] #authentication .muted {
           catch(error){ state.paymentSettings={}; notify(error.message,true); }
         }
       }
-      if(page==="sale"&&!state.paymentSettings&&state.user){
-        try{const payment=await callServer("getPaymentSettings");state.paymentSettings=payment.settings||{};}
-        catch(error){state.paymentSettings={};}
+      if(page==="sale"){
+        try{await loadPairedDevices(false);}catch(_){}
+        if(!state.paymentSettings&&state.user){
+          try{const payment=await callServer("getPaymentSettings");state.paymentSettings=payment.settings||{};}
+          catch(error){state.paymentSettings={};}
+        }
       }
 
       if (page === "codes") {
@@ -3759,6 +3762,8 @@ html[data-mf-theme="dark"] #authentication .muted {
     async function copyPairedDeviceCode(code){try{await navigator.clipboard.writeText(String(code));notify("Pairing code copied.");}catch(_){notify("Copy is unavailable. Select the code and copy it manually.");}}
     async function loadPairedDevices(redraw){
       const r=await callServer("listPairedDevices");state.pairedDevices=Array.isArray(r.devices)?r.devices:[];
+      state.customerDisplayIds=state.pairedDevices.filter(d=>d.accessMode==="display"&&d.status==="ACTIVE"&&Boolean(d.pairedAt)&&new Date(d.expiresAt).getTime()>Date.now()).map(d=>d.id);
+      state.customerDisplayId=state.customerDisplayIds[state.customerDisplayIds.length-1]||"";
       if(redraw!==false&&state.currentPage==="settings")renderPage();
     }
     async function revokePairedDeviceUi(id){
