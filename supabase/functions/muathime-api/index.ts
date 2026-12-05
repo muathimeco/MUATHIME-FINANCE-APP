@@ -292,7 +292,6 @@ async function api(sessionToken,action,payload){
 
 /* Owner-managed payment details. Provider secrets are deliberately not stored in this table. */
 async function getPaymentSettings_(ctx){
-  if(ctx.role!=='CEO')throw new Error('Only the organisation owner can manage payment details.');
   const row=await sbOne_('organisation_payment_settings','select=*&organisation_id=eq.'+enc_(ctx.orgId));
   return {success:true,settings:row?{
     businessName:row.business_name||'',
