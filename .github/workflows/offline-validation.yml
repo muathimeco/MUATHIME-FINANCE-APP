@@ -1,0 +1,45 @@
+name: Validate offline-first changes
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate inline scripts, service worker and Edge Function syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class P(HTMLParser):
+              def __init__(self): super().__init__(); self.on=False; self.external=False; self.buf=[]; self.scripts=[]
+              def handle_starttag(self,t,a):
+                  if t.lower()=='script':
+                      d=dict(a); self.on=True; self.external=('src' in d) or (d.get('type','').lower() not in ('','text/javascript','application/javascript','module')); self.buf=[]
+              def handle_data(self,d):
+                  if self.on and not self.external: self.buf.append(d)
+              def handle_endtag(self,t):
+                  if t.lower()=='script' and self.on:
+                      if not self.external and ''.join(self.buf).strip(): self.scripts.append(''.join(self.buf))
+                      self.on=False; self.external=False
+          p=P(); p.feed(Path('public/index.html').read_text())
+          if not p.scripts: raise SystemExit('No inline scripts found')
+          for i,s in enumerate(p.scripts): Path(f'/tmp/inline-{i}.js').write_text(s)
+          print('Extracted',len(p.scripts),'inline scripts')
+          PY
+          for f in /tmp/inline-*.js; do node --check "$f"; done
+          node --check public/service-worker.js
+          cp supabase/functions/muathime-api/index.ts /tmp/api.mjs
+          node --check /tmp/api.mjs
+          grep -q 'IndexedDB primary' public/index.html
+          grep -q 'syncOfflineActions' public/index.html
+          grep -q 'queueOfflineAction("expense"' public/index.html
+          grep -q 'queueOfflineAction("saveCreditAccount"' public/index.html
