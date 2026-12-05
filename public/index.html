@@ -3829,7 +3829,8 @@ html[data-mf-theme="dark"] #authentication .muted {
         },2000);
       }
       const stage=state.customerDisplayStage||(items.length?"amount":"idle");
-      const failedMethod=paymentFailure?paymentFailure.method:"";\n      const balanceDue=formatMoney(paymentFailure?paymentFailure.balanceDue:saleTotal());
+      const failedMethod=paymentFailure?paymentFailure.method:"";
+      const balanceDue=formatMoney(paymentFailure?paymentFailure.balanceDue:saleTotal());
       const displayTheme=prefs.customerDisplayTheme==="dark"?"dark":"light";
       const businessName=state.paymentSettings&&state.paymentSettings.businessName||state.organisation&&state.organisation.name||"";
       const displayItems=stage==="idle"?[]:items;
