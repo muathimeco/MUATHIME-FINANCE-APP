@@ -3229,6 +3229,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       dailyClose: null,
       archivedReceipt: null,
       receiptCheckResult: null,
+      tutorialIndex: 0,
       customerDisplayId: "",
       customerDisplayIds: [],
       customerDisplayLink: "",
@@ -4273,7 +4274,8 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
         defaultPayment:$("prefPayment")?$("prefPayment").value:"Cash",
         showPaymentDetails:$("prefShowPaymentDetails")?$("prefShowPaymentDetails").checked:false,
         deviceName:$("prefDeviceName")?$("prefDeviceName").value.trim():"",
-        customerDisplayTheme:$("prefCustomerDisplayTheme")?$("prefCustomerDisplayTheme").value:(readAppPreferences().customerDisplayTheme||"light")
+        customerDisplayTheme:$("prefCustomerDisplayTheme")?$("prefCustomerDisplayTheme").value:(readAppPreferences().customerDisplayTheme||"light"),
+        tutorialLanguage:$("prefTutorialLanguage")?$("prefTutorialLanguage").value:(readAppPreferences().tutorialLanguage||"en")
       });
       storageSet("mf_app_preferences",JSON.stringify(p));
       document.body.classList.toggle("mf-compact",p.density==="compact");
