@@ -5065,7 +5065,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     async function processBarcodeValue(rawCode) {
       let code = String(rawCode || "").trim();
       if (!code) return;
-      if (/^https?:\\/\\//i.test(code)) {
+      if (/^https?:\/\//i.test(code)) {
         try {
           const scannedUrl = new URL(code);
           if (scannedUrl.origin === window.location.origin && scannedUrl.pathname.endsWith("/receipt.html")) {
