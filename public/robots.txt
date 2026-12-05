@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://muathimeco.github.io/MUATHIME-FINANCE-APP/sitemap.xml
