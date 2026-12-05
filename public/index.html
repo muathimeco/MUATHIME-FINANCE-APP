@@ -2521,6 +2521,36 @@ html[data-mf-theme="dark"] #authentication .muted {
     button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible { outline:3px solid var(--orange); outline-offset:3px; }
     @media (hover:none) { .panel:hover,.metric:hover,.action-tile:hover,.btn:hover { transform:none !important; box-shadow:var(--shadow); } }
     @media (max-width:650px) { .auth-topline { align-items:center; } .auth-topline .mf-install-compact { min-height:36px !important; } .app-header .header-actions { flex-wrap:wrap; } .offline-mode-banner { align-items:flex-start; flex-direction:column; gap:3px; } .download-hero { align-items:flex-start; flex-direction:column; padding:20px; } .download-mark { width:58px; height:58px; flex-basis:58px; font-size:32px; border-radius:17px; } }
+
+    /* POS checkout workspace: basket stays on the left, checkout on the right */
+    #application .sale-workspace{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(360px,.92fr);gap:16px;align-items:start}
+    #application .sale-basket-panel{position:sticky;top:94px;min-width:0}
+    #application .sale-checkout-panel{position:sticky;top:94px;max-height:calc(100vh - 112px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+    #application .sale-section-heading{margin-bottom:16px}
+    #application .sale-basket-list{max-height:calc(100vh - 290px);min-height:180px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+    #application .sale-basket-total{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:2px solid var(--border);padding-top:16px;margin-top:14px;font-weight:800}
+    #application .sale-basket-total strong{font-size:clamp(21px,2.4vw,30px);color:var(--orange-deep)}
+    #application .sale-scan-panel{padding:14px;margin:0 0 14px;border:1px solid var(--border);background:var(--surface-soft)}
+    #application .sale-quantity-row{display:grid;grid-template-columns:minmax(100px,.65fr) minmax(130px,1fr);gap:10px;align-items:end}
+    #application .sale-add-button{width:100%;margin-bottom:1px;min-height:45px}
+    #application .sale-checkout-fields{border-top:1px solid var(--border);margin-top:18px;padding-top:16px}
+    #application .sale-checkout-fields h3{margin-bottom:10px}
+    #application .sale-basket-list .empty{min-height:150px;display:grid;place-items:center;text-align:center}
+    @media(max-width:980px){
+      #application .sale-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+      #application .sale-checkout-panel{top:82px;max-height:calc(100vh - 98px)}
+      #application .sale-basket-panel{top:82px}
+    }
+    @media(max-width:760px){
+      #application .sale-workspace{grid-template-columns:minmax(0,1fr)!important}
+      #application .sale-basket-panel,#application .sale-checkout-panel{position:static;max-height:none;overflow:visible}
+      #application .sale-basket-list{max-height:360px;min-height:120px}
+    }
+    @media(max-width:420px){
+      #application .sale-quantity-row{grid-template-columns:1fr}
+      #application .sale-add-button{margin-top:0}
+    }
+
 </style>
 <script>
 (function () {
@@ -3912,53 +3942,55 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
 
     function renderSale() {
-      return heading("Point of sale", "Scan products into a draft basket, review everything, then complete checkout to save the sale.") +
+      return heading("Point of sale", "Scan items, keep the basket in view and finish payment without scrolling around.") +
         receiptActionsHtml() + customerDisplayPanelHtml() +
-        `<div class="sale-layout">
-          <div class="panel">
-            <h3>Add products</h3>
-            <div class="scan-panel panel" style="padding:14px;margin-bottom:14px">
-              <div class="panel-head"><h3 style="margin:0">Barcode scanner</h3><span class="pill">Fast checkout</span></div>
+        `<div class="sale-layout sale-workspace">
+          <section class="panel sale-basket-panel">
+            <div class="panel-head sale-section-heading"><div><h3 style="margin:0">Current sale</h3><span class="tiny">Scanned products appear here</span></div><span class="pill">${state.saleItems.length} item${state.saleItems.length===1?"":"s"}</span></div>
+            <div id="saleBasket" class="sale-basket-list">${renderBasket()}</div>
+            <div class="sale-basket-total"><span>Amount due</span><strong>${formatMoney(saleTotal())}</strong></div>
+          </section>
+          <section class="panel sale-checkout-panel">
+            <div class="panel-head sale-section-heading"><div><h3 style="margin:0">Add products & checkout</h3><span class="tiny">Scan or search, then enter payment details</span></div><span class="pill">Fast checkout</span></div>
+            <div class="scan-panel panel sale-scan-panel">
+              <div class="panel-head"><h3 style="margin:0">Barcode scanner</h3></div>
               <label for="barcodeInput">Scan barcode / product SKU</label>
               <div class="scan-row">
                 <input id="barcodeInput" placeholder="Scan barcode, then press Enter" autocomplete="off" ${state.products.length ? "" : "disabled"}>
                 <button type="button" class="btn" onclick="scanBarcodeNow()" ${state.products.length ? "" : "disabled"}>Add scan</button>
-                <button type="button" class="btn secondary" onclick="startCameraScanner('sale')" ${state.products.length ? "" : "disabled"}>Use camera</button>
+                <button type="button" class="btn secondary" onclick="startCameraScanner('sale')" ${state.products.length ? "" : "disabled"}>Camera</button>
               </div>
               <label class="scan-option"><input id="repeatScanToggle" type="checkbox" ${state.barcodeRepeatEnabled ? "checked" : ""} onchange="setRepeatScan(this.checked)"> Repeated scans automatically increase quantity</label>
-              <div class="scan-status">✓ Every scan adds one unit to this draft basket. Nothing is sold or deducted until you complete checkout.</div>
+              <div class="scan-status">✓ Scans add items to the draft. Stock changes only after completing checkout.</div>
             </div>
             <label>Find product manually</label>
             <input id="saleProductSearch" placeholder="Search product name or SKU…" autocomplete="off" oninput="searchSaleProducts()" ${state.products.length ? "" : "disabled"}>
             <div id="saleProductResults" class="product-results"></div>
             <div id="selectedSaleProduct" class="tiny muted">Choose a product to add it to the basket.</div>
-            <label>Quantity</label>
-            <input id="saleQuantity" type="number" min="1" value="1">
-            <button class="btn full" onclick="addSaleItem()">Add to sale</button>
-            <div id="saleBasket" style="margin-top:18px">${renderBasket()}</div>
-          </div>
-          <div class="panel">
-            <h3>Payment & receipt</h3>
-            <label for="previousCustomerSelect">Use previous customer details (optional)</label>
-            <select id="previousCustomerSelect" onchange="usePreviousCustomer(this.value)">
-              ${previousCustomerOptionsHtml()}
-            </select>
-            <label for="saleCustomerName">Customer name</label>
-            <input id="saleCustomerName" type="text" maxlength="100" placeholder="Enter customer name" autocomplete="name">
-            <label for="saleCustomerPhone">Customer phone (optional; required for Deni)</label>
-            <input id="saleCustomerPhone" type="tel" maxlength="30" placeholder="e.g. 07xx xxx xxx">
-            <label>Payment method</label>
-            <select id="saleMethod" onchange="updatePaymentInputs()">
-              <option>Cash</option><option>M-Pesa</option><option>Airtel Money</option><option>Card</option>
-              ${state.permissions.createDeniSale ? `<option value="Deni">Deni (pay later)</option>` : ""}
-              <option>Cash + M-Pesa</option><option>Cash + Airtel Money</option><option>Cash + Card</option>
-            </select>
-            <div id="paymentInputs"></div>
-            <label>Note / reference</label>
-            <input id="saleMemo" placeholder="Optional transaction note">
-            <button id="saveSaleButton" class="btn full" onclick="submitSale()">Complete sale</button>
-            <p class="notice">Payment methods are recorded. This version does not verify M-Pesa, Airtel or card payments against provider systems.</p>
-          </div>
+            <div class="sale-quantity-row"><div><label>Quantity</label><input id="saleQuantity" type="number" min="1" value="1"></div><button class="btn sale-add-button" onclick="addSaleItem()">Add to sale</button></div>
+            <div class="sale-checkout-fields">
+              <h3>Customer & payment</h3>
+              <label for="previousCustomerSelect">Use previous customer details (optional)</label>
+              <select id="previousCustomerSelect" onchange="usePreviousCustomer(this.value)">
+                ${previousCustomerOptionsHtml()}
+              </select>
+              <label for="saleCustomerName">Customer name</label>
+              <input id="saleCustomerName" type="text" maxlength="100" placeholder="Enter customer name" autocomplete="name">
+              <label for="saleCustomerPhone">Customer phone (optional; required for Deni)</label>
+              <input id="saleCustomerPhone" type="tel" maxlength="30" placeholder="e.g. 07xx xxx xxx">
+              <label>Payment method</label>
+              <select id="saleMethod" onchange="updatePaymentInputs()">
+                <option>Cash</option><option>M-Pesa</option><option>Airtel Money</option><option>Card</option>
+                ${state.permissions.createDeniSale ? `<option value="Deni">Deni (pay later)</option>` : ""}
+                <option>Cash + M-Pesa</option><option>Cash + Airtel Money</option><option>Cash + Card</option>
+              </select>
+              <div id="paymentInputs"></div>
+              <label>Note / reference</label>
+              <input id="saleMemo" placeholder="Optional transaction note">
+              <button id="saveSaleButton" class="btn full" onclick="submitSale()">Complete sale</button>
+              <p class="notice">Payment methods are recorded for bookkeeping. This version does not verify M-Pesa, Airtel or card payments against provider systems.</p>
+            </div>
+          </section>
         </div>`;
     }
 
