@@ -2844,6 +2844,86 @@ html[data-mf-theme="dark"] #authentication .muted {
     @keyframes customerRetryIn{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
     @keyframes customerRetryPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(233,120,44,.12)}50%{transform:scale(1.07);box-shadow:0 0 0 13px rgba(233,120,44,0)}}
     @keyframes customerRetryProgress{from{transform:translateX(-110%)}to{transform:translateX(270%)}}
+ 
+/* CUSTOMER DISPLAY — stable updates, readable checkout and older-device mode */
+#customerDisplayRoot .customer-display-page,
+#application #localCustomerDisplay .customer-display-page {
+  animation:none!important;
+  contain:layout paint;
+  -webkit-text-size-adjust:100%;
+}
+#customerDisplayRoot .customer-display-label,
+#application #localCustomerDisplay .customer-display-label {
+  font-size:clamp(15px,1.35vw,20px)!important;
+  font-weight:900!important;
+  letter-spacing:.09em!important;
+}
+#customerDisplayRoot .customer-display-total-panel .customer-display-total,
+#application #localCustomerDisplay .customer-display-total-panel .customer-display-total {
+  font-size:clamp(48px,7.5vw,88px)!important;
+  line-height:1.08!important;
+  overflow-wrap:anywhere;
+}
+#customerDisplayRoot .customer-display-hint,
+#application #localCustomerDisplay .customer-display-hint {
+  font-size:clamp(15px,1.5vw,19px)!important;
+  line-height:1.5!important;
+}
+#customerDisplayRoot .customer-display-item-name strong,
+#application #localCustomerDisplay .customer-display-item-name strong {
+  font-size:clamp(17px,1.8vw,23px)!important;
+}
+#customerDisplayRoot .customer-display-item-name small,
+#application #localCustomerDisplay .customer-display-item-name small {
+  font-size:clamp(14px,1.35vw,17px)!important;
+}
+#customerDisplayRoot .customer-display-line-total,
+#application #localCustomerDisplay .customer-display-line-total {
+  font-size:clamp(17px,1.8vw,23px)!important;
+}
+#customerDisplayRoot .customer-display-payment-column .payment-poster-method>small,
+#application #localCustomerDisplay .customer-display-payment-column .payment-poster-method>small {
+  font-size:clamp(13px,1.25vw,16px)!important;
+}
+#customerDisplayRoot .customer-display-payment-column .payment-poster-method>strong,
+#application #localCustomerDisplay .customer-display-payment-column .payment-poster-method>strong {
+  font-size:clamp(24px,2.8vw,34px)!important;
+  line-height:1.2!important;
+}
+#customerDisplayRoot .customer-display-payment-column .payment-poster-method>span:not(.provider-logo),
+#application #localCustomerDisplay .customer-display-payment-column .payment-poster-method>span:not(.provider-logo) {
+  font-size:clamp(14px,1.35vw,17px)!important;
+  line-height:1.5!important;
+}
+#customerDisplayRoot .payment-poster-instructions,
+#application #localCustomerDisplay .payment-poster-instructions {
+  font-size:clamp(13px,1.2vw,16px)!important;
+}
+#customerDisplayRoot .customer-payment-retry h1 {font-size:clamp(34px,5vw,58px)!important}
+#customerDisplayRoot .customer-payment-retry p {font-size:clamp(16px,1.7vw,21px)!important;line-height:1.55}
+#customerDisplayRoot .customer-balance-due span {font-size:clamp(14px,1.3vw,18px)!important}
+#customerDisplayRoot .customer-balance-due strong {font-size:clamp(38px,6vw,72px)!important}
+#customerDisplayRoot .customer-display-page .payment-poster,
+#application #localCustomerDisplay .customer-display-page .payment-poster {
+  animation:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+html.low-performance #customerDisplayRoot *,
+html.low-performance #customerDisplayRoot *::before,
+html.low-performance #customerDisplayRoot *::after {
+  animation:none!important;
+  transition:none!important;
+  filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+@media(max-width:650px) {
+  #customerDisplayRoot .customer-display-page {padding:14px!important}
+  #customerDisplayRoot .customer-display-payment-column .payment-poster-methods {grid-template-columns:1fr!important}
+  #customerDisplayRoot .customer-display-total-panel {padding:22px!important}
+}
+
 </style>
 <script>
 (function () {
@@ -3857,7 +3937,16 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     function toggleLocalCustomerView(){state.localCustomerViewOpen=!state.localCustomerViewOpen;const box=$("localCustomerDisplay");if(box)box.classList.toggle("hidden",!state.localCustomerViewOpen);syncCustomerDisplay();}
     let customerDisplayTimer=null;
-    function displayScreen(content){let root=$("customerDisplayRoot");if(!root){root=document.createElement('div');root.id='customerDisplayRoot';document.body.appendChild(root);}root.innerHTML=content;}
+    let lastCustomerDisplayMarkup="";
+    function displayScreen(content){
+      let root=$("customerDisplayRoot");
+      if(!root){root=document.createElement('div');root.id='customerDisplayRoot';document.body.appendChild(root);lastCustomerDisplayMarkup="";}
+      // Do not replace the whole screen when the cashier data has not changed.
+      // This prevents the visible flash and restarts no animations on every poll.
+      if(content===lastCustomerDisplayMarkup)return;
+      lastCustomerDisplayMarkup=content;
+      root.innerHTML=content;
+    }
     function openCustomerDisplayMode(){
       $("authentication").classList.add('hidden');if($("application"))$("application").classList.add('hidden');
       const token=storageGet('mf_customer_display_token','');if(token){pollCustomerDisplay();return;}renderCustomerDisplayPairForm();
@@ -3880,8 +3969,32 @@ html[data-mf-theme="dark"] #authentication .muted {
     }
     async function pollCustomerDisplay(){
       const token=storageGet('mf_customer_display_token','');if(!token){renderCustomerDisplayPairForm();return;}
-      async function refresh(){try{const r=await callPublic('readCustomerDisplay',{displayToken:token});if(!r.success||r.closed){storageRemove('mf_customer_display_token');if(customerDisplayTimer)clearInterval(customerDisplayTimer);customerDisplayTimer=null;displayScreen('<main class="customer-display-page"><section class="customer-display-card"><h1>Display disconnected</h1><p>Ask the cashier to create a new pairing code.</p><button class="btn full" onclick="renderCustomerDisplayPairForm()">Pair again</button></section></main>');return;}renderCustomerDisplayData(r);}catch(_){displayScreen('<main class="customer-display-page"><section class="customer-display-card"><h1>Reconnecting…</h1><p>Checking the cashier connection.</p></section></main>');}}
-      await refresh();if(customerDisplayTimer)clearInterval(customerDisplayTimer);customerDisplayTimer=setInterval(refresh,1600);
+      if(customerDisplayTimer){clearInterval(customerDisplayTimer);customerDisplayTimer=null;}
+      let requestInProgress=false;
+      async function refresh(){
+        if(requestInProgress||document.hidden)return;
+        requestInProgress=true;
+        try{
+          const r=await callPublic('readCustomerDisplay',{displayToken:token});
+          if(!r.success||r.closed){
+            storageRemove('mf_customer_display_token');
+            if(customerDisplayTimer)clearInterval(customerDisplayTimer);
+            customerDisplayTimer=null;
+            lastCustomerDisplayMarkup="";
+            displayScreen('<main class="customer-display-page"><section class="customer-display-card"><h1>Display disconnected</h1><p>Ask the cashier to create a new pairing code.</p><button class="btn full" onclick="renderCustomerDisplayPairForm()">Pair again</button></section></main>');
+            return;
+          }
+          renderCustomerDisplayData(r);
+        }catch(_){
+          displayScreen('<main class="customer-display-page"><section class="customer-display-card"><h1>Reconnecting…</h1><p>Checking the cashier connection.</p></section></main>');
+        }finally{requestInProgress=false;}
+      }
+      await refresh();
+      // A slightly calmer poll rate avoids stacking requests on slow Wi-Fi/older tablets.
+      customerDisplayTimer=setInterval(refresh,2400);
+      document.addEventListener("visibilitychange",function(){
+        if(!document.hidden)refresh();
+      },{passive:true});
     }
     function renderCustomerBasket(items,currency){
       const rows=(Array.isArray(items)?items:[]).map(function(item){
