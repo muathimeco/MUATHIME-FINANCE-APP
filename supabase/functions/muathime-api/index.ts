@@ -335,7 +335,7 @@ async function savePaymentSettings_(ctx,d){
   receiveMethods=receiveMethods.map(function(m){
     const type=cleanText_(m&&m.type,20).toUpperCase();
     if(!allowedReceiveTypes.includes(type))throw new Error('Choose a supported customer payment method.');
-    const number=cleanText_(m.number,20).replace(/[^0-9+]/g,'');
+    const number=cleanText_(m.number,20).replace(type==='BANK_TRANSFER'||type==='PESALINK'?/[^A-Za-z0-9+\/-]/g:/[^0-9+]/g,'');
     const accountReference=cleanText_(m.accountReference,40);
     const recipientName=cleanText_(m.recipientName,100);
     const instructions=cleanText_(m.instructions,180);
