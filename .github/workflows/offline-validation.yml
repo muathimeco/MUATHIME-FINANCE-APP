@@ -43,3 +43,5 @@ jobs:
           grep -q 'syncOfflineActions' public/index.html
           grep -q 'queueOfflineAction("expense"' public/index.html
           grep -q 'queueOfflineAction("saveCreditAccount"' public/index.html
+          ! grep -q 'storageSet("mf_saved_access_code"' public/index.html
+          ! grep -q 'rememberedAccessCode' public/index.html
