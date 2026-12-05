@@ -73,36 +73,6 @@ async function registerOrganisation(payload,clientIp){
   return {success:true,organisationId:orgId,organisationName:name,organisationCode:orgCode,ceoCode:ceoCode,message:'Workspace created. Save your CEO access code securely.'};
 }
 
-async function recoverCeoCode(payload,clientIp){
-  const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
-  if(!await consumeRateLimit_('MF_CEO_RECOVERY_IP_'+hashSecret_(ip).slice(0,32),10,900))throw new Error('Too many recovery attempts from this network. Wait 15 minutes.');
-  payload=payload||{};
-  const orgCode=cleanText_(payload.organisationCode||payload.orgCode,100).replace(/\s+/g,'').toUpperCase();
-  const ceoName=cleanText_(payload.ceoName,100).replace(/\s+/g,' ').toLowerCase();
-  if(!orgCode||!ceoName)throw new Error('Enter your organisation code and the CEO name used during registration.');
-  const throttleKey='MF_CEO_RECOVERY_'+hashSecret_(orgCode).slice(0,40);
-  if(!await consumeRateLimit_(throttleKey,5,900))throw new Error('Too many recovery attempts. Wait 15 minutes and try again.');
-
-  const orgCodeHash=hashSecret_(orgCode);
-  const access=await sbOne_('access_codes','select=*&code_hash=eq.'+enc_(orgCodeHash)+'&code_kind=eq.ORGANISATION&status=eq.ACTIVE&limit=1');
-  if(!access)throw new Error('The organisation code or CEO details do not match. Check them and try again.');
-  const org=await sbOne_('organisations','select=*&id=eq.'+access.organisation_id+'&status=eq.ACTIVE');
-  if(!org)throw new Error('The organisation code or CEO details do not match. Check them and try again.');
-  const ceo=await sbOne_('members','select=*&organisation_id=eq.'+org.id+'&role=eq.ceo&status=eq.ACTIVE&limit=1');
-  if(!ceo||String(ceo.full_name||'').replace(/\s+/g,' ').trim().toLowerCase()!==ceoName){
-    throw new Error('The organisation code or CEO details do not match. Check them and try again.');
-  }
-  if(!await consumeRateLimit_('MF_MEMBER_CODE_CHANGE_'+org.id+'_'+ceo.id,1,30)){
-    throw new Error('A new CEO code was just generated. Wait 30 seconds before requesting another.');
-  }
-  const newCode=await createUniqueCode_('CEO',10);
-  await sbRpc_('mf_replace_member_code',{
-    p_organisation_id:org.id,p_member_id:ceo.id,p_actor_member_id:ceo.id,
-    p_new_code_hash:hashSecret_(newCode),p_action:'CEO_ACCESS_CODE_RECOVERED',p_revoke_sessions:true
-  });
-  return {success:true,ceoCode:newCode,message:'A new CEO access code has been generated. Save it securely; it will only be shown once.'};
-}
-
 async function loginWithCode(code, clientIp){
   const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
   const throttleKey='MF_LOGIN_IP_'+hashSecret_(ip).slice(0,40);
@@ -902,7 +872,6 @@ Deno.serve(async req=>{
  try{const body=await readJsonBody_(req,1048576);let result;
   const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||"unknown";
   if(body.action==="registerOrganisation")result=await registerOrganisation(body.payload||{},clientIp);
-  else if(body.action==="recoverCeoCode")result=await recoverCeoCode(body.payload||{},clientIp);
   else if(body.action==="requestCodeRecovery")result=await requestCodeRecovery_(body.payload||{},clientIp);
   else if(body.action==="verifyCodeRecovery")result=await verifyCodeRecovery_(body.payload||{},clientIp);
   else if(body.action==="verifyPublicReceipt")result=await verifyPublicReceipt_(body.payload||{},clientIp);
@@ -913,14 +882,17 @@ Deno.serve(async req=>{
   else return apiResponse({error:"Unknown API action."},400,origin);
   return apiResponse(result,200,origin);
  }catch(error){
-  const message=error instanceof Error?error.message:"Request failed.";
-  let status=400;
-  if(/too large/i.test(message))status=413;
-  else if(/too many|rate limit|wait 15 minutes|wait 30 seconds/i.test(message))status=429;
-  else if(/permission|not allowed|forbidden/i.test(message))status=403;
-  else if(/session has expired|access code was not found|inactive|unauthorized/i.test(message))status=401;
-  else if(/not found|does not exist/i.test(message))status=404;
-  else if(/already|cannot be received|duplicate|conflict|in use/i.test(message))status=409;
+  const rawMessage=error instanceof Error?error.message:"Request failed.";
+  const internalDatabaseError=/database (?:request|operation) failed|postgrest|sqlstate|duplicate key value violates|violates (?:unique|foreign key|check) constraint|relation .+ does not exist|column .+ does not exist|permission denied for (?:table|relation|function)|schema cache/i.test(rawMessage);
+  const message=internalDatabaseError?"Muathime could not complete this request. Please try again. If it continues, contact the business owner.":rawMessage;
+  let status=internalDatabaseError?500:400;
+  if(/too large/i.test(rawMessage))status=413;
+  else if(/too many|rate limit|wait 15 minutes|wait 30 seconds/i.test(rawMessage))status=429;
+  else if(/permission|not allowed|forbidden/i.test(rawMessage))status=403;
+  else if(/session has expired|access code was not found|inactive|unauthorized/i.test(rawMessage))status=401;
+  else if(/not found|does not exist/i.test(rawMessage))status=404;
+  else if(/already|cannot be received|duplicate|conflict|in use/i.test(rawMessage))status=409;
   return apiResponse({error:message},status,origin);
+
 }
 });
