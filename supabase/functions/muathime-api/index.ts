@@ -224,7 +224,7 @@ async function updateCustomerDisplay_(ctx,d){
  requirePermission_(ctx,'makeSales');const id=cleanText_(d.displayId,80),row=await sbOne_('customer_displays','select=id,display_token_hash&organisation_id=eq.'+ctx.orgId+'&id=eq.'+enc_(id)+'&access_mode=eq.display&status=eq.ACTIVE');if(!row||!row.display_token_hash)return {success:false,closed:true};
  const items=(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>({name:cleanText_(x.name,100),qty:integer_(x.qty,'Quantity',1,1000000),price:moneyNumber_(x.price,'Price')}));
  const total=roundMoney_(items.reduce((s,x)=>s+x.qty*x.price,0)),show=Boolean(d.showPaymentDetails),payments=show&&Array.isArray(d.payments)?d.payments.slice(0,5).map(x=>({method:cleanText_(x.method,30),amount:moneyNumber_(x.amount,'Payment amount')})):[];
- const receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,8).map(m=>({type:cleanText_(m.type,20),number:cleanText_(m.number,20),accountReference:cleanText_(m.accountReference,40),recipientName:cleanText_(m.recipientName,100),instructions:cleanText_(m.instructions,180)})):[];
+ const receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,20).map(m=>({type:cleanText_(m.type,20),number:cleanText_(m.number,20),accountReference:cleanText_(m.accountReference,40),recipientName:cleanText_(m.recipientName,100),instructions:cleanText_(m.instructions,180)})):[];
  const selectedReceiveType=cleanText_(d.selectedReceiveType,20);
  const requestedStage=cleanText_(d.displayStage,20);
  const displayStage=['amount','payment','thankyou','idle'].includes(requestedStage)?requestedStage:(items.length?'payment':'idle');
@@ -340,15 +340,15 @@ async function savePaymentSettings_(ctx,d){
   receiveMethods=receiveMethods.map(function(m){
     const type=cleanText_(m&&m.type,20).toUpperCase();
     if(!allowedReceiveTypes.includes(type))throw new Error('Choose a supported customer payment method.');
-    const number=cleanText_(m.number,30).replace(/[^A-Za-z0-9+\\/-]/g,'');
+    const number=cleanText_(m.number,30).replace(/[^A-Za-z0-9+-]/g,'');
     const accountReference=cleanText_(m.accountReference,40);
     const recipientName=cleanText_(m.recipientName,100);
     const instructions=cleanText_(m.instructions,180);
     if(type==='PAYBILL'||type==='TILL'){
-      if(!/^\\d{5,10}$/.test(number))throw new Error('Enter a valid 5–10 digit '+(type==='PAYBILL'?'Paybill':'Till')+' number.');
+      if(!/^\d{5,10}$/.test(number))throw new Error('Enter a valid 5–10 digit '+(type==='PAYBILL'?'Paybill':'Till')+' number.');
     }else if(['BANK_TRANSFER','PESALINK','TANQR','MGURUSH_SS','MOBICASH_RW','SASAI_BI','SAMA_BI','IFARANGA_BI','KACHA_ET','YAYA_ET','PREMIER_SO','VISA_CARD','MASTERCARD'].includes(type)){
-      if(!/^[A-Za-z0-9+\\/-]{3,30}$/.test(number))throw new Error('Enter a valid merchant or account reference.');
-    }else if(!/^\\+?\\d{9,15}$/.test(number)){
+      if(!/^[A-Za-z0-9+-]{3,30}$/.test(number))throw new Error('Enter a valid merchant or account reference.');
+    }else if(!/^\+?\d{9,15}$/.test(number)){
       throw new Error('Enter a valid registered phone number for '+type+'.');
     }
     return {type:type,title:cleanText_(m.title,80),brand:cleanText_(m.brand,40),mark:cleanText_(m.mark,12),color:/^#[0-9a-fA-F]{6}$/.test(cleanText_(m.color,7))?cleanText_(m.color,7):'',countryCode:countryCode,number:number,accountReference:accountReference,recipientName:recipientName,instructions:instructions};
