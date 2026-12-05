@@ -142,6 +142,10 @@ jobs:
               "JEEB_SO",
               "VISA_CARD",
               "slice(0,20)",
+              "title:cleanText_(m.title,80)",
+              "brand:cleanText_(m.brand,40)",
+              "mark:cleanText_(m.mark,12)",
+              "countryCode:cleanText_(m.countryCode,2)",
               "display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration}"
           ]
           api_missing = [item for item in api_required if item not in api]
