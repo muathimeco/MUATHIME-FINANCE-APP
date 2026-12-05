@@ -238,6 +238,7 @@ jobs:
               "changePaymentCountry",
               "MTN_UG",
               "AIRTEL_UG",
+              "TKASH_KE",
               "MPESA_TZ",
               "MIXX_TZ",
               "HALOPESA_TZ",
