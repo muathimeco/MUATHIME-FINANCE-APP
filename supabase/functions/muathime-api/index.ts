@@ -346,7 +346,7 @@ async function savePaymentSettings_(ctx,d){
     const instructions=cleanText_(m.instructions,180);
     if(type==='PAYBILL'||type==='TILL'){
       if(!/^\d{5,10}$/.test(number))throw new Error('Enter a valid 5–10 digit '+(type==='PAYBILL'?'Paybill':'Till')+' number.');
-    }else if(['BANK_TRANSFER','PESALINK','TANQR','MGURUSH_SS','MOBICASH_RW','SASAI_BI','SAMA_BI','IFARANGA_BI','KACHA_ET','YAYA_ET','PREMIER_SO','VISA_CARD','MASTERCARD'].includes(type)){
+    }else if(['BANK_TRANSFER','PESALINK','EAPS_TRANSFER','TANQR','MGURUSH_SS','MOBICASH_RW','SASAI_BI','SAMA_BI','IFARANGA_BI','KACHA_ET','YAYA_ET','PREMIER_SO','JEEB_SO','VISA_CARD','MASTERCARD'].includes(type)){
       if(!/^[A-Za-z0-9+-]{3,30}$/.test(number))throw new Error('Enter a valid merchant or account reference.');
     }else if(!/^\+?\d{9,15}$/.test(number)){
       throw new Error('Enter a valid registered phone number for '+type+'.');
