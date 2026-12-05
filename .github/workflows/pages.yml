@@ -129,6 +129,7 @@ jobs:
               "const requestedStage=cleanText_(d.displayStage,20);",
               "BANK_TRANSFER",
               "PESALINK",
+              "EAPS_TRANSFER",
               "country_code:countryCode",
               "const allowedReceiveTypes=",
               "MTN_UG",
