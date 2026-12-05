@@ -317,8 +317,8 @@ async function savePaymentSettings_(ctx,d){
   d=d||{};
   const businessName=cleanText_(d.businessName,100);
   const paymentType=cleanText_(d.paymentType,12).toUpperCase();
-  const paybillNumber=cleanText_(d.paybillNumber,20).replace(/\\s+/g,'');
-  const tillNumber=cleanText_(d.tillNumber,20).replace(/\\s+/g,'');
+  const paybillNumber=cleanText_(d.paybillNumber,20).replace(/\s+/g,'');
+  const tillNumber=cleanText_(d.tillNumber,20).replace(/\s+/g,'');
   const accountReference=cleanText_(d.accountReference,40);
   const customerInstructions=cleanText_(d.customerInstructions,250);
   let receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,4):[];
@@ -335,20 +335,20 @@ async function savePaymentSettings_(ctx,d){
     const recipientName=cleanText_(m.recipientName,100);
     const instructions=cleanText_(m.instructions,180);
     if(type==='PAYBILL'||type==='TILL'){
-      if(!/^\\d{5,10}$/.test(number))throw new Error('Enter a valid 5–10 digit '+(type==='PAYBILL'?'Paybill':'Till')+' number.');
-    }else if(!/^\\+?\\d{9,13}$/.test(number)){
+      if(!/^\d{5,10}$/.test(number))throw new Error('Enter a valid 5–10 digit '+(type==='PAYBILL'?'Paybill':'Till')+' number.');
+    }else if(!/^\\+?\d{9,13}$/.test(number)){
       throw new Error('Enter a valid phone number for '+(type==='POCHI'?'Pochi la Biashara':'Send Money')+'.');
     }
     return {type:type,number:number,accountReference:accountReference,recipientName:recipientName,instructions:instructions};
   });
   const receiveEnabled=receiveMethods.length>0;
-  const payoutShortcode=cleanText_(d.payoutShortcode,20).replace(/\\s+/g,'');
+  const payoutShortcode=cleanText_(d.payoutShortcode,20).replace(/\s+/g,'');
   const payoutEnvironment=cleanText_(d.payoutEnvironment,12).toLowerCase();
   if(!businessName)throw new Error('Enter the business or account name customers should see.');
   if(!['PAYBILL','TILL'].includes(paymentType))throw new Error('Choose a valid legacy payment type.');
-  if(paybillNumber&&!/^\\d{5,10}$/.test(paybillNumber))throw new Error('Paybill number must contain 5–10 digits.');
-  if(tillNumber&&!/^\\d{5,10}$/.test(tillNumber))throw new Error('Till number must contain 5–10 digits.');
-  if(payoutShortcode&&!/^\\d{5,10}$/.test(payoutShortcode))throw new Error('Payout shortcode must contain 5–10 digits.');
+  if(paybillNumber&&!/^\d{5,10}$/.test(paybillNumber))throw new Error('Paybill number must contain 5–10 digits.');
+  if(tillNumber&&!/^\d{5,10}$/.test(tillNumber))throw new Error('Till number must contain 5–10 digits.');
+  if(payoutShortcode&&!/^\d{5,10}$/.test(payoutShortcode))throw new Error('Payout shortcode must contain 5–10 digits.');
   if(!['sandbox','production'].includes(payoutEnvironment))throw new Error('Choose a valid M-Pesa environment.');
   const data={
     organisation_id:ctx.orgId,business_name:businessName,payment_type:paymentType,
