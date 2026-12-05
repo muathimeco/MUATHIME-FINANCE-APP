@@ -292,6 +292,7 @@ async function api(sessionToken,action,payload){
     case 'myActivity':return await getMyActivity_(ctx);
     case 'batches':return await listBatches_(ctx);
     case 'suppliers':return await listSuppliers_(ctx);
+    case 'recordSupplierPayment':return await recordSupplierPayment_(ctx,payload);
     case 'saveSupplier':return await saveSupplier_(ctx,payload);
     case 'createPurchaseOrder':return await createPurchaseOrder_(ctx,payload);
     case 'receivePurchaseOrder':return await receivePurchaseOrder_(ctx,payload);
@@ -693,7 +694,16 @@ async function listSuppliers_(ctx){
   const suppliers=await sbSelect_('suppliers','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=supplier_name.asc&limit=1000');
   const orders=await sbSelect_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=500');
   const canViewFinance=permissionsFor_(ctx.role).viewFinance;
-  return {suppliers:suppliers.map(s=>({id:s.id,name:s.supplier_name,phone:s.phone||'',email:s.email||'',notes:s.notes||''})),orders:orders.map(o=>Object.assign({id:o.id,number:o.order_number,status:o.status,createdAt:o.created_at,supplierId:o.supplier_id},canViewFinance?{total:Number(o.total_amount||0)}:{}))};
+  let supplierPayments=[];
+  if(canViewFinance){
+    const rows=await sbSelect_('transactions','select=id,amount,payment_method,actor_name,reference_id,details,created_at&organisation_id=eq.'+ctx.orgId+'&transaction_type=eq.SUPPLIER_PAYMENT&order=created_at.desc&limit=100');
+    supplierPayments=rows.map(r=>({id:r.id,amount:Number(r.amount||0),method:r.payment_method||'',actorName:r.actor_name||'Team member',supplierId:(r.details||{}).supplierId||'',supplierName:(r.details||{}).supplierName||'Supplier',note:(r.details||{}).note||'',at:r.created_at||''}));
+  }
+  return {
+    suppliers:suppliers.map(s=>Object.assign({id:s.id,name:s.supplier_name,phone:s.phone||'',email:s.email||'',notes:s.notes||''},canViewFinance?{balanceDue:Number(s.balance_due||0)}:{})),
+    orders:orders.map(o=>Object.assign({id:o.id,number:o.order_number,status:o.status,createdAt:o.created_at,supplierId:o.supplier_id},canViewFinance?{total:Number(o.total_amount||0)}:{})),
+    supplierPayments:supplierPayments
+  };
 }
 async function saveSupplier_(ctx,d){
   requirePermission_(ctx,'manageInventory');
@@ -715,6 +725,20 @@ async function createPurchaseOrder_(ctx,d){
     p_notes:cleanText_(d.notes||'',250),p_client_tx_id:clientTxId
   });
   return Object.assign(await listSuppliers_(ctx),{duplicate:Boolean(saved&&saved.duplicate)});
+}
+async function recordSupplierPayment_(ctx,d){
+  requirePermission_(ctx,'manageInventory');
+  if(!permissionsFor_(ctx.role).viewFinance)throw new Error('Only authorised finance roles can record supplier payments.');
+  const supplierId=cleanText_(d.supplierId,80),amount=moneyNumber_(d.amount,'Payment amount');
+  const method=cleanText_(d.method,30),note=cleanText_(d.note||'',180),clientTxId=cleanText_(d.clientTxId,100);
+  const allowed=['Cash','M-Pesa','Airtel Money','Bank Transfer','Card','Cheque','Other'];
+  if(!supplierId||!clientTxId)throw new Error('Choose a supplier and submit the payment again.');
+  if(!allowed.includes(method))throw new Error('Choose a supported payment method.');
+  if(amount<=0)throw new Error('Payment amount must be greater than zero.');
+  const saved=await sbRpc_('mf_record_supplier_payment',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_supplier_id:supplierId,p_amount:amount,p_method:method,p_note:note,p_client_tx_id:clientTxId});
+  const data=await listSuppliers_(ctx);
+  const supplier=data.suppliers.find(s=>s.id===supplierId);
+  return Object.assign({success:true,duplicate:Boolean(saved&&saved.duplicate),balanceDue:supplier?Number(supplier.balanceDue||0):0},data);
 }
 async function receivePurchaseOrder_(ctx,d){
   requirePermission_(ctx,'manageInventory');
