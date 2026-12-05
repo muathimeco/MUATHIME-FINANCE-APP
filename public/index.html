@@ -3474,7 +3474,21 @@ html[data-mf-theme="dark"] #authentication .muted {
 
     function customerDisplayPanelHtml(){
       const p=readAppPreferences();
-      return '<div class="panel customer-display-control"><div class="panel-head"><div><h3>Customer-facing screen</h3><p class="muted tiny">Show the amount due on a second device or use a customer view on this screen.</p></div></div><label class="remember-row"><input id="showCustomerPaymentDetails" type="checkbox" '+(p.showPaymentDetails?'checked':'')+' onchange="syncCustomerDisplay()"> <span>Also show payment method and split amounts</span></label><button class="btn secondary full" type="button" onclick="toggleLocalCustomerView()">Show customer total on this device</button><div id="localCustomerDisplay" class="local-customer-display hidden" aria-live="polite"></div><div id="customerDisplayConnectResult" class="hidden notice"></div></div>';
+      return '<div class="panel customer-display-control"><div class="panel-head"><div><h3>Customer payment display</h3><p class="muted tiny">The customer sees the running total and payment instructions on a paired screen, or here if no second screen is connected.</p></div></div><label class="remember-row"><input id="showCustomerPaymentDetails" type="checkbox" '+(p.showPaymentDetails!==false?'checked':'')+' onchange="syncCustomerDisplay()"> <span>Also show split payment amounts</span></label><button class="btn secondary full" type="button" onclick="toggleLocalCustomerView()">Toggle customer view on this device</button><div id="localCustomerDisplay" class="local-customer-display hidden" aria-live="polite"></div><div id="customerDisplayConnectResult" class="hidden notice"></div></div>';
+    }
+    function paymentMethodTitle(method){
+      return ({PAYBILL:"M-PESA PAYBILL",TILL:"M-PESA BUY GOODS TILL",POCHI:"POCHI LA BIASHARA",SEND_MONEY:"SEND MONEY"})[method.type]||"PAYMENT METHOD";
+    }
+    function renderPaymentPoster(amountText,methods,businessName){
+      const list=Array.isArray(methods)?methods:[];
+      if(!list.length)return '<section class="payment-poster"><div class="payment-poster-brand">MUATHIME FINANCE</div><div class="payment-poster-kicker">PAYMENT DETAILS</div><div class="payment-poster-subtitle">Please ask the cashier for the business payment option.</div></section>';
+      const cards=list.map(m=>{
+        const title=paymentMethodTitle(m);
+        const extra=m.type==="PAYBILL"?(m.accountReference?"Account / reference: "+m.accountReference:"Enter the account reference provided by the cashier"):m.recipientName||businessName||"";
+        const instruction=m.instructions||"";
+        return '<div class="payment-poster-method"><small>'+escapeHtml(title)+'</small><strong>'+escapeHtml(m.number||"")+'</strong>'+(extra?'<span>'+escapeHtml(extra)+'</span>':'')+(instruction?'<span>'+escapeHtml(instruction)+'</span>':'')+'</div>';
+      }).join("");
+      return '<section class="payment-poster"><div class="payment-poster-brand">MUATHIME FINANCE · '+escapeHtml(businessName||"YOUR PURCHASE")+'</div><div class="payment-poster-kicker">AMOUNT TO PAY</div><div class="payment-poster-amount">'+escapeHtml(amountText)+'</div><div class="payment-poster-subtitle">Choose one of the payment options below</div><div class="payment-poster-methods">'+cards+'</div><div class="payment-poster-instructions">Please confirm the business name and amount before sending. Keep your transaction message as proof of payment.</div></section>';
     }
     async function createCustomerDisplayUi(){
       if(state.customerDisplayBusy)return;state.customerDisplayBusy=true;
