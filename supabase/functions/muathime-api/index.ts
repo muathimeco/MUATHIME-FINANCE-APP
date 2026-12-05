@@ -41,7 +41,7 @@ const HtmlService={createHtmlOutputFromFile:()=>{throw new Error("HTML is served
  */
 'use strict';
 
-const MF = Object.freeze({NAME:'Muathime Finance',VERSION:'3.4.0',HTML_FILE:'index',TIME_ZONE:'Africa/Nairobi',SESSION_HOURS:12,MAX_MEMBERS:500,MAX_PRODUCTS:5000,MAX_ROWS:1000});
+const MF = Object.freeze({NAME:'Muathime Finance',VERSION:'3.5.0',HTML_FILE:'index',TIME_ZONE:'Africa/Nairobi',SESSION_HOURS:12,MAX_MEMBERS:500,MAX_PRODUCTS:5000,MAX_ROWS:1000});
 const MF_ROLES = Object.freeze({CEO:'CEO',ASSISTANT_CEO:'ASSISTANT_CEO',MANAGER:'MANAGER',CASHIER:'CASHIER',STOCK:'STOCK'});
 
 function doGet(){return HtmlService.createHtmlOutputFromFile(MF.HTML_FILE).setTitle(MF.NAME).addMetaTag('viewport','width=device-width, initial-scale=1, viewport-fit=cover');}
@@ -51,10 +51,10 @@ function include(filename){if(!/^[A-Za-z0-9_-]+$/.test(String(filename||'')))thr
 async function registerOrganisation(payload,clientIp){
   payload=payload||{};
   const name=cleanText_(payload.name,100),ceoName=cleanText_(payload.ceoName,100);
-  const category=cleanText_(payload.category,30),currency=cleanText_(payload.currency||'KES',8).toUpperCase();
+  const category=cleanText_(payload.category||'Business',30),currency=cleanText_(payload.currency||'KES',8).toUpperCase();
   const ownerEmail=cleanText_(payload.ownerEmail||'',150);
   if(!name||!ceoName)throw new Error('Organisation name and CEO name are required.');
-  if(['Business','Company'].indexOf(category)<0)throw new Error('Choose Business or Company.');
+  if(category!=='Business')throw new Error('Muathime uses one unified Business workspace.');
   if(!/^[A-Z]{3,8}$/.test(currency))throw new Error('Enter a valid currency code.');
 
   const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
@@ -66,14 +66,16 @@ async function registerOrganisation(payload,clientIp){
   const ceoCode=await createUniqueCode_('CEO',10);
   await sbRpc_('mf_register_organisation',{
     p_organisation_id:orgId,p_ceo_id:ceoId,p_name:name,p_ceo_name:ceoName,
-    p_category:category.toLowerCase(),p_currency:currency,p_owner_email:ownerEmail,
+    p_category:'business',p_currency:currency,p_owner_email:ownerEmail,
     p_organisation_code:orgCode,p_organisation_code_hash:hashSecret_(orgCode),
     p_ceo_code_hash:hashSecret_(ceoCode)
   });
   return {success:true,organisationId:orgId,organisationName:name,organisationCode:orgCode,ceoCode:ceoCode,message:'Workspace created. Save your CEO access code securely.'};
 }
 
-async function recoverCeoCode(payload){
+async function recoverCeoCode(payload,clientIp){
+  const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
+  if(!await consumeRateLimit_('MF_CEO_RECOVERY_IP_'+hashSecret_(ip).slice(0,32),10,900))throw new Error('Too many recovery attempts from this network. Wait 15 minutes.');
   payload=payload||{};
   const orgCode=cleanText_(payload.organisationCode||payload.orgCode,100).replace(/\s+/g,'').toUpperCase();
   const ceoName=cleanText_(payload.ceoName,100).replace(/\s+/g,' ').toLowerCase();
@@ -149,27 +151,35 @@ async function saveMyEmail_(ctx,d){
 }
 async function verifyMyEmail_(ctx,d){
  const email=cleanText_(d.email,150).toLowerCase(),otp=cleanText_(d.otp,6);if(!validEmail_(email)||!/^\d{6}$/.test(otp))throw new Error('Enter your email and six-digit code.');
- const row=await sbOne_('member_email_otps','select=*&member_id=eq.'+ctx.memberId+'&email=eq.'+enc_(email)+'&purpose=eq.VERIFY_EMAIL&consumed_at=is.null&order=created_at.desc&limit=1');
- if(!row||new Date(row.expires_at).getTime()<Date.now()||Number(row.attempts)>=5||row.otp_hash!==hashSecret_(ctx.memberId+'|VERIFY_EMAIL|'+otp)){if(row)await sbPatch_('member_email_otps','id=eq.'+row.id,{attempts:Number(row.attempts||0)+1});throw new Error('Incorrect or expired code. Request a new one.');}
+ const row=await sbOne_('member_email_otps','select=id&member_id=eq.'+ctx.memberId+'&email=eq.'+enc_(email)+'&purpose=eq.VERIFY_EMAIL&consumed_at=is.null&order=created_at.desc&limit=1');
+ if(!row)throw new Error('Incorrect or expired code. Request a new one.');
+ if(!await consumeRateLimit_('MF_EMAIL_OTP_MEMBER_'+ctx.memberId,10,900))throw new Error('Too many code attempts. Request a new code later.');
+ const accepted=await sbRpc_('mf_attempt_email_otp',{p_otp_id:row.id,p_candidate_hash:hashSecret_(ctx.memberId+'|VERIFY_EMAIL|'+otp),p_purpose:'VERIFY_EMAIL'});
+ if(accepted!==true)throw new Error('Incorrect or expired code. Request a new one.');
  const other=await sbOne_('members','select=id&email=ilike.'+enc_(email)+'&email_verified_at=not.is.null&status=eq.ACTIVE&limit=1');
  if(other&&other.id!==ctx.memberId)throw new Error('That email is already verified on another active account.');
- await sbPatch_('members','id=eq.'+ctx.memberId,{email:email,email_verified_at:nowIso_()});await sbPatch_('member_email_otps','id=eq.'+row.id,{consumed_at:nowIso_()});return {success:true,email:email,emailVerified:true};
+ await sbPatch_('members','id=eq.'+ctx.memberId,{email:email,email_verified_at:nowIso_()});return {success:true,email:email,emailVerified:true};
 }
-async function requestCodeRecovery_(d){
+async function requestCodeRecovery_(d,clientIp){
+ const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
+ if(!await consumeRateLimit_('MF_EMAIL_RECOVERY_IP_'+hashSecret_(ip).slice(0,32),10,900))throw new Error('Too many recovery attempts from this network. Wait 15 minutes.');
  const email=cleanText_(d.email,150).toLowerCase();if(!validEmail_(email))throw new Error('Enter the verified email address saved on your account.');
  if(!await consumeRateLimit_('MF_EMAIL_RECOVERY_'+hashSecret_(email).slice(0,32),3,900))throw new Error('Too many recovery requests. Wait 15 minutes.');
  const m=await sbOne_('members','select=id&email=ilike.'+enc_(email)+'&email_verified_at=not.is.null&status=eq.ACTIVE&limit=1');
  if(m)await createEmailOtp_(m.id,email,'RECOVER_CODE');
  return {success:true,message:'If this email is verified on an active Muathime account, a recovery code has been sent.'};
 }
-async function verifyCodeRecovery_(d){
+async function verifyCodeRecovery_(d,clientIp){
+ const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
+ if(!await consumeRateLimit_('MF_EMAIL_VERIFY_IP_'+hashSecret_(ip).slice(0,32),10,900))throw new Error('Too many code attempts from this network. Wait 15 minutes.');
  const email=cleanText_(d.email,150).toLowerCase(),otp=cleanText_(d.otp,6);if(!validEmail_(email)||!/^\d{6}$/.test(otp))throw new Error('Enter the email and six-digit recovery code.');
  const row=await sbOne_('member_email_otps','select=*&email=eq.'+enc_(email)+'&purpose=eq.RECOVER_CODE&consumed_at=is.null&order=created_at.desc&limit=1');
- if(!row||new Date(row.expires_at).getTime()<Date.now()||Number(row.attempts)>=5||row.otp_hash!==hashSecret_(row.member_id+'|RECOVER_CODE|'+otp)){if(row)await sbPatch_('member_email_otps','id=eq.'+row.id,{attempts:Number(row.attempts||0)+1});throw new Error('Incorrect or expired recovery code. Request a new one.');}
+ if(!row)throw new Error('Incorrect or expired recovery code. Request a new one.');
+ const accepted=await sbRpc_('mf_attempt_email_otp',{p_otp_id:row.id,p_candidate_hash:hashSecret_(row.member_id+'|RECOVER_CODE|'+otp),p_purpose:'RECOVER_CODE'});
+ if(accepted!==true)throw new Error('Incorrect or expired recovery code. Request a new one.');
  const m=await sbOne_('members','select=*&id=eq.'+row.member_id+'&email=eq.'+enc_(email)+'&email_verified_at=not.is.null&status=eq.ACTIVE');if(!m)throw new Error('This email is no longer linked to an active account.');
  const prefix=m.role==='ceo'?'CEO':m.role==='assistant_ceo'?'ACE':String(m.role||'EMP').slice(0,3).toUpperCase(),newCode=await createUniqueCode_(prefix,10);
  await sbRpc_('mf_replace_member_code',{p_organisation_id:m.organisation_id,p_member_id:m.id,p_actor_member_id:m.id,p_new_code_hash:hashSecret_(newCode),p_action:'EMAIL_ACCESS_CODE_RECOVERED',p_revoke_sessions:true});
- await sbPatch_('member_email_otps','id=eq.'+row.id,{consumed_at:nowIso_()});
  let emailSent=false;try{await sendSecureEmail_(email,'Muathime Finance — new sign-in code','Your old sign-in code has been revoked. Your new personal access code is '+newCode+'. Store it securely.');emailSent=true;}catch(_){}
  return {success:true,code:newCode,emailSent:emailSent,message:'Your old code has been revoked. Your new personal access code is shown once.'};
 }
@@ -248,6 +258,25 @@ async function readCustomerDisplay_(d){
  const token=cleanText_(d.displayToken,200);if(!token)throw new Error('Display connection missing.');
  const row=await sbOne_('customer_displays','select=id,organisation_id,display_data,expires_at,status&access_mode=eq.display&display_token_hash=eq.'+enc_(hashSecret_(token))+'&status=eq.ACTIVE&expires_at=gt.'+enc_(nowIso_())+'&limit=1');if(!row)return {success:false,closed:true};
  const org=await sbOne_('organisations','select=organisation_name,currency&id=eq.'+row.organisation_id+'&status=eq.ACTIVE');if(!org)return {success:false,closed:true};return {success:true,organisation:org.organisation_name||'',currency:org.currency||'KES',display:row.display_data||{items:[],total:0,showPaymentDetails:false,payments:[]}};
+}
+
+async function verifyPublicReceipt_(d,clientIp){
+ const ip=cleanText_(String(clientIp||'unknown').split(',')[0],100)||'unknown';
+ if(!await consumeRateLimit_('MF_PUBLIC_RECEIPT_IP_'+hashSecret_(ip).slice(0,32),120,900))throw new Error('Too many receipt checks from this network. Wait a few minutes and try again.');
+ const code=cleanText_(d&&d.code,60).toUpperCase().replace(/\s+/g,'');
+ if(!/^MF1-[A-HJ-NP-Z2-9]{14}$/.test(code))return {success:true,verified:false,status:'INVALID',message:'No matching receipt was found. Check the code and try again.'};
+ if(!await consumeRateLimit_('MF_PUBLIC_RECEIPT_CODE_'+hashSecret_(code).slice(0,32),120,900))throw new Error('This receipt has been checked too many times. Try again later.');
+ const sale=await sbOne_('sales','select=id,organisation_id,receipt_number,receipt_verification_code,total,payments,status,created_at&receipt_verification_code=eq.'+enc_(code)+'&limit=1');
+ if(!sale)return {success:true,verified:false,status:'NOT_FOUND',message:'No matching receipt was found. Check the code and try again.'};
+ const org=await sbOne_('organisations','select=organisation_name,currency&id=eq.'+enc_(sale.organisation_id)+'&status=eq.ACTIVE');
+ if(!org)return {success:true,verified:false,status:'NOT_FOUND',message:'No matching receipt was found. Check the code and try again.'};
+ const rows=await sbSelect_('sale_items','select=id,product_name,unit,quantity,unit_price,line_total&organisation_id=eq.'+enc_(sale.organisation_id)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.asc');
+ const refundRows=rows.length?await sbSelect_('sale_refund_items','select=sale_item_id,quantity&organisation_id=eq.'+enc_(sale.organisation_id)+'&sale_item_id=in.('+rows.map(x=>x.id).join(',')+')'):[];
+ const refundHeaders=await sbSelect_('sale_refunds','select=refund_number,amount,payment_method,created_at&organisation_id=eq.'+enc_(sale.organisation_id)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.desc');
+ const refundedByItem={};refundRows.forEach(x=>{refundedByItem[x.sale_item_id]=(refundedByItem[x.sale_item_id]||0)+Number(x.quantity||0);});
+ const rawStatus=String(sale.status||'COMPLETED').toUpperCase();
+ const status=rawStatus.indexOf('PARTIALLY_REFUNDED')>=0?'PARTIALLY_REFUNDED':(rawStatus.indexOf('REFUND')>=0?'REFUNDED':(rawStatus.indexOf('VOID')>=0?'VOIDED':'VALID'));
+ return {success:true,verified:true,status:status,statusLabel:status==='VALID'?'Genuine receipt':(status==='PARTIALLY_REFUNDED'?'Partially refunded':(status==='VOIDED'?'Voided receipt':'Refunded receipt')),businessName:org.organisation_name||'Business',receiptNumber:sale.receipt_number||'',createdAt:sale.created_at||'',total:Number(sale.total||0),currency:org.currency||'KES',paymentMethods:Array.isArray(sale.payments)?[...new Set(sale.payments.map(x=>cleanText_(x&&x.method,30)).filter(Boolean))]:[],items:rows.map(x=>{const refunded=Number(refundedByItem[x.id]||0),quantity=Number(x.quantity||0);return {name:x.product_name||'Item',unit:x.unit||'unit',quantity:quantity,refundedQuantity:refunded,remainingQuantity:Math.max(0,quantity-refunded),unitPrice:Number(x.unit_price||0),lineTotal:Number(x.line_total||0)};}),refunds:refundHeaders.map(x=>({number:x.refund_number||'',amount:Number(x.amount||0),method:x.payment_method||'',createdAt:x.created_at||''})),message:status==='VALID'?'This receipt matches the original sale recorded by this business.':(status==='PARTIALLY_REFUNDED'?'This receipt is genuine. Some items have been refunded.':(status==='VOIDED'?'This receipt is genuine but has been marked void.':'This receipt is genuine but has been marked refunded.'))};
 }
 
 async function api(sessionToken,action,payload){
@@ -408,7 +437,7 @@ async function bootstrap_(ctx){
 async function saveProduct_(ctx,d){
   requirePermission_(ctx,'manageInventory');
   const name=cleanText_(d.name,120),sku=cleanText_(d.sku||'',50).toUpperCase();
-  const qty=quantityNumber_(d.qty,'Stock quantity',0,100000000);
+  const qty=quantityNumber_(d.qty==null||d.qty===''?0:d.qty,'Stock quantity',0,100000000);
   const cost=moneyNumber_(d.cost,'Unit cost'),price=moneyNumber_(d.price,'Retail price');
   const wholesale=d.wholesalePrice==null||d.wholesalePrice===''?0:moneyNumber_(d.wholesalePrice,'Wholesale price');
   const reorder=quantityNumber_(d.reorderAt,'Reorder threshold',0,100000000);
@@ -803,7 +832,7 @@ async function calculateDailySummary_(orgId){return await sbRpc_('mf_daily_summa
 async function sendDigest_(ctx){requirePermission_(ctx,'sendDigest');const d=await calculateDailySummary_(ctx.orgId),email=ctx.org.owner_email;if(!email||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw new Error('A valid owner email is required for email digests.');await MailApp.sendEmail(email,ctx.org.organisation_name+' — Daily Finance Digest — '+d.date,['MUATHIME FINANCE — DAILY DIGEST','Organisation: '+ctx.org.organisation_name,'Date: '+d.date,'Sales: '+d.salesTotal,'Cash: '+d.cashSales,'M-Pesa: '+d.mpesaSales,'Expenses: '+d.expensesTotal,'Net: '+d.netTotal].join('\n'));return {success:true,sentTo:email};}
 
 /* Serialisation / field adapters */
-function publicOrg_(o){return {id:o.id,name:o.organisation_name,category:String(o.category||'business').toLowerCase()==='company'?'Company':'Business',currency:o.currency||'KES'};}
+function publicOrg_(o){return {id:o.id,name:o.organisation_name,category:'Business',currency:o.currency||'KES'};}
 function publicProduct_(p,allowCost){return {id:p.id,name:p.product_name,sku:p.sku||'',qty:Number(p.quantity||0),reorderAt:Number(p.reorder_level||0),cost:allowCost===false?0:Number(p.cost_price||0),price:Number(p.selling_price||0),wholesalePrice:Number(p.wholesale_price||0),category:p.category||'General',unit:p.unit||'unit'};}
 function publicCredit_(c){return {id:c.id,customerName:c.customer_name,ledgerType:c.ledger_type,phone:c.phone||'',creditLimit:Number(c.credit_limit||0),balance:Number(c.balance||0)};}
 function publicShift_(s){return {id:s.id,userName:'',openingCash:Number(s.opening_cash||0),cashSales:Number(s.cash_sales||0),cashExpenses:Number(s.cash_expenses||0),expectedCash:Number(s.expected_cash||0),status:s.status,openedAt:s.opened_at,closedAt:s.closed_at,countedCash:s.counted_cash,variance:s.variance};}
@@ -851,16 +880,10 @@ async function testSupabaseConnection(){const c=sbConfig_();await sbSelect_('org
 // CORS is not an authorization boundary; allowing HTTPS origins prevents GitHub Pages
 // custom-domain, preview, and origin variations from being reported as opaque fetch failures.
 function apiResponse(body,status,origin){
- const allowed=origin && (origin.startsWith("https://") || origin==="http://localhost:5173" || origin==="http://127.0.0.1:5500") ? origin : "*";
- return new Response(JSON.stringify(body),{status,headers:{
-  "Content-Type":"application/json",
-  "Cache-Control":"no-store",
-  "Access-Control-Allow-Origin":allowed,
-  "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
-  "Access-Control-Max-Age":"86400",
-  "Vary":"Origin"
- }});
+ const headers={"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Max-Age":"86400","Vary":"Origin"};
+ const allowedOrigins=new Set(["https://muathimeco.github.io","http://localhost:5173","http://127.0.0.1:5500"]);
+ if(origin&&allowedOrigins.has(origin))headers["Access-Control-Allow-Origin"]=origin;
+ return new Response(JSON.stringify(body),{status,headers:headers});
 }
 async function readJsonBody_(req,maxBytes){
  const declared=Number(req.headers.get("content-length")||0);
@@ -888,13 +911,15 @@ Deno.serve(async req=>{
  if(req.method!=="POST")return apiResponse({error:"Method not allowed."},405,origin);
  if(!APP_URL||!APP_KEY||!APP_PEPPER)return apiResponse({error:"Finance API is not configured. Add the missing Edge Function secrets shown by the health check."},503,origin);
  try{const body=await readJsonBody_(req,1048576);let result;
-  if(body.action==="registerOrganisation"){const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")||"unknown";result=await registerOrganisation(body.payload||{},clientIp);}
-  else if(body.action==="recoverCeoCode")result=await recoverCeoCode(body.payload||{});
-  else if(body.action==="requestCodeRecovery")result=await requestCodeRecovery_(body.payload||{});
-  else if(body.action==="verifyCodeRecovery")result=await verifyCodeRecovery_(body.payload||{});
-  else if(body.action==="pairCustomerDisplay")result=await pairCustomerDisplay_(body.payload||{},req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")||"unknown");
+  const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||"unknown";
+  if(body.action==="registerOrganisation")result=await registerOrganisation(body.payload||{},clientIp);
+  else if(body.action==="recoverCeoCode")result=await recoverCeoCode(body.payload||{},clientIp);
+  else if(body.action==="requestCodeRecovery")result=await requestCodeRecovery_(body.payload||{},clientIp);
+  else if(body.action==="verifyCodeRecovery")result=await verifyCodeRecovery_(body.payload||{},clientIp);
+  else if(body.action==="verifyPublicReceipt")result=await verifyPublicReceipt_(body.payload||{},clientIp);
+  else if(body.action==="pairCustomerDisplay")result=await pairCustomerDisplay_(body.payload||{},clientIp);
   else if(body.action==="readCustomerDisplay")result=await readCustomerDisplay_(body.payload||{});
-  else if(body.action==="loginWithCode"){const clientIp=req.headers.get("cf-connecting-ip")||req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")||"unknown";result=await loginWithCode(body.payload,clientIp);}
+  else if(body.action==="loginWithCode")result=await loginWithCode(body.payload,clientIp);
   else if(body.action==="api")result=await api(body.token,body.apiAction,body.payload||{});
   else return apiResponse({error:"Unknown API action."},400,origin);
   return apiResponse(result,200,origin);
