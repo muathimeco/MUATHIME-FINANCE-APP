@@ -45,3 +45,7 @@ jobs:
           grep -q 'queueOfflineAction("saveCreditAccount"' public/index.html
           ! grep -q 'storageSet("mf_saved_access_code"' public/index.html
           ! grep -q 'rememberedAccessCode' public/index.html
+          grep -q "case 'stocktake'" supabase/functions/muathime-api/index.ts
+          grep -q 'mf_stocktake_adjust' supabase/functions/muathime-api/index.ts
+          grep -q 'function recordStocktake' public/index.html
+          grep -q 'STK-' public/index.html
