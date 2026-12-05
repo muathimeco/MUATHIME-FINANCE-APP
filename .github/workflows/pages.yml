@@ -129,6 +129,15 @@ jobs:
               "const requestedStage=cleanText_(d.displayStage,20);",
               "BANK_TRANSFER",
               "PESALINK",
+              "country_code:countryCode",
+              "const allowedReceiveTypes=",
+              "MTN_UG",
+              "LUMICASH_BI",
+              "MGURUSH_SS",
+              "AFRIMONEY_CD",
+              "TELEBIRR_ET",
+              "VISA_CARD",
+              "slice(0,20)",
               "display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration}"
           ]
           api_missing = [item for item in api_required if item not in api]
@@ -210,7 +219,23 @@ jobs:
               "paymentPosterPreview",
               "paymentNumber_",
               "* required",
-              "paymentBusinessName"
+              "paymentBusinessName",
+              "paymentCountryCode",
+              "paymentCountries",
+              "providerRows",
+              "provider-logo",
+              "changePaymentCountry",
+              "MTN_UG",
+              "MIXX_TZ",
+              "HALOPESA_TZ",
+              "MOBICASH_RW",
+              "LUMICASH_BI",
+              "MGURUSH_SS",
+              "AFRIMONEY_CD",
+              "EVC_PLUS_SO",
+              "TELEBIRR_ET",
+              "VISA_CARD",
+              "MASTERCARD"
           ]
           payment_ui_missing = [item for item in payment_ui_required if item not in source]
           if payment_ui_missing:
