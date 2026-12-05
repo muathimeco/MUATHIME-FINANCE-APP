@@ -3564,6 +3564,8 @@ html[data-mf-theme="dark"] #authentication .muted {
       const amountText=formatMoney(saleTotal());
       const items=Array.isArray(state.saleItems)?state.saleItems:[];
       const rows=items.length?items.map(x=>'<div class="settings-device-row"><span>'+escapeHtml(x.name)+' × '+Number(x.qty)+'</span><strong>'+formatMoney(Number(x.price)*Number(x.qty))+'</strong></div>').join(""):'<p class="muted">Items added to the basket will appear here.</p>';
+      const prefs=readAppPreferences();
+      const celebration=state.customerDisplayCelebration||null;
       if(local){
         const displayTheme=prefs.customerDisplayTheme==="dark"?"dark":"light";
         if(celebration&&celebration.active){
@@ -3576,8 +3578,6 @@ html[data-mf-theme="dark"] #authentication .muted {
         if(local)local.classList.remove("hidden");
         return;
       }
-      const prefs=readAppPreferences();
-      const celebration=state.customerDisplayCelebration||null;
       const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:items.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments,receiveMethods:methods,theme:prefs.customerDisplayTheme||"light",celebration:celebration}).catch(function(){return null;});};
       const results=await Promise.all(ids.map(payloadFor));
       const remoteActive=results.some(x=>x&&x.success&&!x.closed);
