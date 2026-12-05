@@ -3228,6 +3228,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       supplierData: { suppliers: [], orders: [] },
       dailyClose: null,
       archivedReceipt: null,
+      receiptCheckResult: null,
       customerDisplayId: "",
       customerDisplayIds: [],
       customerDisplayLink: "",
@@ -3928,6 +3929,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       const links = [
         ["overview", "◫", "Overview", true],
         ["sale", "＋", "Sales", state.permissions.makeSales],
+        ["receiptChecker", "▥", "Receipt check", state.permissions.makeSales || state.permissions.viewSalesActivity],
         ["inventory", "▤", "Products & stock", state.permissions.manageInventory],
         ["expense", "−", "Expenses", state.permissions.manageExpenses],
         ["team", "♙", "Team", state.permissions.manageTeam],
@@ -4551,6 +4553,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       const renderers = {
         overview: renderOverview,
         sale: renderSale,
+        receiptChecker: renderReceiptChecker,
         expense: renderExpense,
         inventory: renderInventory,
         credits: renderCredits,
@@ -4933,8 +4936,10 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
     }
 
     async function processBarcodeValue(rawCode) {
-      const code = String(rawCode || "").trim().toLowerCase();
+      const code = String(rawCode || "").trim();
       if (!code) return;
+      if (state.currentPage === "receiptChecker") { await verifyReceiptCode(code); return; }
+      const productCode = code.toLowerCase();
       if (state.receiptOpen) { notify("Finish the current receipt before scanning another sale.", true); return; }
       if (!state.token || !state.permissions.makeSales) { notify("Your account does not have permission to make sales.", true); return; }
 
@@ -4944,7 +4949,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
       if (state.receiptOpen || state.saleSubmitting) return;
 
       const product = (state.products || []).find(function(p) {
-        return String(p.sku || "").trim().toLowerCase() === code;
+        return String(p.sku || "").trim().toLowerCase() === productCode;
       });
       if (!product) { notify("No product matches barcode / SKU: " + code, true); return; }
       if (Number(product.qty) < 1) { notify(product.name + " is out of stock.", true); return; }
@@ -5792,6 +5797,31 @@ function renderTeam() {
       });
     }
 
+
+    function renderReceiptChecker() {
+      const canScan=Boolean(state.permissions.makeSales||state.permissions.viewSalesActivity);
+      return heading("Receipt checker","Scan the barcode on a receipt to check it against the original business record.")+
+        '<section class="panel receipt-checker-panel"><div class="receipt-checker-intro"><div class="action-icon">▥</div><div><h3 style="margin:0 0 4px">Check a receipt</h3><div class="tiny">Use a regular USB or Bluetooth barcode scanner, your camera, or type the code.</div></div></div>'+
+        '<label for="receiptCheckCode">Receipt verification code</label><div class="receipt-checker-input"><input id="receiptCheckCode" autocomplete="off" placeholder="Scan or type the code printed on the receipt" onkeydown="if(event.key===&quot;Enter&quot;){event.preventDefault();verifyReceiptNow();}" '+(canScan?"":"disabled")+'><button class="btn" type="button" onclick="verifyReceiptNow()" '+(canScan?"":"disabled")+'>CHECK</button></div>'+
+        '<div class="receipt-checker-buttons"><button class="btn secondary" type="button" onclick="startCameraScanner(&quot;receipt&quot;)" '+(canScan?"":"disabled")+'>USE CAMERA</button><button class="btn secondary" type="button" onclick="clearReceiptChecker()">CLEAR</button></div>'+
+        '<div id="receiptCheckResult" aria-live="polite">'+renderReceiptCheckResult(state.receiptCheckResult)+'</div></section>';
+    }
+    function renderReceiptCheckResult(result) {
+      if(!result)return '<div class="receipt-check-empty"><span class="action-icon">✓</span><strong>Ready to check</strong><span class="tiny">A verified receipt will show the original sale details here.</span></div>';
+      if(!result.verified)return '<div class="receipt-check-result is-invalid"><strong>Receipt not verified</strong><span>'+escapeHtml(result.message||"No matching receipt was found.")+'</span></div>';
+      const rows=(result.items||[]).map(function(item){return '<div class="receipt-check-line"><span>'+escapeHtml(item.name)+' × '+Number(item.quantity||0)+'</span><strong>'+escapeHtml(formatReceiptMoney(item.lineTotal||0,result.currency))+'</strong></div>';}).join("");
+      const statusClass=result.status==="VALID"?"is-valid":"is-invalid";
+      return '<div class="receipt-check-result '+statusClass+'"><div class="receipt-check-status"><strong>'+escapeHtml(result.statusLabel||"Receipt found")+'</strong><span class="pill">'+escapeHtml(result.status||"CHECKED")+'</span></div><div class="receipt-check-meta"><span>Receipt</span><strong>'+escapeHtml(result.receiptNumber||"—")+'</strong><span>Date</span><strong>'+escapeHtml(result.createdAt?new Date(result.createdAt).toLocaleString():"—")+'</strong><span>Cashier</span><strong>'+escapeHtml(result.cashierName||"—")+'</strong></div><div class="receipt-check-lines">'+(rows||'<span class="tiny">No item details were returned.</span>')+'</div><div class="receipt-check-total"><span>Original total</span><strong>'+escapeHtml(formatReceiptMoney(result.total||0,result.currency))+'</strong></div><p class="tiny">'+escapeHtml(result.message||"The receipt matches the original business record.")+'</p></div>';
+    }
+    async function verifyReceiptNow(){const input=$("receiptCheckCode");if(input)await verifyReceiptCode(input.value);}
+    function clearReceiptChecker(){state.receiptCheckResult=null;const input=$("receiptCheckCode");if(input)input.value="";const box=$("receiptCheckResult");if(box)box.innerHTML=renderReceiptCheckResult(null);if(input)input.focus();}
+    async function verifyReceiptCode(rawCode){
+      const code=String(rawCode||"").trim();if(!code){notify("Scan or enter a receipt code first.",true);return;}
+      const box=$("receiptCheckResult");if(box)box.innerHTML='<div class="receipt-check-empty"><strong>Checking receipt…</strong><span class="tiny">Comparing the code with the original sale.</span></div>';
+      try{const result=await callServer("verifyReceipt",{code:code});state.receiptCheckResult=result;const target=$("receiptCheckResult");if(target)target.innerHTML=renderReceiptCheckResult(result);const input=$("receiptCheckCode");if(input){input.value=code;input.focus();}if(result.verified)notify(result.statusLabel||"Receipt verified.");else notify(result.message||"Receipt not verified.",true);}
+      catch(error){state.receiptCheckResult=null;const target=$("receiptCheckResult");if(target)target.innerHTML='<div class="receipt-check-result is-invalid"><strong>Could not check receipt</strong><span>'+escapeHtml(error.message||"Please try again.")+'</span></div>';notify(error.message||"Could not check receipt.",true);}
+    }
+
     function renderSalesActivity() {
       const rows = state.salesActivity || [];
       return heading("Sales activity", "Review sales recorded by your team. Transaction amounts and financial totals are restricted for this role.") +
@@ -6227,6 +6257,8 @@ async function receivePurchaseOrderUi(id){
       window.syncOfflineSales = syncOfflineSales;
       window.toggleNotifications = toggleNotifications;
       window.toggleTheme = toggleTheme;
+      window.verifyReceiptNow = verifyReceiptNow;
+      window.clearReceiptChecker = clearReceiptChecker;
       window.useGeneratedCode = useGeneratedCode;
       window.useRecoveredCeoCode = useRecoveredCeoCode;
       var login = document.getElementById("loginButton");
