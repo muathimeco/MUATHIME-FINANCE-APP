@@ -52,3 +52,11 @@ Email digests need the optional Resend secrets above. Do not treat a missing ema
 - `legacy/Code.gs` is retained as a reference and rollback aid; GitHub Pages no longer calls it.
 - `muathime-auth` is an older authentication bridge and is not called by the current frontend.
 - No database reset or deletion of existing business records is part of this migration.
+
+## Receipt verification
+
+New Muathime receipts include a short Code 128 barcode and a unique per-sale verification code. Staff with sales or sales-activity access can open **Receipt check** and scan the code using a USB/Bluetooth barcode scanner, the camera scanner, or manual entry. The API checks the code against the original sale within the signed-in organisation and returns the recorded items, cashier, timestamp, total and transaction status.
+
+Offline cash receipts carry a locally generated code marked **PENDING SYNC**. After the queued sale synchronises, the API stores the code and the receipt becomes verifiable. Receipts printed before this feature was deployed do not have a verification code.
+
+The code is stored on the sales row and protected by a per-organisation unique index. Receipt verification is authenticated and tenant-scoped; it does not expose the service key or allow one organisation to query another organisation's receipts.
