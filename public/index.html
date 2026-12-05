@@ -5,11 +5,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#171126">
-  <meta name="description" content="Muathime Finance is a modern business management and POS platform for sales, inventory, expenses, profit and loss, staff access and business reporting.">
+  <meta name="description" content="Muathime is a simple, secure business management and POS app for Kenyan shops, market traders and SMEs. Manage sales, stock, receipts, suppliers, expenses and staff.">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Muathime Finance — Business Management & POS">
-  <meta property="og:description" content="Manage sales, stock, expenses, staff and business performance with Muathime Finance.">
+  <meta property="og:description" content="A simple business POS and management app for Kenyan shops, market traders and SMEs.">
   <meta property="og:url" content="https://muathimeco.github.io/MUATHIME-FINANCE-APP/">
   <link rel="canonical" href="https://muathimeco.github.io/MUATHIME-FINANCE-APP/">
   <meta name="mobile-web-app-capable" content="yes">
@@ -3157,10 +3157,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         <div class="form-heading"><div class="eyebrow light-eyebrow">GET STARTED</div><h2>Create your<br>business workspace.</h2><p class="muted">Your organisation and CEO access codes are generated securely.</p></div>
         <label for="organisationName">ORGANISATION NAME</label>
         <input id="organisationName" placeholder="e.g. Muathime Holdings">
-        <div class="category-picker">
-          <button class="category selected" data-category="Business" type="button" onclick="chooseCategory('Business', this)"><strong>Business</strong><small>Independent business</small></button>
-          <button class="category" data-category="Company" type="button" onclick="chooseCategory('Company', this)"><strong>Company</strong><small>Registered company</small></button>
-        </div>
+        <div class="notice" style="margin:10px 0 14px">One unified business workspace for shops, market traders, SMEs and registered businesses. Your existing records stay attached to your account.</div>
         <label for="ceoName">CEO / FOUNDER FULL NAME</label>
         <input id="ceoName" placeholder="Your full name" autocomplete="name">
         <label for="currency">WORKSPACE CURRENCY</label>
@@ -3175,6 +3172,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   </div>
 </section>
 
+<section id="publicAbout" class="page-shell" aria-labelledby="publicAboutTitle" style="padding:26px 0 46px;max-width:960px"><div class="panel" style="padding:clamp(18px,4vw,34px)"><p class="tiny" style="font-weight:850;letter-spacing:.12em">BUILT FOR EVERYDAY BUSINESS</p><h2 id="publicAboutTitle">Run your business with clarity.</h2><p>Muathime is a business-integrated point-of-sale and operations workspace designed with Kenyan shops, market traders and growing small businesses in mind. It brings everyday sales, stock, receipts, suppliers, expenses and team access into one place.</p><div class="grid-two" style="margin-top:18px"><div><strong>Fast checkout</strong><p class="tiny">Find products, scan barcodes, record payments and issue a clear receipt.</p></div><div><strong>Stock control</strong><p class="tiny">Track quantities, receive stock, count shelves and spot low-stock items.</p></div><div><strong>Receipts customers can check</strong><p class="tiny">Each synced receipt can be checked using its QR code or barcode.</p></div><div><strong>Business oversight</strong><p class="tiny">Manage suppliers, expenses, staff permissions and business reports.</p></div></div><p class="tiny">Muathime operational receipts are not KRA eTIMS tax invoices. Businesses should continue using an applicable KRA-approved eTIMS solution.</p></div></section>
 <section id="application" class="hidden">
     <div class="page-shell">
       <header class="app-header">
@@ -3612,7 +3610,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         const result = await callPublic("registerOrganisation", {
           name: name,
           ceoName: ceoName,
-          category: state.selectedCategory,
+          category: "Business",
           currency: currency,
           ownerEmail: $("ownerEmail").value.trim()
         });
@@ -4735,11 +4733,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
     function renderOverview() {
       const stats = state.statistics || {};
-      const isCompany = state.organisation.category === "Company";
       const alerts = getStockAlerts();
       const canFinance = Boolean(state.permissions.viewFinance);
       const netResult = Number(stats.profit || 0);
-      const title = isCompany ? "Company control centre" : "Business control centre";
+      const title = "Business control centre";
       let output = receiptActionsHtml() + `<div class="welcome-strip"><div><div class="tiny">YOUR WORKSPACE · ${escapeHtml(state.organisation.name)}</div><h2>${title}</h2><div class="muted">Welcome, ${escapeHtml(state.user.name)}. Here is your operations snapshot.</div></div><div class="welcome-mark">◈</div></div>`;
       if (canFinance) {
         output += `<div class="metrics">
@@ -5469,117 +5466,37 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       return '<svg class="mf-code128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Receipt barcode" viewBox="0 0 '+modules+' '+barHeight+'" preserveAspectRatio="none" style="display:block;width:100%;height:46px;margin:6px auto"><rect width="100%" height="100%" fill="#fff"/><g fill="#111">'+bars+'</g></svg>';
     }
 
+    function receiptVerificationUrl(code) {
+      const url = new URL("./receipt.html", window.location.href);
+      url.searchParams.set("code", String(code || ""));
+      return url.toString();
+    }
+    function receiptQrDataUrl(code) {
+      if (!code || typeof QRCode === "undefined") return "";
+      try {
+        const holder = document.createElement("div");
+        new QRCode(holder, { text: receiptVerificationUrl(code), width: 128, height: 128, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+        const canvas = holder.querySelector("canvas");
+        if (canvas) return canvas.toDataURL("image/png");
+        const image = holder.querySelector("img");
+        return image ? image.src : "";
+      } catch (_) { return ""; }
+    }
     function buildReceiptHtml(r) {
-      const rows = (r.items || []).map(function(item){
-        return `<tr><td>${escapeHtml(item.name)}<small>${Number(item.qty)} ${escapeHtml(item.unit||"unit")} x ${escapeHtml(formatReceiptMoney(item.price,r.currency))}</small></td><td class="num">${escapeHtml(formatReceiptMoney(item.lineTotal,r.currency))}</td></tr>`;
-      }).join("");
-      const payments = (r.payments || []).map(function(p){return `<div class="line"><span>${escapeHtml(p.method)}</span><strong>${escapeHtml(formatReceiptMoney(p.amount,r.currency))}</strong></div>`;}).join("");
-      return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Receipt ${escapeHtml(r.number)}</title><style>
-        *{box-sizing:border-box}body{margin:0;padding:8px;color:#000;background:#fff;font:12px/1.3 Arial,sans-serif}.receipt{width:100%;max-width:300px;margin:0 auto}.center{text-align:center}.brand{font-size:15px;font-weight:700}.muted{font-size:10px}.rule{border:0;border-top:1px dashed #777;margin:7px 0}.line{display:flex;justify-content:space-between;gap:8px;margin:3px 0}table{width:100%;border-collapse:collapse}td{padding:4px 0;vertical-align:top;border-bottom:1px dotted #bbb}td:first-child{width:68%}td small{display:block;font-size:10px}.num{text-align:right;white-space:nowrap}.total{font-size:14px;font-weight:700;border-top:1px solid #000;padding-top:6px;margin-top:6px}.foot{margin-top:9px;font-size:10px;text-align:center}.actions{display:flex;gap:6px;justify-content:center;margin:0 auto 8px;max-width:300px}.actions button{padding:6px 9px;border:1px solid #000;background:#fff;color:#000;font-size:11px}.verify{text-align:center;margin:10px 0 4px;padding:7px 0;border-top:1px dashed #777;font-size:10px}.verify-code{font-size:8px;overflow-wrap:anywhere}@media print{@page{margin:3mm}body{padding:0}.actions{display:none}.receipt{max-width:72mm}}
-        
-    .team-member-actions{display:flex;gap:6px;flex-wrap:wrap}
-    .team-member-actions .btn{min-width:88px}
-    .brand-lockup{display:flex;align-items:center;gap:10px}
-    .brand-lockup img{width:42px;height:42px;object-fit:contain;border-radius:10px}
-    .brand-lockup .brand{letter-spacing:.08em}
-    @media(max-width:650px){.team-member-actions{display:grid;grid-template-columns:1fr 1fr}.team-member-actions .btn{min-width:0}}
-
-    /* Muathime visibility pass: clear, high-contrast action buttons */
-    .btn:not(.secondary):not(.danger) {
-      background: linear-gradient(135deg, #0f9f91 0%, #087f75 100%) !important;
-      color: #ffffff !important;
-      border: 1px solid rgba(255,255,255,.16) !important;
-      box-shadow: 0 5px 14px rgba(8,127,117,.28), inset 0 1px 0 rgba(255,255,255,.18) !important;
-      font-weight: 800 !important;
-    }
-    .btn:not(.secondary):not(.danger):hover {
-      background: linear-gradient(135deg, #0b887d 0%, #06665f 100%) !important;
-      box-shadow: 0 8px 20px rgba(8,127,117,.34) !important;
-      filter: none !important;
-    }
-    .btn.secondary {
-      background: #ffffff !important;
-      color: #155e59 !important;
-      border: 1.5px solid #0f9f91 !important;
-      font-weight: 750 !important;
-    }
-    .btn.secondary:hover {
-      background: #e8f8f5 !important;
-      border-color: #087f75 !important;
-    }
-    .btn.danger {
-      background: linear-gradient(135deg, #dc4545, #b91c1c) !important;
-      color: #ffffff !important;
-      border: 1px solid rgba(255,255,255,.14) !important;
-    }
-    .btn:focus-visible, .nav-button:focus-visible {
-      outline: 3px solid rgba(20,184,166,.55) !important;
-      outline-offset: 3px !important;
-    }
-
-
-
-    /* Simple-use pass: large touch targets, clear receipt status and less visual noise. */
-    input, select, textarea { min-height:48px; font-size:16px; }
-    .btn { min-height:50px; padding:13px 18px; border-radius:14px; }
-    .nav-button { min-height:50px; padding:12px 13px; font-size:13px; }
-    .action-tile { min-height:72px; padding:14px; font-size:14px; }
-    .receipt-checker-intro { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
-    .receipt-checker-input { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:9px; align-items:stretch; }
-    .receipt-checker-buttons { display:flex; gap:9px; flex-wrap:wrap; margin-top:10px; }
-    .receipt-check-empty { min-height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; color:var(--muted); border:1px dashed var(--border); border-radius:14px; margin-top:16px; padding:20px; }
-    .receipt-check-result { margin-top:16px; border:1px solid var(--border); border-radius:15px; padding:16px; display:grid; gap:12px; }
-    .receipt-check-result.is-valid { border-color:var(--success); background:color-mix(in srgb,var(--success) 7%,var(--surface)); }
-    .receipt-check-result.is-invalid { border-color:var(--danger); background:color-mix(in srgb,var(--danger) 7%,var(--surface)); }
-    .receipt-check-status,.receipt-check-line,.receipt-check-total { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-    .receipt-check-meta { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; font-size:13px; }
-    .receipt-check-lines { border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:8px 0; display:grid; gap:8px; }
-    .receipt-check-line { font-size:13px; }
-.receipt-check-total { font-size:16px; font-weight:900; }
-
-
-.mf-tutorial-card{max-width:760px;margin:0 auto;padding:clamp(16px,3vw,28px)}
-.mf-tutorial-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.mf-tutorial-top select{width:auto;min-width:130px}
-.mf-tutorial-progress{height:8px;border-radius:99px;background:var(--border);overflow:hidden;margin:18px 0 24px}
-.mf-tutorial-progress span{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .2s ease}
-.mf-tutorial-content{min-height:310px;display:flex;flex-direction:column;gap:14px}
-.mf-tutorial-number{font-size:42px;line-height:1;font-weight:900;opacity:.16}
-.mf-tutorial-content h2{margin:0;font-size:clamp(22px,4vw,30px)}
-.mf-tutorial-content p{font-size:17px;line-height:1.65;max-width:62ch}
-.mf-tutorial-where,.mf-tutorial-tip{display:grid;gap:5px;padding:13px 15px;border-radius:13px;background:var(--surface-2,var(--surface))}
-.mf-tutorial-tip{border-inline-start:4px solid var(--accent)}
-.mf-tutorial-controls{display:flex;justify-content:space-between;gap:10px;margin-top:22px}
-.mf-tutorial-controls .btn{min-width:120px}
-@media(max-width:600px){.mf-tutorial-controls .btn{flex:1}.mf-tutorial-content{min-height:0}.mf-tutorial-content p{font-size:16px}}
-.receipt-check-result.is-warning { border-color:var(--warning); background:color-mix(in srgb,var(--warning) 7%,var(--surface)); }
-    .receipt-refund-box { border-top:1px solid var(--border); padding-top:14px; display:grid; gap:10px; }
-    .receipt-refund-box h4 { margin:0; }
-    .receipt-refund-item { display:grid; grid-template-columns:auto minmax(0,1fr) 86px; align-items:center; gap:10px; border:1px solid var(--border); border-radius:12px; padding:10px; }
-    .receipt-refund-item input[type=number] { min-height:40px; width:86px; }
-    .receipt-refund-item small { display:block; }
-
-    @media(max-width:650px) { .receipt-checker-input { grid-template-columns:1fr; } .receipt-checker-input .btn { width:100%; } .receipt-checker-buttons .btn { flex:1; } .nav-button { min-height:58px; min-width:66px; font-size:11px; } .nav-button small { font-size:11px; } .action-tile { min-height:70px; font-size:13px; } }
-
-    @media(max-width:650px) {
-      .sidebar .nav-button[data-page="expense"],
-      .sidebar .nav-button[data-page="team"],
-      .sidebar .nav-button[data-page="credits"],
-      .sidebar .nav-button[data-page="salesActivity"],
-      .sidebar .nav-button[data-page="suppliers"],
-      .sidebar .nav-button[data-page="codes"],
-      .sidebar .nav-button[data-page="activity"],
-      .sidebar .nav-button[data-page="closing"] { display:none !important; }
-    }
-    /* All permitted sections remain directly visible in the existing navigation style. */
-</style></head><body><div class="actions"><button onclick="window.print()">Print</button><button onclick="downloadReceipt()">Save copy</button></div><main class="receipt"><div class="center"><div class="brand">${escapeHtml(r.organisation || "MUATHIME")}</div><div class="muted">SALES RECEIPT</div></div><hr class="rule"><div class="line"><span>Receipt</span><strong>${escapeHtml(r.number)}</strong></div><div class="line"><span>Date/time</span><span>${escapeHtml(r.dateText)}</span></div>${r.receiptVerificationCode?`<div class="verify"><strong>${r.syncStatus==="PENDING"?"PENDING SYNC — VERIFY AFTER SYNC":"MUATHIME RECEIPT CHECK"}</strong>${code128Svg(r.receiptVerificationCode,44)}<div class="verify-code">${escapeHtml(r.receiptVerificationCode)}</div><div class="muted">${r.syncStatus==="PENDING"?"This code becomes verifiable after synchronisation":"Scan to verify this original receipt"}</div></div>`:`<div class="verify"><strong>OFFLINE RECEIPT</strong><div class="muted">Verification code will be available after this sale synchronises.</div></div>`}${r.customer?'<div class="line"><span>Customer</span><span>'+escapeHtml(r.customer)+'</span></div>':''}${r.showCashier!==false&&r.cashier?'<div class="line"><span>Cashier</span><span>'+escapeHtml(r.cashier)+'</span></div>':''}<hr class="rule"><table><tbody>${rows}</tbody></table><div class="line total"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></div><hr class="rule">${payments}${r.mpesaCode?`<div class="line"><span>M-Pesa ref.</span><strong>${escapeHtml(r.mpesaCode)}</strong></div>`:""}${Number(r.changeDue)>0?`<div class="line"><span>Change</span><strong>${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</strong></div>`:""}${r.memo?`<p>Note: ${escapeHtml(r.memo)}</p>`:""}<div class="foot">Thank you.</div></main>\x3cscript>function downloadReceipt(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.documentElement.outerHTML],{type:'text/html'}));a.download='Muathime-Receipt-${escapeHtml(r.number).replace(/[^A-Za-z0-9_-]/g,'-')}.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}\x3c/script>
-</body></html>`;
+      const rows=(r.items||[]).map(function(item){return '<tr><td>'+escapeHtml(item.name)+'<small>'+Number(item.qty)+' '+escapeHtml(item.unit||"unit")+' × '+escapeHtml(formatReceiptMoney(item.price,r.currency))+'</small></td><td class="num">'+escapeHtml(formatReceiptMoney(item.lineTotal,r.currency))+'</td></tr>';}).join("");
+      const payments=(r.payments||[]).map(function(p){return '<div class="line"><span>'+escapeHtml(p.method)+'</span><strong>'+escapeHtml(formatReceiptMoney(p.amount,r.currency))+'</strong></div>';}).join("");
+      const code=r.receiptVerificationCode&&r.syncStatus!=="PENDING"?String(r.receiptVerificationCode):"",qr=code?receiptQrDataUrl(code):"";
+      const verify=code?'<div class="verify"><strong>RECEIPT CHECK</strong><div class="verify-top">'+(qr?'<div class="receipt-qr"><img src="'+qr+'" alt="Scan with a phone camera"></div>':'')+'<div class="verify-help">Scan the QR with a phone camera, or scan the barcode below with a reader.<small>'+escapeHtml(code)+'</small></div></div><div class="verify-bar">'+code128Svg(code,38)+'</div><div class="verify-code">'+escapeHtml(code)+'</div></div>':'<div class="verify"><strong>OFFLINE RECEIPT — PENDING SYNC</strong><div class="verify-help">Verification codes are added after this sale synchronises.</div></div>';
+      const customer=r.customer?'<div class="line"><span>Customer</span><span>'+escapeHtml(r.customer)+'</span></div>':"",cashier=r.showCashier!==false&&r.cashier?'<div class="line"><span>Cashier</span><span>'+escapeHtml(r.cashier)+'</span></div>':"",mpesa=r.mpesaCode?'<div class="line"><span>M-Pesa ref.</span><strong>'+escapeHtml(r.mpesaCode)+'</strong></div>':"",change=Number(r.changeDue)>0?'<div class="line"><span>Change</span><strong>'+escapeHtml(formatReceiptMoney(r.changeDue,r.currency))+'</strong></div>':"",memo=r.memo?'<p class="memo">Note: '+escapeHtml(r.memo)+'</p>':"";
+      return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Receipt '+escapeHtml(r.number)+'</title><style>*{box-sizing:border-box}body{margin:0;padding:2mm;color:#000;background:#fff;font:11px/1.28 Arial,sans-serif}.receipt{width:100%;max-width:58mm;margin:0 auto}.center{text-align:center}.brand{font-size:14px;font-weight:800}.muted{font-size:9px}.rule{border:0;border-top:1px dashed #777;margin:5px 0}.line{display:flex;justify-content:space-between;gap:6px;margin:2px 0}table{width:100%;border-collapse:collapse}td{padding:3px 0;vertical-align:top;border-bottom:1px dotted #bbb}td:first-child{width:68%}td small{display:block;font-size:9px}.num{text-align:right;white-space:nowrap}.total{font-size:13px;font-weight:800;border-top:1px solid #000;padding-top:5px;margin-top:5px}.foot{margin-top:7px;font-size:9px;text-align:center}.verify{text-align:center;margin:7px 0 3px;padding:6px 0;border-top:1px dashed #777;border-bottom:1px dashed #777;font-size:9px}.verify-top{display:flex;align-items:center;justify-content:center;gap:6px;margin:5px auto}.receipt-qr{width:20mm;height:20mm;flex:0 0 20mm;padding:2mm;background:#fff}.receipt-qr img{display:block;width:100%;height:100%;image-rendering:pixelated}.verify-help{flex:1;text-align:left;font-size:9px}.verify-help small{display:block;font-weight:800;overflow-wrap:anywhere;margin-top:3px}.verify-bar{width:100%;margin:3px auto 0}.verify-bar svg{height:8mm!important;margin:0 auto!important}.verify-code{font-size:8px;letter-spacing:.04em;overflow-wrap:anywhere}.memo{font-size:9px;margin:4px 0}@media print{@page{margin:2mm}body{padding:0}.actions{display:none}.receipt{max-width:58mm}}</style></head><body><div class="actions"><button onclick="window.print()">Print</button><button onclick="downloadReceipt()">Save copy</button></div><main class="receipt"><div class="center"><div class="brand">'+escapeHtml(r.organisation||"MUATHIME")+'</div><div class="muted">SALES RECEIPT</div></div><hr class="rule"><div class="line"><span>Receipt</span><strong>'+escapeHtml(r.number)+'</strong></div><div class="line"><span>Date/time</span><span>'+escapeHtml(r.dateText)+'</span></div>'+customer+cashier+'<hr class="rule"><table><tbody>'+rows+'</tbody></table><div class="line total"><span>TOTAL</span><span>'+escapeHtml(formatReceiptMoney(r.total,r.currency))+'</span></div><hr class="rule">'+payments+mpesa+change+memo+verify+'<div class="foot">Thank you.</div></main><script>function downloadReceipt(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([document.documentElement.outerHTML],{type:"text/html"}));a.download="Muathime-Receipt-'+String(r.number||"receipt").replace(/[^A-Za-z0-9_-]/g,"-")+'.html";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}</script></body></html>';
     }
 
     function receiptDecisionPreview(r) {
-      const rows = (r.items || []).map(function(item) { return `<tr><td>${escapeHtml(item.name)}<br><small>${Number(item.qty)} ${escapeHtml(item.unit||"unit")} x ${escapeHtml(formatReceiptMoney(item.price,r.currency))}</small></td><td style="text-align:right">${escapeHtml(formatReceiptMoney(item.lineTotal,r.currency))}</td></tr>`; }).join("");
-      const paymentRows = (r.payments || []).map(function(p) { return `<p style="display:flex;justify-content:space-between;gap:8px;margin:3px 0"><span>${escapeHtml(p.method)}</span><strong>${escapeHtml(formatReceiptMoney(p.amount,r.currency))}</strong></p>`; }).join("");
-      return `<div style="text-align:center;font-weight:700">${escapeHtml(r.organisation || "MUATHIME")}<br><small>SALES RECEIPT</small></div><hr style="border:0;border-top:1px dashed #777;margin:8px 0"><p>Receipt: <strong>${escapeHtml(r.number)}</strong><br>Date/time: ${escapeHtml(r.dateText)}</p>${r.receiptVerificationCode?`<div class="verify"><strong>${r.syncStatus==="PENDING"?"PENDING SYNC — VERIFY AFTER SYNC":"MUATHIME RECEIPT CHECK"}</strong>${code128Svg(r.receiptVerificationCode,38)}<small>${escapeHtml(r.receiptVerificationCode)}</small></div>`:`<p class="tiny">Offline receipt — verification will be available after synchronisation.</p>`}<p>${r.customer?'<br>Customer: '+escapeHtml(r.customer):''}${r.showCashier!==false&&r.cashier?'<br>Cashier: '+escapeHtml(r.cashier):''}</p><table style="width:100%;border-collapse:collapse"><tbody>${rows}</tbody></table><p style="display:flex;justify-content:space-between;font-size:16px;font-weight:700"><span>TOTAL</span><span>${escapeHtml(formatReceiptMoney(r.total,r.currency))}</span></p><hr style="border:0;border-top:1px dashed #777">${paymentRows}${r.mpesaCode?`<p>M-Pesa ref: ${escapeHtml(r.mpesaCode)}</p>`:""}${Number(r.changeDue)>0?`<p>Change: ${escapeHtml(formatReceiptMoney(r.changeDue,r.currency))}</p>`:""}<p style="text-align:center;font-size:11px">Thank you.</p>`;
+      const rows=(r.items||[]).map(function(item){return '<tr><td>'+escapeHtml(item.name)+'<br><small>'+Number(item.qty)+' '+escapeHtml(item.unit||"unit")+' × '+escapeHtml(formatReceiptMoney(item.price,r.currency))+'</small></td><td style="text-align:right">'+escapeHtml(formatReceiptMoney(item.lineTotal,r.currency))+'</td></tr>';}).join("");
+      const payments=(r.payments||[]).map(function(p){return '<p style="display:flex;justify-content:space-between;gap:8px;margin:3px 0"><span>'+escapeHtml(p.method)+'</span><strong>'+escapeHtml(formatReceiptMoney(p.amount,r.currency))+'</strong></p>';}).join("");
+      const code=r.receiptVerificationCode&&r.syncStatus!=="PENDING"?String(r.receiptVerificationCode):"",qr=code?receiptQrDataUrl(code):"";
+      const verify=code?'<div class="verify"><strong>RECEIPT CHECK</strong><div style="display:flex;align-items:center;gap:8px;margin:6px 0">'+(qr?'<div style="width:64px;height:64px;padding:8px;background:#fff;flex:0 0 64px"><img src="'+qr+'" alt="Receipt QR code" style="width:100%;height:100%;image-rendering:pixelated"></div>':'')+'<div style="font-size:11px;text-align:left">Scan with a phone camera to check this receipt.<small style="display:block;font-weight:800;margin-top:4px">'+escapeHtml(code)+'</small></div></div>'+code128Svg(code,34)+'<small>Barcode reader or camera scanner</small></div>':'<p class="tiny">Offline receipt — QR and barcode verification will be available after synchronisation.</p>';
+      return '<div style="text-align:center;font-weight:700">'+escapeHtml(r.organisation||"MUATHIME")+'<br><small>SALES RECEIPT</small></div><hr style="border:0;border-top:1px dashed #777;margin:8px 0"><p>Receipt: <strong>'+escapeHtml(r.number)+'</strong><br>Date/time: '+escapeHtml(r.dateText)+'</p>'+verify+'<p>'+(r.customer?'<br>Customer: '+escapeHtml(r.customer):'')+(r.showCashier!==false&&r.cashier?'<br>Cashier: '+escapeHtml(r.cashier):'')+'</p><table style="width:100%;border-collapse:collapse"><tbody>'+rows+'</tbody></table><p style="display:flex;justify-content:space-between;font-size:16px;font-weight:700"><span>TOTAL</span><span>'+escapeHtml(formatReceiptMoney(r.total,r.currency))+'</span></p><hr style="border:0;border-top:1px dashed #777">'+payments+(r.mpesaCode?'<p>M-Pesa ref: '+escapeHtml(r.mpesaCode)+'</p>':'')+(Number(r.changeDue)>0?'<p>Change: '+escapeHtml(formatReceiptMoney(r.changeDue,r.currency))+'</p>':'')+'<p style="text-align:center;font-size:11px">Thank you.</p>';
     }
 
     function showReceiptDecision() {
@@ -5752,7 +5669,7 @@ function renderInventory() {
           <div class="form-grid">
             <div class="span-two"><label>Product name</label><input id="productName"></div>
             <div><label>SKU / Barcode</label><div class="scan-row"><input id="productSku" placeholder="Enter or scan barcode"><button class="btn secondary" type="button" onclick="startCameraScanner('inventory')">Use camera</button></div></div>
-            <div><label>Stock quantity</label><input id="productQty" type="number" min="0" step="0.001" value="0"></div>
+            <div><label>Opening stock <span class="optional-label">OPTIONAL</span></label><input id="productQty" type="number" min="0" step="0.001" placeholder="Leave blank if not counted yet"></div>
             <div><label>Unit</label><input id="productUnit" list="productUnitOptions" maxlength="20" value="pcs" placeholder="pcs, kg, litre, metre"><datalist id="productUnitOptions"><option value="pcs"><option value="kg"><option value="g"><option value="litre"><option value="ml"><option value="metre"><option value="cm"><option value="pack"><option value="box"><option value="crate"><option value="dozen"><option value="bag"><option value="bottle"><option value="pair"><option value="service"></datalist></div>
             <div><label>Low-stock alert at</label><input id="productReorder" type="number" min="0" step="0.001" value="5"></div>
             <div><label>Unit cost</label><input id="productCost" type="number" min="0" step=".01" value="0"></div>
@@ -5861,7 +5778,7 @@ function renderInventory() {
         id: nameInput.dataset.productId || "",
         name: nameInput.value,
         sku: $("productSku").value,
-        qty: $("productQty").value,
+        qty: $("productQty").value.trim() || "0",
         unit: $("productUnit")?$("productUnit").value.trim():"pcs",
         reorderAt: $("productReorder").value,
         cost: $("productCost").value,
