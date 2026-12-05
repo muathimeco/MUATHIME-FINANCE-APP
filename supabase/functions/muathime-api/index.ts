@@ -298,7 +298,9 @@ async function api(sessionToken,action,payload){
 /* Owner-managed payment details. Provider secrets are deliberately not stored in this table. */
 async function getPaymentSettings_(ctx){
   const row=await sbOne_('organisation_payment_settings','select=*&organisation_id=eq.'+enc_(ctx.orgId));
+  const currencyCountry={KES:'KE',UGX:'UG',TZS:'TZ',RWF:'RW',BIF:'BI',SSP:'SS',CDF:'CD',SOS:'SO',ETB:'ET'};
   return {success:true,settings:row?{
+    countryCode:row.country_code||currencyCountry[ctx.org.currency]||'KE',
     businessName:row.business_name||'',
     paymentType:row.payment_type||'PAYBILL',
     paybillNumber:row.paybill_number||'',
@@ -311,6 +313,7 @@ async function getPaymentSettings_(ctx){
     payoutEnabled:Boolean(row.payout_enabled),
     payoutEnvironment:row.payout_environment||'sandbox'
   }:{
+    countryCode:currencyCountry[ctx.org.currency]||'KE',
     businessName:ctx.org.organisation_name||'',
     paymentType:'PAYBILL',paybillNumber:'',tillNumber:'',accountReference:'',
     customerInstructions:'',receiveEnabled:false,payoutShortcode:'',
@@ -321,33 +324,34 @@ async function savePaymentSettings_(ctx,d){
   if(ctx.role!=='CEO')throw new Error('Only the organisation owner can manage payment details.');
   d=d||{};
   const businessName=cleanText_(d.businessName,100);
+  const countryCode=cleanText_(d.countryCode,2).toUpperCase();
+  if(!['KE','UG','TZ','RW','BI','SS','CD','SO','ET'].includes(countryCode))throw new Error('Choose a supported business country.');
   const paymentType=cleanText_(d.paymentType,12).toUpperCase();
   const paybillNumber=cleanText_(d.paybillNumber,20).replace(/\s+/g,'');
   const tillNumber=cleanText_(d.tillNumber,20).replace(/\s+/g,'');
   const accountReference=cleanText_(d.accountReference,40);
   const customerInstructions=cleanText_(d.customerInstructions,250);
-  let receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,8):[];
+  let receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,20):[];
   if(!receiveMethods.length&&Boolean(d.receiveEnabled)){
     const legacyNumber=paymentType==='PAYBILL'?paybillNumber:tillNumber;
     if(legacyNumber)receiveMethods=[{type:paymentType,number:legacyNumber,accountReference:accountReference,instructions:customerInstructions}];
   }
-  const allowedReceiveTypes=['PAYBILL','TILL','POCHI','SEND_MONEY','MPESA_PERSONAL','AIRTEL_MONEY','BANK_TRANSFER','PESALINK'];
+  const allowedReceiveTypes=['PAYBILL','TILL','POCHI','SEND_MONEY','MPESA_PERSONAL','AIRTEL_MONEY','AIRTEL_KE','AIRTEL_UG','AIRTEL_TZ','AIRTEL_RW','MTN_UG','MTN_RW','MTN_SS','MPESA_TZ','MIXX_TZ','HALOPESA_TZ','TTCL_PESA','AZAM_PESA','TANQR','MOBICASH_RW','LUMICASH_BI','SASAI_BI','SAMA_BI','IFARANGA_BI','MGURUSH_SS','MPESA_CD','ORANGE_CD','AFRIMONEY_CD','EVC_PLUS_SO','EDAHAB_SO','SAHAL_SO','ZAAD_SO','PREMIER_SO','TELEBIRR_ET','MPESA_ET','KACHA_ET','YAYA_ET','BANK_TRANSFER','PESALINK','VISA_CARD','MASTERCARD'];
   receiveMethods=receiveMethods.map(function(m){
     const type=cleanText_(m&&m.type,20).toUpperCase();
     if(!allowedReceiveTypes.includes(type))throw new Error('Choose a supported customer payment method.');
-    const number=cleanText_(m.number,20).replace(type==='BANK_TRANSFER'||type==='PESALINK'?/[^A-Za-z0-9+\/-]/g:/[^0-9+]/g,'');
+    const number=cleanText_(m.number,30).replace(/[^A-Za-z0-9+\\/-]/g,'');
     const accountReference=cleanText_(m.accountReference,40);
     const recipientName=cleanText_(m.recipientName,100);
     const instructions=cleanText_(m.instructions,180);
     if(type==='PAYBILL'||type==='TILL'){
-      if(!/^\d{5,10}$/.test(number))throw new Error('Enter a valid 5–10 digit '+(type==='PAYBILL'?'Paybill':'Till')+' number.');
-    }else if(type==='BANK_TRANSFER'||type==='PESALINK'){
-      if(!/^[A-Za-z0-9+\/-]{5,30}$/.test(number))throw new Error('Enter a valid bank account or PesaLink destination.');
-    }else if(!/^\\+?\d{9,13}$/.test(number)){
-      const label=type==='POCHI'?'Pochi la Biashara':type==='AIRTEL_MONEY'?'Airtel Money':type==='MPESA_PERSONAL'?'M-Pesa personal number':'Send Money';
-      throw new Error('Enter a valid phone number for '+label+'.');
+      if(!/^\\d{5,10}$/.test(number))throw new Error('Enter a valid 5–10 digit '+(type==='PAYBILL'?'Paybill':'Till')+' number.');
+    }else if(['BANK_TRANSFER','PESALINK','TANQR','MGURUSH_SS','MOBICASH_RW','SASAI_BI','SAMA_BI','IFARANGA_BI','KACHA_ET','YAYA_ET','PREMIER_SO','VISA_CARD','MASTERCARD'].includes(type)){
+      if(!/^[A-Za-z0-9+\\/-]{3,30}$/.test(number))throw new Error('Enter a valid merchant or account reference.');
+    }else if(!/^\\+?\\d{9,15}$/.test(number)){
+      throw new Error('Enter a valid registered phone number for '+type+'.');
     }
-    return {type:type,number:number,accountReference:accountReference,recipientName:recipientName,instructions:instructions};
+    return {type:type,title:cleanText_(m.title,80),brand:cleanText_(m.brand,40),mark:cleanText_(m.mark,12),color:/^#[0-9a-fA-F]{6}$/.test(cleanText_(m.color,7))?cleanText_(m.color,7):'',countryCode:countryCode,number:number,accountReference:accountReference,recipientName:recipientName,instructions:instructions};
   });
   const receiveEnabled=receiveMethods.length>0;
   const payoutShortcode=cleanText_(d.payoutShortcode,20).replace(/\s+/g,'');
@@ -359,7 +363,7 @@ async function savePaymentSettings_(ctx,d){
   if(payoutShortcode&&!/^\d{5,10}$/.test(payoutShortcode))throw new Error('Payout shortcode must contain 5–10 digits.');
   if(!['sandbox','production'].includes(payoutEnvironment))throw new Error('Choose a valid M-Pesa environment.');
   const data={
-    organisation_id:ctx.orgId,business_name:businessName,payment_type:paymentType,
+    organisation_id:ctx.orgId,country_code:countryCode,business_name:businessName,payment_type:paymentType,
     paybill_number:paybillNumber,till_number:tillNumber,account_reference:accountReference,
     customer_instructions:customerInstructions,receive_enabled:receiveEnabled,
     receive_methods:receiveMethods,
@@ -370,7 +374,7 @@ async function savePaymentSettings_(ctx,d){
   if(existing)await sbPatch_('organisation_payment_settings','organisation_id=eq.'+enc_(ctx.orgId),data);
   else await sbInsert_('organisation_payment_settings',data);
   await auditInsert_(ctx.orgId,ctx.memberId,'PAYMENT_SETTINGS_UPDATED',{
-    paymentType:paymentType,receiveEnabled:receiveEnabled,
+    countryCode:countryCode,paymentType:paymentType,receiveEnabled:receiveEnabled,
     payoutShortcodeConfigured:Boolean(payoutShortcode),payoutEnabled:false
   });
   return {success:true,message:'Payment details saved. Receiving details are for customer instructions; automatic M-Pesa transfers are not connected yet.'};
