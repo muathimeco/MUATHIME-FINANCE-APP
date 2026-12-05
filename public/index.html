@@ -3810,7 +3810,8 @@ html[data-mf-theme="dark"] #authentication .muted {
       const local=$("localCustomerDisplay");
       const ids=Array.from(new Set([...(Array.isArray(state.customerDisplayIds)?state.customerDisplayIds:[]),state.customerDisplayId].filter(Boolean)));
       const amountText=formatMoney(saleTotal()),items=Array.isArray(state.saleItems)?state.saleItems:[],prefs=readAppPreferences();
-      const celebration=state.customerDisplayCelebration||null;\n      const paymentFailure=state.customerPaymentFailure&&state.customerPaymentFailure.active?state.customerPaymentFailure:null;
+      const celebration=state.customerDisplayCelebration||null;
+      const paymentFailure=state.customerPaymentFailure&&state.customerPaymentFailure.active?state.customerPaymentFailure:null;
       const signature=items.length?JSON.stringify(items.map(x=>({id:x.id||x.name,qty:Number(x.qty),price:Number(x.price)}))):"";
       if(celebration&&celebration.active){
         state.customerDisplayStage="thankyou";
