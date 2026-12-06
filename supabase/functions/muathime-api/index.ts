@@ -251,6 +251,7 @@ async function api(sessionToken,action,payload){
     case 'stocktake':return await stocktake_(ctx,payload);
     case 'stocktakeHistory':return await stocktakeHistory_(ctx);
     case 'saveProduct':return await saveProduct_(ctx,payload);
+    case 'updateProductDetails':return await updateProductDetails_(ctx,payload);
     case 'deleteProduct':return await deleteProduct_(ctx,payload);
     case 'sale':return await recordSale_(ctx,payload);
     case 'verifyReceipt':return await verifyReceipt_(ctx,payload);
@@ -451,10 +452,33 @@ async function stocktake_(ctx,d){
   requirePermission_(ctx,'manageInventory');
   const productId=uuidText_(d.productId,'product'),counted=quantityNumber_(d.countedQuantity,'Counted quantity',0,100000000);
   const reason=cleanText_(d.reason,80),note=cleanText_(d.note||'',180),clientTxId=cleanText_(d.clientTxId,100);
+  const expected=d.expectedQuantity===undefined||d.expectedQuantity===null?null:quantityNumber_(d.expectedQuantity,'Expected quantity',0,100000000);
   if(!productId||!reason||!clientTxId)throw new Error('Choose a product, a reason and submit the count again.');
-  const saved=await sbRpc_('mf_stocktake_adjust',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_product_id:productId,p_counted_quantity:counted,p_reason:reason,p_note:note,p_client_tx_id:clientTxId});
+  const saved=await sbRpc_('mf_stocktake_adjust',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_product_id:productId,p_counted_quantity:counted,p_reason:reason,p_note:note,p_client_tx_id:clientTxId,p_expected_quantity:expected});
   const products=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
   return Object.assign({},saved||{},{success:true,products:products,history:await stocktakeHistory_(ctx)});
+}
+async function updateProductDetails_(ctx,d){
+  requirePermission_(ctx,'manageInventory');
+  const id=uuidText_(d.id,'product');
+  const name=cleanText_(d.name,120),sku=cleanText_(d.sku||'',60),unit=cleanText_(d.unit||'unit',20)||'unit';
+  if(!name)throw new Error('Product name is required.');
+  const reorder=quantityNumber_(d.reorderAt||0,'Reorder level',0,100000000);
+  const cost=moneyNumber_(d.cost||0,'Cost price'),price=moneyNumber_(d.price||0,'Selling price'),wholesale=moneyNumber_(d.wholesalePrice||0,'Wholesale price');
+  const existing=await sbOne_('products','select=id,product_name,sku,unit,reorder_level,cost_price,selling_price,wholesale_price&organisation_id=eq.'+enc_(ctx.orgId)+'&id=eq.'+enc_(id)+'&status=eq.ACTIVE');
+  if(!existing)throw new Error('Product not found in this organisation.');
+  const same=existing.product_name===name&&(existing.sku||'')===sku&&(existing.unit||'unit')===unit&&Number(existing.reorder_level||0)===reorder&&Number(existing.cost_price||0)===cost&&Number(existing.selling_price||0)===price&&Number(existing.wholesale_price||0)===wholesale;
+  if(!same){
+    const expected=d.expected||null;
+    if(expected){
+      const unchanged=(existing.product_name||'')===String(expected.name||'')&&(existing.sku||'')===String(expected.sku||'')&&(existing.unit||'unit')===String(expected.unit||'unit')&&Number(existing.reorder_level||0)===Number(expected.reorderAt||0)&&Number(existing.cost_price||0)===Number(expected.cost||0)&&Number(existing.selling_price||0)===Number(expected.price||0)&&Number(existing.wholesale_price||0)===Number(expected.wholesalePrice||0);
+      if(!unchanged)throw new Error('Product details changed on another device. Refresh the product before applying your offline edit.');
+    }
+    await sbPatch_('products','id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId),{product_name:name,sku:sku,unit:unit,reorder_level:reorder,cost_price:cost,selling_price:price,wholesale_price:wholesale,updated_by:ctx.memberId,updated_at:nowIso_()});
+    await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_DETAILS_UPDATED',{productId:id,name:name});
+  }
+  const products=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
+  return {success:true,duplicate:same,products:products};
 }
 async function deleteProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const id=uuidText_(d.id,'product'),p=await sbOne_('products','select=*&id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId));if(!p)throw new Error('Product not found.');await sbPatch_('products','id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId),{status:'ARCHIVED',updated_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_ARCHIVED',{productId:id,name:p.product_name});return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};}
 
@@ -625,14 +649,18 @@ async function recordExpense_(ctx,d){
 async function openShift_(ctx,d){
   requirePermission_(ctx,'manageShifts');
   const opening=moneyNumber_(d.openingCash||0,'Opening cash');
-  const result=await sbRpc_('mf_open_shift',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_opening_cash:opening});
-  return {success:true,activeShift:publicShift_(result.shift)};
+  const clientTxId=cleanText_(d.clientTxId||'',100);
+  if(!clientTxId)throw new Error('A unique shift request reference is required.');
+  const result=await sbRpc_('mf_open_shift',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_opening_cash:opening,p_client_tx_id:clientTxId});
+  return {success:true,duplicate:Boolean(result&&result.duplicate),activeShift:publicShift_(result.shift)};
 }
 async function closeShift_(ctx,d){
   requirePermission_(ctx,'manageShifts');
   const counted=moneyNumber_(d.countedCash,'Counted cash');
-  const result=await sbRpc_('mf_close_shift',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_counted_cash:counted});
-  return {success:true,activeShift:null,closedSummary:publicShift_(result.shift)};
+  const clientTxId=cleanText_(d.clientTxId||'',100);
+  if(!clientTxId)throw new Error('A unique shift closing reference is required.');
+  const result=await sbRpc_('mf_close_shift',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_counted_cash:counted,p_client_tx_id:clientTxId});
+  return {success:true,duplicate:Boolean(result&&result.duplicate),activeShift:null,closedSummary:publicShift_(result.shift)};
 }
 
 /* Team */
@@ -738,8 +766,13 @@ async function listSuppliers_(ctx){
 async function saveSupplier_(ctx,d){
   requirePermission_(ctx,'manageInventory');
   const name=cleanText_(d.name,120);if(!name)throw new Error('Supplier name is required.');
-  const row={organisation_id:ctx.orgId,supplier_name:name,phone:cleanText_(d.phone||'',30),email:cleanText_(d.email||'',150),notes:cleanText_(d.notes||'',300),status:'ACTIVE',created_by:ctx.memberId,updated_at:nowIso_()};
-  const saved=(await sbInsert_('suppliers',row))[0];await auditInsert_(ctx.orgId,ctx.memberId,'SUPPLIER_CREATED',{supplierId:saved.id,name:name});return await listSuppliers_(ctx);
+  const id=uuidText_(d.clientSupplierId||d.id,'supplier');
+  const existing=await sbOne_('suppliers','select=id&organisation_id=eq.'+enc_(ctx.orgId)+'&id=eq.'+enc_(id));
+  if(existing)return await listSuppliers_(ctx);
+  const row={id:id,organisation_id:ctx.orgId,supplier_name:name,phone:cleanText_(d.phone||'',30),email:cleanText_(d.email||'',150),notes:cleanText_(d.notes||'',300),status:'ACTIVE',created_by:ctx.memberId,updated_at:nowIso_()};
+  const saved=(await sbInsert_('suppliers',row))[0];
+  await auditInsert_(ctx.orgId,ctx.memberId,'SUPPLIER_CREATED',{supplierId:saved.id,name:name});
+  return await listSuppliers_(ctx);
 }
 async function createPurchaseOrder_(ctx,d){
   requirePermission_(ctx,'manageInventory');
@@ -773,10 +806,10 @@ async function recordSupplierPayment_(ctx,d){
 async function receivePurchaseOrder_(ctx,d){
   requirePermission_(ctx,'manageInventory');
   const orderId=uuidText_(d.orderId,'purchase order');
-  await sbRpc_('mf_receive_purchase_order',{
+  const received=await sbRpc_('mf_receive_purchase_order',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_order_id:orderId
   });
-  return {success:true,...(await listSuppliers_(ctx)),products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
+  return {success:true,duplicate:Boolean(received&&received.duplicate),...(await listSuppliers_(ctx)),products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
 }
 
 /* Daily cash close summary. Shift cash counting remains per employee. */
