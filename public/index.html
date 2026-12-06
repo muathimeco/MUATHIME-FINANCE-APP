@@ -3423,7 +3423,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     function renderOfflineStatus() {
       const main=$("mainContent"); if(!main)return;
       let banner=main.querySelector(".offline-mode-banner");
-      if(state.offlineMode&&!banner) main.insertAdjacentHTML("afterbegin",'<div class="offline-mode-banner" role="status"><strong>Offline mode</strong><span>Last saved information only is available. Cash sales can be queued; live payments and other server actions need internet.</span></div>');
+      if(state.offlineMode&&!banner) main.insertAdjacentHTML("afterbegin",'<div class="offline-mode-banner" role="status"><strong>Offline mode</strong><span>Cached workspace data is available. Cash sales, stocktakes, expenses, credit records and supplier records can be queued; live payment checks and team administration need internet.</span></div>');
       else if(!state.offlineMode&&banner)banner.remove();
       const old=main.querySelector(".mf-offline-queue-banner");if(old)old.remove();
       const orgId=state.organisation&&(state.organisation.id||state.organisation.organisationId),memberId=state.user&&state.user.id;
@@ -3798,9 +3798,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if (state.token && !state.offlineMode) {
         state.offlineMode = true;
         renderOfflineStatus();
-        notify("Internet connection lost. Your saved dashboard remains available; cash sales can be queued offline.", true);
+        notify("Internet connection lost. Your cached workspace remains available; eligible transactions can be saved locally.", true);
       }
     });
+    window.addEventListener("focus",function(){
+      if(state.token&&navigator.onLine&&!state.offlineMode){syncOfflineActions();renderOfflineStatus();}
+    });
+    document.addEventListener("visibilitychange",function(){
+      if(document.visibilityState==="visible"&&state.token&&navigator.onLine&&!state.offlineMode){syncOfflineActions();renderOfflineStatus();}
+    });
+    try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});}catch(_){}
     async function signIn() {
       const code = $("loginCode").value.replace(/\s+/g, "").toUpperCase();
       const button = $("loginPane").querySelector("button.btn.full");
@@ -4646,7 +4653,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       try {
         if (!main) throw new Error("The dashboard container #mainContent is missing from index.html.");
         main.classList.remove("is-entering");
-        main.innerHTML = (state.offlineMode ? '<div class="offline-mode-banner" role="status"><strong>Offline mode</strong><span>Last saved information only · changes are paused until internet returns</span></div>' : "") + renderer();
+        main.innerHTML = (state.offlineMode ? '<div class="offline-mode-banner" role="status"><strong>Offline mode</strong><span>Cached workspace data · eligible changes save locally and sync when internet returns</span></div>' : "") + renderer();
         saveOfflineSnapshot();
         requestAnimationFrame(function () { main.classList.add("is-entering"); });
       } catch (error) {
@@ -6423,8 +6430,14 @@ async function receivePurchaseOrderUi(id){
     async function downloadWorkspaceBackup() {
       let objectUrl = "";
       try {
-        notify("Preparing your secure workspace backup…");
-        const response = await callServer("exportBackup");
+        let response;
+        if(state.offlineMode||!navigator.onLine){
+          const pendingActions=await readAllOfflineActions(),pendingSales=await readAllOfflineSalesQueue();
+          response={backupType:"LOCAL_OFFLINE_SNAPSHOT",createdAt:new Date().toISOString(),workspace:buildOfflineSnapshot(),pendingActions:pendingActions,pendingSales:pendingSales,notice:"This is a local device backup. It is not a server-confirmed or cloud backup."};
+        }else{
+          notify("Preparing your secure workspace backup…");
+          response=await callServer("exportBackup");
+        }
         // The API may return an empty or partial response during a network or
         // permission failure. Never pass an undefined value into the download flow.
         if (!response || typeof response !== "object" || Array.isArray(response)) {
@@ -6448,7 +6461,7 @@ async function receivePurchaseOrderUi(id){
         document.body.appendChild(link);
         link.click();
         link.remove();
-        notify("Backup downloaded. Store a copy somewhere secure.");
+        notify(state.offlineMode||!navigator.onLine?"Local offline backup downloaded. It includes pending items and is not a cloud backup.":"Backup downloaded. Store a copy somewhere secure.");
       } catch (error) {
         notify(error && error.message ? error.message : "Backup could not be created.", true);
       } finally {
