@@ -3400,6 +3400,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       state.user=snapshot.user;state.organisation=snapshot.organisation;state.statistics=snapshot.statistics||{};state.dailySummary=snapshot.dailySummary||null;
       state.products=Array.isArray(snapshot.products)?snapshot.products:[];state.credits=Array.isArray(snapshot.credits)?snapshot.credits:[];state.permissions=snapshot.permissions||{};state.promotionSettings=snapshot.promotionSettings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0};state.paymentSettings=snapshot.paymentSettings||null;state.activeShift=snapshot.activeShift||null;state.batches=Array.isArray(snapshot.batches)?snapshot.batches:[];state.stocktakeHistory=Array.isArray(snapshot.stocktakeHistory)?snapshot.stocktakeHistory:[];state.supplierData=snapshot.supplierData||null;state.dailyClose=snapshot.dailyClose||null;state.members=Array.isArray(snapshot.members)?snapshot.members:[];state.audit=snapshot.audit||null;state.myActivity=snapshot.myActivity||null;state.salesActivity=snapshot.salesActivity||null;state.myCodes=snapshot.myCodes||null;state.pairedDevices=Array.isArray(snapshot.pairedDevices)?snapshot.pairedDevices:[];
       state.offlineMode=true;state.currentPage="overview";
+      try{await readAllOfflineActions();await readAllOfflineSalesQueue();}catch(_){}
       $("authentication").classList.add("hidden");$("application").classList.remove("hidden");
       $("organisationLabel").textContent=state.organisation.name+" · "+state.organisation.category+" · OFFLINE VIEW";
       buildNavigation();renderPage();refreshStockBadge();refreshNotificationBadge();renderOfflineStatus();hideStartupScreen();
@@ -6397,8 +6398,13 @@ function renderTutorial(){
         const supplierPaymentPayload={supplierId:supplierId,amount:amount,method:method,note:note,clientTxId:state.supplierPaymentAttempt.clientTxId};
         if(state.offlineMode||!navigator.onLine){
           await queueOfflineAction("recordSupplierPayment",supplierPaymentPayload,supplierPaymentPayload.clientTxId);
-          state.supplierPaymentAttempt=null;saveOfflineSnapshot();
-          notify("Supplier payment record saved locally and queued. It is not yet in the online accounts.",true);
+          const supplierData=state.supplierData||{suppliers:[],orders:[],supplierPayments:[]};
+          const suppliers=(supplierData.suppliers||[]).map(s=>s.id===supplierId?Object.assign({},s,{balanceDue:Math.max(0,Number(s.balanceDue||0)-amount)}):s);
+          const payments=(supplierData.supplierPayments||[]).slice();
+          payments.unshift({id:"LOCAL-"+supplierPaymentPayload.clientTxId,supplierId:supplierId,supplierName:(suppliers.find(s=>s.id===supplierId)||{}).name||"Supplier",amount:amount,method:method,note:note,at:new Date().toISOString(),actorName:state.user.name||"Team member",syncStatus:"PENDING"});
+          state.supplierData=Object.assign({},supplierData,{suppliers:suppliers,supplierPayments:payments});
+          state.supplierPaymentAttempt=null;saveOfflineSnapshot();renderPage();
+          notify("Supplier payment record saved locally. The balance is provisional until sync.",true);
           return;
         }
         const result=await callServer("recordSupplierPayment",supplierPaymentPayload);
