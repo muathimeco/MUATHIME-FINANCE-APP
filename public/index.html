@@ -3918,94 +3918,69 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
 
     async function navigate(page) {
-      if (state.offlineMode && ["team","codes","activity","salesActivity","audit","closing","suppliers","inventory","credits"].includes(page)) {
-        // These screens render the most recently cached data. No server calls are made offline.
-      }
       if (state.cameraStream && page !== state.currentPage) stopCameraScanner();
       if (state.receiptOpen) { notify("Choose PRINT, SAVE RECEIPT or DISCARD before continuing.", true); return; }
       state.currentPage = page;
       buildNavigation();
 
-      if (page === "credits") {\n        if (!state.offlineMode) {
-        try {
-          state.credits = await callServer("credits");
-        } catch (error) {
-          notify(error.message, true);
-          return;
+      // In offline mode, render the last locally saved copy. Never fire network reads.
+      if (!state.offlineMode) {
+        if (page === "credits") {
+          try { state.credits = await callServer("credits"); }
+          catch (error) { notify(error.message, true); return; }
         }
-      }
-
-        }\n\n      if (page === "team") {\n        if (!state.offlineMode) {
-        try {
-          state.members = await callServer("members");
-        } catch (error) {
-          notify(error.message, true);
-          return;
+        if (page === "team") {
+          try { state.members = await callServer("members"); }
+          catch (error) { notify(error.message, true); return; }
         }
-      }
-
-        }\n\n      if (page === "inventory") {\n        if (!state.offlineMode) {
-        try {
-          const results = await Promise.all([callServer("batches"), callServer("stocktakeHistory")]);
-          state.batches = Array.isArray(results[0]) ? results[0] : [];
-          state.stocktakeHistory = Array.isArray(results[1]) ? results[1] : [];
-        } catch (error) { notify(error.message, true); }
-      }
-
-        }\n\n      if (page === "suppliers") {\n        if (!state.offlineMode) {
-        try {
-          state.supplierData = await callServer("suppliers");
-          state.batches = await callServer("batches");
-        } catch (error) { notify(error.message, true); return; }
-      }
-
-        }\n\n      if (page === "closing") {\n        if (!state.offlineMode) {
-        try { state.dailyClose = await callServer("dailyCloseSummary"); }
-        catch (error) { notify(error.message, true); return; }
-      }
-
-        }\n\n      if (page === "overview" || page === "settings") {
-        try { await loadPairedDevices(false); }
-        catch (error) { state.pairedDevices=[]; notify(error.message,true); }
-        if(state.user){
-          try { const payment=await callServer("getPaymentSettings"); state.paymentSettings=payment.settings||{}; }
-          catch(error){ state.paymentSettings={}; notify(error.message,true); }
+        if (page === "inventory") {
+          try {
+            const results = await Promise.all([callServer("batches"), callServer("stocktakeHistory")]);
+            state.batches = Array.isArray(results[0]) ? results[0] : [];
+            state.stocktakeHistory = Array.isArray(results[1]) ? results[1] : [];
+          } catch (error) { notify(error.message, true); }
         }
-      }
-      if(page==="sale"){
-        try{await loadPairedDevices(false);}catch(_){}
-        if(!state.paymentSettings&&state.user){
-          try{const payment=await callServer("getPaymentSettings");state.paymentSettings=payment.settings||{};}
-          catch(error){state.paymentSettings={};}
+        if (page === "suppliers") {
+          try {
+            state.supplierData = await callServer("suppliers");
+            state.batches = await callServer("batches");
+          } catch (error) { notify(error.message, true); return; }
         }
-      }
-
-      if((page==="settings"||page==="sale")&&state.user&&!state.offlineMode){
-        try{const previousVersion=Number(state.promotionSettings&&state.promotionSettings.version||0),promotion=await callServer("getPromotionSettings");state.promotionSettings=promotion.settings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0};if(previousVersion!==Number(state.promotionSettings.version||0))repriceCurrentSaleBasket();saveOfflineSnapshot();}
-        catch(error){if(!state.promotionSettings)state.promotionSettings={enabled:false,discountType:"PERCENT",discountValue:0,version:0};notify(error.message||"Promotion settings could not be loaded.",true);}
-      }
-
-      if (page === "codes") {
-        try { state.myCodes = await callServer("myCodes"); }
-        catch (error) { notify(error.message, true); return; }
-      }
-
-      if (page === "activity") {
-        try { state.myActivity = await callServer("myActivity"); }
-        catch (error) { notify(error.message, true); return; }
-      }
-
-      if (page === "salesActivity") {
-        try { state.salesActivity = await callServer("salesActivity"); }
-        catch (error) { notify(error.message, true); return; }
-      }
-
-      if (page === "audit") {
-        try {
-          state.audit = await callServer("audit");
-        } catch (error) {
-          notify(error.message, true);
-          return;
+        if (page === "closing") {
+          try { state.dailyClose = await callServer("dailyCloseSummary"); }
+          catch (error) { notify(error.message, true); return; }
+        }
+        if (page === "overview" || page === "settings" || page === "sale") {
+          try { await loadPairedDevices(false); }
+          catch (_) { state.pairedDevices = []; }
+          if (state.user && (page !== "sale" || !state.paymentSettings)) {
+            try { const payment = await callServer("getPaymentSettings"); state.paymentSettings = payment.settings || {}; }
+            catch (error) { notify(error.message, true); }
+          }
+        }
+        if ((page === "settings" || page === "sale") && state.user) {
+          try {
+            const previousVersion = Number(state.promotionSettings && state.promotionSettings.version || 0);
+            const promotion = await callServer("getPromotionSettings");
+            state.promotionSettings = promotion.settings || {enabled:false,discountType:"PERCENT",discountValue:0,version:0};
+            if (previousVersion !== Number(state.promotionSettings.version || 0)) repriceCurrentSaleBasket();
+          } catch (error) { notify(error.message || "Promotion settings could not be loaded.", true); }
+        }
+        if (page === "codes") {
+          try { state.myCodes = await callServer("myCodes"); }
+          catch (error) { notify(error.message, true); return; }
+        }
+        if (page === "activity") {
+          try { state.myActivity = await callServer("myActivity"); }
+          catch (error) { notify(error.message, true); return; }
+        }
+        if (page === "salesActivity") {
+          try { state.salesActivity = await callServer("salesActivity"); }
+          catch (error) { notify(error.message, true); return; }
+        }
+        if (page === "audit") {
+          try { state.audit = await callServer("audit"); }
+          catch (error) { notify(error.message, true); return; }
         }
       }
 
