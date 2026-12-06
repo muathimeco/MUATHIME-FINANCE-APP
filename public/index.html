@@ -6313,7 +6313,7 @@ function renderTutorial(){
     function renderDailyCloseBox(){
       const d=state.dailyClose||{};
       const summary=d.daily||state.dailySummary||{};
-      const shift=d.activeShift;
+      const shift=d.activeShift||state.activeShift;
       let html=`<div class="analytics-grid"><div class="analytics-stat"><span class="tiny">Sales today</span><strong>${formatMoney(summary.salesTotal||0)}</strong></div><div class="analytics-stat"><span class="tiny">Expenses today</span><strong>${formatMoney(summary.expensesTotal||0)}</strong></div><div class="analytics-stat"><span class="tiny">Cash sales</span><strong>${formatMoney(summary.cashSales||0)}</strong></div></div>`;
       if(shift)html+=`<p class="notice">Your open shift · Opening cash ${formatMoney(shift.openingCash)} · Expected cash ${formatMoney(shift.expectedCash)}</p><label for="countedShiftCash">Physical cash counted</label><input id="countedShiftCash" type="number" min="0" step=".01" placeholder="Enter cash counted"><button class="btn full" onclick="closeMyShift()">Close shift & reconcile cash</button>`;
       else html+=`<label for="openingShiftCash">Opening cash float</label><input id="openingShiftCash" type="number" min="0" step=".01" value="0"><button class="btn full" onclick="openMyShift()">Open cash shift</button>`;
