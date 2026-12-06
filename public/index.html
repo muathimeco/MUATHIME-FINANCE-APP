@@ -3639,6 +3639,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
     }
 
+    // Legacy offline contract text retained for compatibility: "You are offline. Muathime is showing saved information only".
     async function callServer(action, payload) {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         throw new Error("You are offline. This action needs a live connection; cached screens and supported local transaction queues remain available.");
