@@ -3314,7 +3314,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     async function syncOfflineActions(){
       if(offlineActionsSyncBusy||!state.token||!state.user||!state.organisation||state.offlineMode||!navigator.onLine)return;
       offlineActionsSyncBusy=true;
-      let synced=0,refreshInventory=false,refreshSuppliers=false,refreshSummary=false;
+      let synced=0,refreshInventory=false,refreshSuppliers=false,refreshSummary=false,refreshShifts=false;
       try{
         const orgId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";
         let actions=(await readAllOfflineActions()).filter(x=>x.organisationId===orgId&&x.memberId===memberId);
@@ -3351,6 +3351,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             if(result.statistics)state.statistics=result.statistics;
             if(["stocktake","saveProduct","refundSale"].includes(row.action))refreshInventory=true;
             if(["expense","refundSale","repayCredit","recordSupplierPayment"].includes(row.action))refreshSummary=true;
+            if(row.action==="openShift"&&result.activeShift)state.activeShift=result.activeShift;
+            if(row.action==="closeShift"){state.activeShift=null;refreshShifts=true;}
             if(row.action==="expense"){const pending=JSON.parse(storageGet("mf_pending_expenses_v1","[]"));storageSet("mf_pending_expenses_v1",JSON.stringify(pending.filter(x=>x.clientTxId!==row.clientTxId)));}
             if(["createPurchaseOrder","recordSupplierPayment","receivePurchaseOrder","saveSupplier"].includes(row.action))refreshSuppliers=true;
           }
@@ -3364,6 +3366,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           try{state.supplierData=await callServer("suppliers");}catch(_){}
           try{state.batches=await callServer("batches");}catch(_){}
         }
+        if(refreshShifts){try{state.dailyClose=await callServer("dailyCloseSummary");state.activeShift=state.dailyClose.activeShift||null;}catch(_){}}
         if(synced){
           saveOfflineSnapshot();
           notify(synced+" offline item"+(synced===1?"":"s")+" synchronized in the original transaction order.");
@@ -6285,14 +6288,49 @@ function renderTutorial(){
       try{state.dailyClose=await callServer("dailyCloseSummary");const box=$("dailyCloseBox");if(box)box.innerHTML=renderDailyCloseBox();}
       catch(e){notify(e.message,true);}
     }
+    function offlineExpectedShiftCash(){
+      const shift=(state.dailyClose&&state.dailyClose.activeShift)||state.activeShift;
+      if(!shift)return 0;
+      let expected=Number(shift.expectedCash||shift.openingCash||0);
+      const opened=Date.parse(shift.openedAt||shift.opened_at||0)||0;
+      readOfflineSalesQueue().filter(r=>r.organisationId===(state.organisation.id||state.organisation.organisationId)&&r.memberId===state.user.id&&(!opened||Date.parse(r.createdAt||0)>=opened)).forEach(r=>{expected+=Number(r.total||0);});
+      readOfflineActionsMirror().filter(r=>r.organisationId===(state.organisation.id||state.organisation.organisationId)&&r.memberId===state.user.id&&(!opened||Date.parse(r.createdAt||0)>=opened)).forEach(r=>{if(r.action==="expense"&&r.payload&&r.payload.payments&&r.payload.payments.length===1&&r.payload.payments[0].method==="Cash")expected-=Number(r.payload.amount||0);});
+      return Math.max(0,Math.round((expected+Number.EPSILON)*100)/100);
+    }
     async function openMyShift(){
-      try{await callServer("openShift",{openingCash:Number($("openingShiftCash").value||0)});await loadDailyClose();notify("Cash shift opened.");}
-      catch(e){notify(e.message,true);}
+      const openingCash=Number($("openingShiftCash")?$("openingShiftCash").value||0:0);
+      if(!Number.isFinite(openingCash)||openingCash<0){notify("Enter a valid opening cash float.",true);return;}
+      const clientTxId=state.shiftOpenAttempt||(state.shiftOpenAttempt="SHIFT-OPEN-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));
+      const payload={openingCash:openingCash,clientTxId:clientTxId};
+      try{
+        if(state.offlineMode||!navigator.onLine){
+          const queued=await queueOfflineAction("openShift",payload,clientTxId);
+          const shift={id:"LOCAL-"+queued.clientTxId,openingCash:openingCash,cashSales:0,cashExpenses:0,expectedCash:openingCash,status:"OPEN",openedAt:queued.createdAt,syncStatus:"PENDING"};
+          state.activeShift=shift;state.dailyClose=Object.assign({},state.dailyClose||{},{activeShift:shift});
+          saveOfflineSnapshot();renderPage();notify("Shift opened on this device. Its opening record will sync before later cash transactions.",true);return;
+        }
+        const result=await callServer("openShift",payload);
+        state.activeShift=result.activeShift||null;state.shiftOpenAttempt=null;await loadDailyClose();notify(result.duplicate?"This shift was already opened; no duplicate was created.":"Cash shift opened.");
+      }catch(e){notify(e.message,true);}
     }
     async function closeMyShift(){
-      const value=$("countedShiftCash").value;if(value===""){notify("Enter the physical cash counted.",true);return;}
-      try{const result=await callServer("closeShift",{countedCash:Number(value)});await loadDailyClose();const s=result.closedSummary||{};notify("Shift closed. Cash variance: "+formatMoney(s.variance||0));}
-      catch(e){notify(e.message,true);}
+      const value=$("countedShiftCash")?$("countedShiftCash").value:"";
+      if(value===""){notify("Enter the physical cash counted.",true);return;}
+      const countedCash=Number(value);
+      if(!Number.isFinite(countedCash)||countedCash<0){notify("Enter a valid physical cash count.",true);return;}
+      const clientTxId=state.shiftCloseAttempt||(state.shiftCloseAttempt="SHIFT-CLOSE-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));
+      const expected=state.offlineMode||!navigator.onLine?offlineExpectedShiftCash():Number((state.dailyClose&&state.dailyClose.activeShift&&state.dailyClose.activeShift.expectedCash)||0);
+      try{
+        if(state.offlineMode||!navigator.onLine){
+          await queueOfflineAction("closeShift",{countedCash:countedCash,clientTxId:clientTxId},clientTxId);
+          const closed={id:(state.activeShift&&state.activeShift.id)||"LOCAL-CLOSED",status:"CLOSED",countedCash:countedCash,expectedCash:expected,variance:Math.round((countedCash-expected+Number.EPSILON)*100)/100,closedAt:new Date().toISOString(),syncStatus:"PENDING"};
+          const daily=state.dailyClose||{};const shifts=Array.isArray(daily.shifts)?daily.shifts.slice():[];shifts.unshift(closed);
+          state.dailyClose=Object.assign({},daily,{activeShift:null,shifts:shifts});state.activeShift=null;
+          saveOfflineSnapshot();renderPage();notify("Shift closed locally. Cash variance is provisional until pending sales and expenses sync.",true);return;
+        }
+        const result=await callServer("closeShift",{countedCash:countedCash,clientTxId:clientTxId});
+        state.activeShift=null;state.shiftCloseAttempt=null;await loadDailyClose();const summary=result.closedSummary||{};notify(result.duplicate?"This shift closure was already recorded.":"Shift closed. Cash variance: "+formatMoney(summary.variance||0));
+      }catch(e){notify(e.message,true);}
     }
     function renderDailyClosing(){
       return heading("Daily cash closing","Open or close your cash shift and compare expected cash with the physical count.")+
