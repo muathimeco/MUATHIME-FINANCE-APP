@@ -3977,7 +3977,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
 
       if((page==="settings"||page==="sale")&&state.user&&!state.offlineMode){
-        try{const promotion=await callServer("getPromotionSettings");state.promotionSettings=promotion.settings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0};saveOfflineSnapshot();}
+        try{const previousVersion=Number(state.promotionSettings&&state.promotionSettings.version||0),promotion=await callServer("getPromotionSettings");state.promotionSettings=promotion.settings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0};if(previousVersion!==Number(state.promotionSettings.version||0))repriceCurrentSaleBasket();saveOfflineSnapshot();}
         catch(error){if(!state.promotionSettings)state.promotionSettings={enabled:false,discountType:"PERCENT",discountValue:0,version:0};notify(error.message||"Promotion settings could not be loaded.",true);}
       }
 
@@ -4431,7 +4431,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       try{
         const result=await callServer("savePromotionSettings",{enabled:enabled,discountType:discountType,discountValue:discountValue});
         state.promotionSettings=result.settings||{enabled:enabled,discountType:discountType,discountValue:discountValue,version:Number(state.promotionSettings&&state.promotionSettings.version||0)+1};
-        saveOfflineSnapshot();notify(result.message||"Promotion settings saved.");renderPage();
+        repriceCurrentSaleBasket();saveOfflineSnapshot();notify(result.message||"Promotion settings saved.");renderPage();
       }catch(error){notify(error.message||"Could not save promotion settings.",true);}
       finally{state.promotionSettingsBusy=false;}
     }
@@ -4956,6 +4956,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
       discountAmount=Math.min(originalPrice,Math.max(0,Math.round((discountAmount+Number.EPSILON)*100)/100));
       return {originalPrice:originalPrice,discountAmount:discountAmount,price:Math.max(0,Math.round((originalPrice-discountAmount+Number.EPSILON)*100)/100)};
+    }
+
+    function repriceCurrentSaleBasket() {
+      if(!Array.isArray(state.saleItems)||!state.saleItems.length)return;
+      state.saleItems=state.saleItems.map(function(item){
+        const product=(state.products||[]).find(function(p){return p.id===item.id;});
+        if(!product)return item;
+        const pricing=promotionPricingForProduct(product);
+        return Object.assign({},item,{originalPrice:pricing.originalPrice,discountAmount:pricing.discountAmount,price:pricing.price});
+      });
+      if(state.currentPage==="sale"&&!state.receiptOpen)renderPage();
+      syncCustomerDisplay();
     }
 
     function renderBasket() {
