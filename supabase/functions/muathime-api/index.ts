@@ -208,7 +208,7 @@ async function updateCustomerDisplay_(ctx,d){
  const selectedReceiveType=cleanText_(d.selectedReceiveType,20);
  const requestedStage=cleanText_(d.displayStage,20);
  const paymentFailure=d.paymentFailure&&d.paymentFailure.active?{active:true,method:cleanText_(d.paymentFailure.method,80),balanceDue:Math.max(0,Math.min(total,Number(d.paymentFailure.balanceDue)||0))}:null;
- const displayStage=['amount','payment','retry','thankyou','idle'].includes(requestedStage)?requestedStage:(items.length?'payment':'idle');
+ const displayStage=['amount','payment','payment-details','retry','thankyou','idle'].includes(requestedStage)?requestedStage:(items.length?'payment':'idle');
  const theme=d.theme==='dark'?'dark':'light';
  const celebration=d.celebration&&d.celebration.active?{active:true,customerName:cleanText_(d.celebration.customerName,100),businessName:cleanText_(d.celebration.businessName,100)}:null;
  await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId,{display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration,paymentFailure},updated_at:nowIso_()});return {success:true,total};
