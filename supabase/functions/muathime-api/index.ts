@@ -202,7 +202,7 @@ async function revokePairedDevice_(ctx,d){
 }
 async function updateCustomerDisplay_(ctx,d){
  requirePermission_(ctx,'makeSales');const id=cleanText_(d.displayId,80),row=await sbOne_('customer_displays','select=id,display_token_hash&organisation_id=eq.'+ctx.orgId+'&id=eq.'+enc_(id)+'&access_mode=eq.display&status=eq.ACTIVE');if(!row||!row.display_token_hash)return {success:false,closed:true};
- const items=(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>({name:cleanText_(x.name,100),qty:integer_(x.qty,'Quantity',1,1000000),price:moneyNumber_(x.price,'Price')}));
+ const items=(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>({name:cleanText_(x.name,100),qty:integer_(x.qty,'Quantity',1,1000000),price:moneyNumber_(x.price,'Price'),originalPrice:moneyNumber_(x.originalPrice==null?x.price:x.originalPrice,'Original price'),discountAmount:moneyNumber_(x.discountAmount||0,'Discount')}));
  const total=roundMoney_(items.reduce((s,x)=>s+x.qty*x.price,0)),show=Boolean(d.showPaymentDetails),payments=show&&Array.isArray(d.payments)?d.payments.slice(0,5).map(x=>({method:cleanText_(x.method,30),amount:moneyNumber_(x.amount,'Payment amount')})):[];
  const receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,20).map(m=>({type:cleanText_(m.type,20),title:cleanText_(m.title,80),brand:cleanText_(m.brand,40),mark:cleanText_(m.mark,12),color:/^#[0-9a-fA-F]{6}$/.test(cleanText_(m.color,7))?cleanText_(m.color,7):'',countryCode:cleanText_(m.countryCode,2),number:cleanText_(m.number,30),accountReference:cleanText_(m.accountReference,40),recipientName:cleanText_(m.recipientName,100),instructions:cleanText_(m.instructions,180)})):[];
  const selectedReceiveType=cleanText_(d.selectedReceiveType,20);
@@ -245,6 +245,8 @@ async function api(sessionToken,action,payload){
     case 'bootstrap':return await bootstrap_(ctx);
     case 'getPaymentSettings':return await getPaymentSettings_(ctx);
     case 'savePaymentSettings':return await savePaymentSettings_(ctx,payload);
+    case 'getPromotionSettings':return await getPromotionSettings_(ctx);
+    case 'savePromotionSettings':return await savePromotionSettings_(ctx,payload);
     case 'logout':await sbPatch_('sessions','token_hash=eq.'+enc_(ctx.tokenHash),{status:'REVOKED',ended_at:nowIso_()});return {success:true};
     case 'stocktake':return await stocktake_(ctx,payload);
     case 'stocktakeHistory':return await stocktakeHistory_(ctx);
@@ -291,6 +293,35 @@ async function api(sessionToken,action,payload){
 }
 
 /* Owner-managed payment details. Provider secrets are deliberately not stored in this table. */
+/* Owner-managed promotions. The database recalculates every discount inside the sale transaction. */
+async function getPromotionSettings_(ctx){
+  const row=await sbOne_('organisation_promotions','select=enabled,discount_type,discount_value,version&organisation_id=eq.'+enc_(ctx.orgId));
+  return {success:true,settings:row?{
+    enabled:Boolean(row.enabled),
+    discountType:row.discount_type==='FIXED'?'FIXED':'PERCENT',
+    discountValue:Number(row.discount_value||0),
+    version:Number(row.version||0)
+  }:{enabled:false,discountType:'PERCENT',discountValue:0,version:0}};
+}
+async function savePromotionSettings_(ctx,d){
+  if(ctx.role!=='CEO')throw new Error('Only the organisation owner can change promotion settings.');
+  d=d||{};
+  const enabled=Boolean(d.enabled);
+  const discountType=String(d.discountType||'PERCENT').toUpperCase();
+  if(!['PERCENT','FIXED'].includes(discountType))throw new Error('Choose percentage or fixed-amount promotion.');
+  const discountValue=moneyNumber_(d.discountValue,'Promotion discount');
+  if(discountType==='PERCENT'&&discountValue>100)throw new Error('Percentage discount cannot exceed 100%.');
+  if(discountType==='FIXED'&&discountValue>1000000)throw new Error('Fixed discount is too large.');
+  if(enabled&&discountValue<=0)throw new Error('Enter a discount greater than zero, or turn the promotion off.');
+  const current=await sbOne_('organisation_promotions','select=version&organisation_id=eq.'+enc_(ctx.orgId));
+  const version=Number(current&&current.version||0)+1;
+  const row={organisation_id:ctx.orgId,enabled:enabled,discount_type:discountType,discount_value:discountValue,version:version,updated_at:nowIso_()};
+  if(current)await sbPatch_('organisation_promotions','organisation_id=eq.'+enc_(ctx.orgId),row);
+  else await sbInsert_('organisation_promotions',row);
+  await auditInsert_(ctx.orgId,ctx.memberId,'PROMOTION_SETTINGS_UPDATED',{enabled:enabled,discountType:discountType,discountValue:discountValue,version:version});
+  return {success:true,settings:{enabled:enabled,discountType:discountType,discountValue:discountValue,version:version},message:enabled?'Promotion saved and will apply to new sales.':'Promotion turned off. Existing receipts are unchanged.'};
+}
+
 async function getPaymentSettings_(ctx){
   const row=await sbOne_('organisation_payment_settings','select=*&organisation_id=eq.'+enc_(ctx.orgId));
   const currencyCountry={KES:'KE',UGX:'UG',TZS:'TZ',RWF:'RW',BIF:'BI',SSP:'SS',CDF:'CD',SOS:'SO',ETB:'ET'};
@@ -436,12 +467,17 @@ async function recordSale_(ctx,d){
   if(!Array.isArray(d.items)||!d.items.length)throw new Error('Add at least one item to the sale.');
   if(!Array.isArray(d.payments)||!d.payments.length)throw new Error('Payment details are required.');
   const clientTxId=cleanText_(d.clientTxId||'',100),customerName=cleanText_(d.customerName||'',100),customerPhone=cleanText_(d.customerPhone||'',30);
-  let total=0;const ids=[...new Set(d.items.map(x=>uuidText_(x&&x.id,'product')))];
+  const existingSale=clientTxId?await sbOne_('sales','select=id,organisation_id,receipt_number,receipt_verification_code,total,subtotal,discount,payments,status,created_at,cashier_name,change_due&organisation_id=eq.'+enc_(ctx.orgId)+'&client_tx_id=eq.'+enc_(clientTxId)+'&limit=1'):null;
+  const promotionRow=await sbOne_('organisation_promotions','select=enabled,discount_type,discount_value,version&organisation_id=eq.'+enc_(ctx.orgId));
+  const promotion={enabled:Boolean(promotionRow&&promotionRow.enabled),discountType:promotionRow&&promotionRow.discount_type==='FIXED'?'FIXED':'PERCENT',discountValue:Number(promotionRow&&promotionRow.discount_value||0),version:Number(promotionRow&&promotionRow.version||0)};
+  if(!existingSale&&d.promotionVersion!=null&&Number(d.promotionVersion)!==promotion.version)throw new Error('Promotion settings changed. Refresh checkout and review the new total before completing this sale.');
+  let total=0,subtotal=0,discountTotal=0;const ids=[...new Set(d.items.map(x=>uuidText_(x&&x.id,'product')))];
   const rows=await sbSelect_('products','select=id,product_name,selling_price,wholesale_price,cost_price,quantity,unit&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&id=in.('+ids.join(',')+')');
   const byId={};rows.forEach(p=>byId[p.id]=p);const qtyMap={};
   d.items.forEach(x=>{const id=uuidText_(x&&x.id,'product');qtyMap[id]=Math.round(((qtyMap[id]||0)+quantityNumber_(x.qty,'Sale quantity',0.001,1000000))*1000)/1000;});
-  const saleItems=[];Object.keys(qtyMap).forEach(id=>{const p=byId[id];if(!p)throw new Error('A product in this cart is no longer available.');const price=d.priceTier==='wholesale'&&Number(p.wholesale_price)>0?Number(p.wholesale_price):Number(p.selling_price);total+=price*qtyMap[id];saleItems.push({id:id,qty:qtyMap[id]});});
-  total=roundMoney_(total);const paymentConfig=await sbOne_('organisation_payment_settings','select=receive_methods&organisation_id=eq.'+enc_(ctx.orgId));
+  const saleItems=[];Object.keys(qtyMap).forEach(id=>{const p=byId[id];if(!p)throw new Error('A product in this cart is no longer available.');const originalPrice=d.priceTier==='wholesale'&&Number(p.wholesale_price)>0?Number(p.wholesale_price):Number(p.selling_price);let discountPerUnit=0;if(promotion.enabled){discountPerUnit=promotion.discountType==='FIXED'?Math.min(originalPrice,promotion.discountValue):roundMoney_(originalPrice*promotion.discountValue/100);}discountPerUnit=Math.min(originalPrice,Math.max(0,discountPerUnit));const discountedPrice=roundMoney_(originalPrice-discountPerUnit),qty=qtyMap[id],originalLine=roundMoney_(originalPrice*qty),discountedLine=roundMoney_(discountedPrice*qty);subtotal+=originalLine;discountTotal+=originalLine-discountedLine;total+=discountedLine;saleItems.push({id:id,qty:qty,promotionVersion:promotion.version});});
+  subtotal=roundMoney_(subtotal);discountTotal=roundMoney_(discountTotal);total=existingSale?roundMoney_(existingSale.total):roundMoney_(total);if(existingSale){subtotal=Number(existingSale.subtotal||total);discountTotal=Number(existingSale.discount||0);}
+  const paymentConfig=await sbOne_('organisation_payment_settings','select=receive_methods&organisation_id=eq.'+enc_(ctx.orgId));
   const configuredPaymentMethods=Array.isArray(paymentConfig&&paymentConfig.receive_methods)?paymentConfig.receive_methods.map(function(m){return cleanText_(m&&m.title,30);}).filter(Boolean):[];
   const checked=normalizePayments_(d.payments,total,d.mpesaCode,configuredPaymentMethods),creditAmount=sumMethod_(checked,'Credit');let creditCustomer=null;
   if(creditAmount>0){
@@ -460,7 +496,8 @@ async function recordSale_(ctx,d){
   let sale=result.sale||result;
   if(!sale.id&&sale.receipt_number){sale=await sbOne_('sales','select=id,organisation_id,receipt_number,receipt_verification_code,total,payments,status,created_at,cashier_name&organisation_id=eq.'+enc_(ctx.orgId)+'&receipt_number=eq.'+enc_(sale.receipt_number)+'&limit=1')||sale;}
   const receiptVerificationCode=await createReceiptVerificationCode_(ctx.orgId,sale,d.receiptVerificationCode);
-  const receiptItems=saleItems.map(x=>{const p=byId[x.id],price=d.priceTier==='wholesale'&&Number(p.wholesale_price)>0?Number(p.wholesale_price):Number(p.selling_price);return {id:x.id,name:p.product_name,qty:x.qty,unit:p.unit||'unit',price:price,lineTotal:roundMoney_(price*x.qty)};});
+  const savedItems=Boolean(result.duplicate)?await sbSelect_('sale_items','select=id,product_id,product_name,unit,quantity,unit_price,line_total,original_unit_price,promotion_discount&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.asc'):[];
+  const receiptItems=Boolean(result.duplicate)?savedItems.map(x=>({id:x.product_id||x.id,name:x.product_name,qty:Number(x.quantity||0),unit:x.unit||'unit',originalPrice:Number(x.original_unit_price==null?x.unit_price:x.original_unit_price),discountAmount:Number(x.promotion_discount||0),price:Number(x.unit_price||0),originalLineTotal:roundMoney_(Number(x.original_unit_price==null?x.unit_price:x.original_unit_price)*Number(x.quantity||0)),lineTotal:Number(x.line_total||0)})):saleItems.map(x=>{const p=byId[x.id],originalPrice=d.priceTier==='wholesale'&&Number(p.wholesale_price)>0?Number(p.wholesale_price):Number(p.selling_price);let discountAmount=0;if(promotion.enabled)discountAmount=promotion.discountType==='FIXED'?Math.min(originalPrice,promotion.discountValue):roundMoney_(originalPrice*promotion.discountValue/100);discountAmount=Math.min(originalPrice,Math.max(0,discountAmount));const price=roundMoney_(originalPrice-discountAmount);return {id:x.id,name:p.product_name,qty:x.qty,unit:p.unit||'unit',originalPrice:originalPrice,discountAmount:discountAmount,price:price,originalLineTotal:roundMoney_(originalPrice*x.qty),lineTotal:roundMoney_(price*x.qty)};});
   if(creditAmount>0){
     const receiptNo=String(sale.receipt_number||'');
     const prior=await sbOne_('credit_sale_details','select=id&organisation_id=eq.'+ctx.orgId+'&receipt_number=eq.'+enc_(receiptNo)+'&limit=1');
@@ -469,7 +506,7 @@ async function recordSale_(ctx,d){
   const duplicate=Boolean(result.duplicate);
   const updatedProducts=saleItems.map(x=>{const p=byId[x.id];return publicProduct_(Object.assign({},p,{quantity:Math.max(0,Number(p.quantity||0)-(duplicate?0:x.qty))}),permissionsFor_(ctx.role).viewFinance);});
   const credits=creditAmount>0&&permissionsFor_(ctx.role).manageCredits?await listCreditsWithPurchases_(ctx):undefined;
-  return {success:true,id:sale.receipt_number,receiptNumber:sale.receipt_number,receiptVerificationCode:receiptVerificationCode,total:total,createdAt:sale.created_at||nowIso_(),organisationName:ctx.org.organisation_name,currency:ctx.org.currency||'KES',changeDue:Number(sale.change_due||0),items:receiptItems,payments:checked,customerName:customerName,customerPhone:customerPhone,cashierName:ctx.member.full_name,updatedProducts:updatedProducts,credits:credits,duplicate:duplicate};
+  return {success:true,id:sale.receipt_number,receiptNumber:sale.receipt_number,receiptVerificationCode:receiptVerificationCode,total:Number(sale.total||total),subtotal:Number(sale.subtotal||subtotal),discount:Number(sale.discount||discountTotal),createdAt:sale.created_at||nowIso_(),organisationName:ctx.org.organisation_name,currency:ctx.org.currency||'KES',changeDue:Number(sale.change_due||0),items:receiptItems,payments:Array.isArray(sale.payments)?sale.payments:checked,customerName:customerName,customerPhone:customerPhone,cashierName:sale.cashier_name||ctx.member.full_name,updatedProducts:updatedProducts,credits:credits,duplicate:duplicate};
 }
 
 async function createReceiptVerificationCode_(orgId,sale,requestedCode){
@@ -517,14 +554,14 @@ async function verifyReceipt_(ctx,d){
   if(!await consumeRateLimit_('MF_RECEIPT_CHECK_'+ctx.orgId+'_'+ctx.memberId,120,900))throw new Error('Too many receipt checks. Wait a few minutes and try again.');
   const sale=await sbOne_('sales','select=id,organisation_id,receipt_number,receipt_verification_code,total,payments,status,created_at,cashier_name&organisation_id=eq.'+enc_(ctx.orgId)+'&receipt_verification_code=eq.'+enc_(code)+'&limit=1');
   if(!sale)return {success:true,verified:false,status:'NOT_FOUND',message:'No original sale with this code exists in this business.'};
-  const rows=await sbSelect_('sale_items','select=id,product_id,product_name,unit,quantity,unit_price,line_total&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.asc');
+  const rows=await sbSelect_('sale_items','select=id,product_id,product_name,unit,quantity,unit_price,line_total,original_unit_price,promotion_discount&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.asc');
   const refundRows=rows.length?await sbSelect_('sale_refund_items','select=sale_item_id,quantity&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_item_id=in.('+rows.map(x=>x.id).join(',')+')'):[];
   const refundHeaders=await sbSelect_('sale_refunds','select=refund_number,amount,payment_method,reason,restocked,created_at&organisation_id=eq.'+enc_(ctx.orgId)+'&sale_id=eq.'+enc_(sale.id)+'&order=created_at.desc');
   const refundedByItem={};refundRows.forEach(x=>{refundedByItem[x.sale_item_id]=(refundedByItem[x.sale_item_id]||0)+Number(x.quantity||0);});
   const rawStatus=String(sale.status||'COMPLETED').toUpperCase();
   const status=rawStatus.indexOf('PARTIALLY_REFUNDED')>=0?'PARTIALLY_REFUNDED':(rawStatus.indexOf('REFUND')>=0?'REFUNDED':(rawStatus.indexOf('VOID')>=0?'VOIDED':'VALID'));
   await auditInsert_(ctx.orgId,ctx.memberId,'RECEIPT_VERIFIED',{receiptNumber:sale.receipt_number||'',status:status});
-  return {success:true,verified:true,saleId:sale.id,status:status,statusLabel:status==='VALID'?'Genuine receipt':(status==='PARTIALLY_REFUNDED'?'Partially refunded':(status==='VOIDED'?'Voided receipt':'Refunded receipt')),receiptNumber:sale.receipt_number||'',createdAt:sale.created_at||'',total:Number(sale.total||0),currency:ctx.org.currency||'KES',cashierName:sale.cashier_name||'',payments:Array.isArray(sale.payments)?sale.payments:[],refunds:refundHeaders.map(x=>({number:x.refund_number,amount:Number(x.amount||0),method:x.payment_method||'',reason:x.reason||'',restocked:Boolean(x.restocked),createdAt:x.created_at||''})),items:rows.map(x=>{const refunded=Number(refundedByItem[x.id]||0),quantity=Number(x.quantity||0);return {id:x.id,productId:x.product_id||'',name:x.product_name,unit:x.unit||'unit',quantity:quantity,refundedQuantity:refunded,remainingQuantity:Math.max(0,quantity-refunded),unitPrice:Number(x.unit_price||0),lineTotal:Number(x.line_total||0)};}),message:status==='VALID'?'The code matches the original sale stored by this business.':(status==='PARTIALLY_REFUNDED'?'The original sale is genuine and some items have already been refunded.':(status==='VOIDED'?'This original sale is marked as void.':'This original sale is marked as refunded.'))};
+  return {success:true,verified:true,saleId:sale.id,status:status,statusLabel:status==='VALID'?'Genuine receipt':(status==='PARTIALLY_REFUNDED'?'Partially refunded':(status==='VOIDED'?'Voided receipt':'Refunded receipt')),receiptNumber:sale.receipt_number||'',createdAt:sale.created_at||'',total:Number(sale.total||0),currency:ctx.org.currency||'KES',cashierName:sale.cashier_name||'',payments:Array.isArray(sale.payments)?sale.payments:[],refunds:refundHeaders.map(x=>({number:x.refund_number,amount:Number(x.amount||0),method:x.payment_method||'',reason:x.reason||'',restocked:Boolean(x.restocked),createdAt:x.created_at||''})),items:rows.map(x=>{const refunded=Number(refundedByItem[x.id]||0),quantity=Number(x.quantity||0);return {id:x.id,productId:x.product_id||'',name:x.product_name,unit:x.unit||'unit',quantity:quantity,refundedQuantity:refunded,remainingQuantity:Math.max(0,quantity-refunded),unitPrice:Number(x.unit_price||0),originalUnitPrice:Number(x.original_unit_price==null?x.unit_price:x.original_unit_price),promotionDiscount:Number(x.promotion_discount||0),lineTotal:Number(x.line_total||0)};}),message:status==='VALID'?'The code matches the original sale stored by this business.':(status==='PARTIALLY_REFUNDED'?'The original sale is genuine and some items have already been refunded.':(status==='VOIDED'?'This original sale is marked as void.':'This original sale is marked as refunded.'))};
 }
 
 async function saleResponse_(sale,ctx){const products=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));return {success:true,id:sale.receipt_number,changeDue:Number(sale.change_due||0),products:products,statistics:permissionsFor_(ctx.role).viewFinance?await calculateStatistics_(ctx.orgId,products):{sales:0,expenses:0,profit:0}};}
