@@ -78,6 +78,7 @@ jobs:
           cp supabase/functions/muathime-api/index.ts /tmp/muathime-api.mjs
           node --check /tmp/muathime-api.mjs
           node --check public/service-worker.js
+          node --check public/qrcode.js
 
       - name: Enforce global theme visibility contract
         shell: bash
@@ -166,6 +167,35 @@ jobs:
           frontend_missing = [item for item in frontend_guards if item not in source]
           if frontend_missing:
               raise SystemExit("Duplicate-submission guard failed; missing: " + ", ".join(frontend_missing))
+          security_required = [
+              "Invalid personal access code. Check and try again.",
+              'const clientIp=req.headers.get("cf-connecting-ip")||"unknown";',
+              "internalDatabaseError",
+              "X-Content-Type-Options",
+              "Referrer-Policy",
+              "verifyPublicReceipt_",
+              "mf_public_receipt_check"
+          ]
+          security_missing = [item for item in security_required if item not in api]
+          if security_missing:
+              raise SystemExit("Security boundary contract failed; missing: " + ", ".join(security_missing))
+          if "x-real-ip" in api or "x-forwarded-for" in api:
+              raise SystemExit("Rate limiting must not trust client-supplied forwarding headers.")
+          if "recoverCeoCode" in api or "recoverCeoAccess" in source:
+              raise SystemExit("Weak CEO recovery by organisation code and name must remain disabled.")
+          if 'data-category="Company"' in source or "Company control centre" in source:
+              raise SystemExit("Signup and dashboard must use the unified Business workspace.")
+          if "function receiptQrDataUrl(code)" not in source or "QRCode.CorrectLevel.M" not in source or "code128Svg(value,height)" not in source:
+              raise SystemExit("Receipt QR and barcode generation must both remain available.")
+          if 'name="robots" content="index,follow,max-image-preview:large"' not in source:
+              raise SystemExit("Main app must remain indexable by search engines.")
+          receipt_page = Path("public/receipt.html").read_text(encoding="utf-8")
+          if 'name="robots" content="noindex,nofollow"' not in receipt_page or 'name="referrer" content="no-referrer"' not in receipt_page:
+              raise SystemExit("Receipt verification URLs must stay out of search indexes and referrers.")
+          robots = Path("public/robots.txt").read_text(encoding="utf-8")
+          sitemap = Path("public/sitemap.xml").read_text(encoding="utf-8")
+          if "Sitemap: https://muathimeco.github.io/MUATHIME-FINANCE-APP/sitemap.xml" not in robots or "https://muathimeco.github.io/MUATHIME-FINANCE-APP/" not in sitemap:
+              raise SystemExit("Google crawl instructions or sitemap are missing.")
           # Keep the key high-risk UI and request-order guarantees from regressing.
           if 'id="addDeviceTopButton"' in source or "Add a customer display device" in source:
               raise SystemExit("Device creation controls must remain inside Settings, not the dashboard.")
@@ -312,6 +342,20 @@ jobs:
           if "session has expired" not in data.get("error", "").lower():
               raise SystemExit("API POST smoke test returned an unexpected response.")
           print("API POST routing and unauthenticated session rejection passed; no business data was changed.")
+          PY
+          RECEIPT_STATUS="$(curl --silent --show-error -o /tmp/muathime-receipt-check.json -w '%{http_code}' -X POST "$API_URL" -H 'Content-Type: text/plain;charset=UTF-8' --data-binary '{"action":"verifyPublicReceipt","payload":{"code":"NOT-A-RECEIPT"}}')"
+          if [ "$RECEIPT_STATUS" != "200" ]; then
+            echo "Public receipt-check endpoint returned HTTP $RECEIPT_STATUS for an invalid code"
+            cat /tmp/muathime-receipt-check.json
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("/tmp/muathime-receipt-check.json").read_text())
+          if data.get("verified") is not False or data.get("status") != "INVALID":
+              raise SystemExit("Public receipt-check endpoint did not reject an invalid code safely.")
+          print("Public receipt check safely rejects malformed codes.")
           PY
           CORS_STATUS="$(curl --silent --show-error -o /tmp/muathime-options.json -D /tmp/muathime-options-headers.txt -w '%{http_code}' -X OPTIONS "$API_URL" -H 'Origin: https://muathimeco.github.io' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type')"
           if [ "$CORS_STATUS" != "200" ] || ! grep -qi 'Access-Control-Allow-Origin: https://muathimeco.github.io' /tmp/muathime-options-headers.txt; then
