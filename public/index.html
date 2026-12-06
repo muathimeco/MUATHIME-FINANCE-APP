@@ -3351,7 +3351,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             if(result.statistics)state.statistics=result.statistics;
             if(["stocktake","saveProduct","refundSale"].includes(row.action))refreshInventory=true;
             if(["expense","refundSale","repayCredit","recordSupplierPayment"].includes(row.action))refreshSummary=true;
-            if(row.action==="openShift"&&result.activeShift)state.activeShift=result.activeShift;
+            if(row.action==="openShift"&&result.activeShift){state.activeShift=result.activeShift;refreshShifts=true;}
             if(row.action==="closeShift"){state.activeShift=null;refreshShifts=true;}
             if(row.action==="expense"){const pending=JSON.parse(storageGet("mf_pending_expenses_v1","[]"));storageSet("mf_pending_expenses_v1",JSON.stringify(pending.filter(x=>x.clientTxId!==row.clientTxId)));}
             if(["createPurchaseOrder","recordSupplierPayment","receivePurchaseOrder","saveSupplier"].includes(row.action))refreshSuppliers=true;
@@ -6304,7 +6304,7 @@ function renderTutorial(){
       const payload={openingCash:openingCash,clientTxId:clientTxId};
       try{
         if(state.offlineMode||!navigator.onLine){
-          const queued=await queueOfflineAction("openShift",payload,clientTxId);
+          const queued=await queueOfflineAction("openShift",payload,clientTxId);state.shiftOpenAttempt=null;
           const shift={id:"LOCAL-"+queued.clientTxId,openingCash:openingCash,cashSales:0,cashExpenses:0,expectedCash:openingCash,status:"OPEN",openedAt:queued.createdAt,syncStatus:"PENDING"};
           state.activeShift=shift;state.dailyClose=Object.assign({},state.dailyClose||{},{activeShift:shift});
           saveOfflineSnapshot();renderPage();notify("Shift opened on this device. Its opening record will sync before later cash transactions.",true);return;
@@ -6322,7 +6322,7 @@ function renderTutorial(){
       const expected=state.offlineMode||!navigator.onLine?offlineExpectedShiftCash():Number((state.dailyClose&&state.dailyClose.activeShift&&state.dailyClose.activeShift.expectedCash)||0);
       try{
         if(state.offlineMode||!navigator.onLine){
-          await queueOfflineAction("closeShift",{countedCash:countedCash,clientTxId:clientTxId},clientTxId);
+          await queueOfflineAction("closeShift",{countedCash:countedCash,clientTxId:clientTxId},clientTxId);state.shiftCloseAttempt=null;
           const closed={id:(state.activeShift&&state.activeShift.id)||"LOCAL-CLOSED",status:"CLOSED",countedCash:countedCash,expectedCash:expected,variance:Math.round((countedCash-expected+Number.EPSILON)*100)/100,closedAt:new Date().toISOString(),syncStatus:"PENDING"};
           const daily=state.dailyClose||{};const shifts=Array.isArray(daily.shifts)?daily.shifts.slice():[];shifts.unshift(closed);
           state.dailyClose=Object.assign({},daily,{activeShift:null,shifts:shifts});state.activeShift=null;
@@ -6446,8 +6446,12 @@ function renderTutorial(){
         const poPayload=Object.assign({},payload,{clientTxId:state.purchaseOrderAttempt.clientTxId});
         if(state.offlineMode||!navigator.onLine){
           await queueOfflineAction("createPurchaseOrder",poPayload,poPayload.clientTxId);
-          state.purchaseOrderAttempt=null;saveOfflineSnapshot();
-          notify("Purchase order saved locally and queued. It will appear in supplier records after sync.",true);
+          const raw=state.supplierData||{suppliers:[],orders:[],supplierPayments:[]};
+          const orders=Array.isArray(raw.orders)?raw.orders.slice():[];
+          if(!orders.some(o=>o.clientTxId===poPayload.clientTxId))orders.unshift({id:"LOCAL-"+poPayload.clientTxId,number:"PENDING-"+poPayload.clientTxId.slice(-8),supplierId:poPayload.supplierId,productId:poPayload.productId,quantity:Number(poPayload.quantity),unitCost:Number(poPayload.unitCost),total:Number(poPayload.quantity)*Number(poPayload.unitCost),status:"PENDING_SYNC",createdAt:new Date().toISOString(),syncStatus:"PENDING"});
+          state.supplierData=Object.assign({},raw,{orders:orders});
+          state.purchaseOrderAttempt=null;saveOfflineSnapshot();renderPage();
+          notify("Purchase order saved locally. It will sync after any earlier supplier records.",true);
           return;
         }
         state.supplierData=await callServer("createPurchaseOrder",poPayload);
