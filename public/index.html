@@ -5824,10 +5824,10 @@ function renderInventory() {
         const stockProduct=state.products.find(p=>p.id===productId);const stockPayload={productId:productId,countedQuantity:quantity,reason:reason,note:note,clientTxId:state.stocktakeAttempt.clientTxId,expectedQuantity:Number(stockProduct&&stockProduct.qty||0)};
         if(state.offlineMode||!navigator.onLine){
           await queueOfflineAction("stocktake",stockPayload,stockPayload.clientTxId);
-          const product=state.products.find(p=>p.id===productId);
+          const product=state.products.find(p=>p.id===productId),previousQuantity=Number(product&&product.qty||0);
           if(product)product.qty=quantity;
           state.stocktakeHistory=state.stocktakeHistory||[];
-          state.stocktakeHistory.unshift({id:"LOCAL-"+stockPayload.clientTxId,productId:productId,productName:product?product.name:"Product",quantityChange:0,quantityAfter:quantity,notes:"PENDING SYNC · "+reason+(note?" — "+note:""),actorName:state.user.name||"Cashier",at:new Date().toISOString(),syncStatus:"PENDING"});
+          state.stocktakeHistory.unshift({id:"LOCAL-"+stockPayload.clientTxId,productId:productId,productName:product?product.name:"Product",quantityChange:Math.round((quantity-previousQuantity)*1000)/1000,quantityAfter:quantity,notes:"PENDING SYNC · "+reason+(note?" — "+note:""),actorName:state.user.name||"Cashier",at:new Date().toISOString(),syncStatus:"PENDING"});
           state.stocktakeAttempt=null;saveOfflineSnapshot();renderPage();refreshStockBadge();
           notify("Physical count saved on this device. It will sync in the same order as your sales.",true);
           return;
