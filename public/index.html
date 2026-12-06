@@ -3355,6 +3355,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             if(row.action==="closeShift"){state.activeShift=null;refreshShifts=true;}
             if(row.action==="expense"){const pending=JSON.parse(storageGet("mf_pending_expenses_v1","[]"));storageSet("mf_pending_expenses_v1",JSON.stringify(pending.filter(x=>x.clientTxId!==row.clientTxId)));}
             if(["createPurchaseOrder","recordSupplierPayment","receivePurchaseOrder","saveSupplier"].includes(row.action))refreshSuppliers=true;
+            if(row.action==="receivePurchaseOrder")refreshInventory=true;
           }
           synced++;
         }
@@ -6465,8 +6466,21 @@ function renderTutorial(){
     }
 async function receivePurchaseOrderUi(id){
       if(!confirm("Receive this order and add its quantity to inventory?"))return;
-      try{const r=await callServer("receivePurchaseOrder",{orderId:id});state.supplierData={suppliers:r.suppliers,orders:r.orders,supplierPayments:r.supplierPayments||[]};if(r.products)state.products=r.products;renderPage();notify("Stock received and inventory updated.");}
-      catch(e){notify(e.message,true);}
+      try{
+        if(state.offlineMode||!navigator.onLine){
+          const order=(state.supplierData.orders||[]).find(o=>o.id===id);
+          if(!order||String(id).startsWith("LOCAL-"))throw new Error("Sync this purchase order before receiving it.");
+          if(order.status==="PENDING_RECEIVE"||order.status==="RECEIVED")throw new Error("This order is already received or waiting to sync.");
+          const clientTxId="PO-RECEIVE-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2));
+          await queueOfflineAction("receivePurchaseOrder",{orderId:id,clientTxId:clientTxId},clientTxId);
+          order.status="PENDING_RECEIVE";order.syncStatus="PENDING";
+          saveOfflineSnapshot();renderPage();notify("Stock receipt queued locally. Inventory will update after the purchase receipt syncs.",true);return;
+        }
+        const r=await callServer("receivePurchaseOrder",{orderId:id});
+        state.supplierData={suppliers:r.suppliers,orders:r.orders,supplierPayments:r.supplierPayments||[]};
+        if(r.products)state.products=r.products;renderPage();
+        notify(r.duplicate?"This order was already received; stock was not added twice.":"Stock received and inventory updated.");
+      }catch(e){notify(e.message,true);}
     }
 
     async function downloadWorkspaceBackup() {
