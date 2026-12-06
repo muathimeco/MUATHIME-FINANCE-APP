@@ -3304,7 +3304,69 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     function writeOfflineActionsMirror(rows){if(!storageSet(MF_OFFLINE_ACTIONS_KEY,JSON.stringify(rows)))throw new Error("Could not save offline action. Free up device storage and retry.");}
     async function queueOfflineAction(action,payload,clientTxId){if(!state.user||!state.organisation||!state.token)throw new Error("Sign in online once with Remember Me enabled before using offline actions.");const orgId=state.organisation.id||state.organisation.organisationId||"";const id=clientTxId||("MF-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));const row={clientTxId:id,action:action,payload:JSON.parse(JSON.stringify(payload||{})),organisationId:orgId,memberId:state.user.id,createdAt:new Date().toISOString(),status:"PENDING"};const mirror=readOfflineActionsMirror();if(mirror.some(x=>x.clientTxId===id))return row;if(mirror.length>=2000)throw new Error("Offline queue is full. Reconnect and synchronize first.");mirror.push(row);writeOfflineActionsMirror(mirror);try{await offlineDbWrite(row);}catch(e){mirror.pop();writeOfflineActionsMirror(mirror);throw e;}renderOfflineStatus();return row;}
     let offlineActionsSyncBusy=false;
-    async function syncOfflineActions(){if(offlineActionsSyncBusy||!state.token||!state.user||!state.organisation||state.offlineMode||!navigator.onLine)return;offlineActionsSyncBusy=true;let synced=0;try{const orgId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";const rows=readOfflineActionsMirror().filter(x=>x.organisationId===orgId&&x.memberId===memberId).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));for(const row of rows){const result=await callServer(row.action,row.payload);if(!result||result.success===false)throw new Error("Server did not confirm "+row.action+" ("+row.clientTxId+").");writeOfflineActionsMirror(readOfflineActionsMirror().filter(x=>x.clientTxId!==row.clientTxId));try{await offlineDbDelete(row.clientTxId);}catch(_){}if(Array.isArray(result.products))state.products=result.products;if(Array.isArray(result.credits))state.credits=result.credits;if(result.statistics)state.statistics=result.statistics;synced++;}if(synced){saveOfflineSnapshot();notify(synced+" offline action"+(synced===1?"":"s")+" synchronized.");}}catch(e){notify("Offline action remains queued: "+(e.message||e),true);}finally{offlineActionsSyncBusy=false;renderOfflineStatus();refreshStockBadge();if(synced)syncOfflineSales();}}
+    async function syncOfflineActions(){
+      if(offlineActionsSyncBusy||!state.token||!state.user||!state.organisation||state.offlineMode||!navigator.onLine)return;
+      offlineActionsSyncBusy=true;
+      let synced=0,refreshInventory=false,refreshSuppliers=false;
+      try{
+        const orgId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";
+        let actions=readOfflineActionsMirror().filter(x=>x.organisationId===orgId&&x.memberId===memberId);
+        let sales=readOfflineSalesQueue().filter(x=>x.organisationId===orgId&&x.memberId===memberId);
+        const work=actions.map(row=>({kind:"action",row,at:row.createdAt||""})).concat(sales.map(row=>({kind:"sale",row,at:row.createdAt||""}))).sort((a,b)=>a.at.localeCompare(b.at));
+        for(const item of work){
+          const row=item.row;
+          if(item.kind==="sale"){
+            const result=await callServer("sale",row.payload);
+            if(!result||result.success!==true)throw new Error("The server did not confirm pending sale "+row.localReceipt+".");
+            sales=readOfflineSalesQueue().filter(x=>x.clientTxId!==row.clientTxId);
+            writeOfflineSalesQueue(sales);
+            if(Array.isArray(result.products))state.products=result.products;
+            if(result.statistics)state.statistics=result.statistics;
+            if(state.lastReceipt&&state.lastReceipt.clientTxId===row.clientTxId){
+              state.lastReceipt.number=result.receiptNumber||result.id||state.lastReceipt.number;
+              state.lastReceipt.receiptVerificationCode=result.receiptVerificationCode||state.lastReceipt.receiptVerificationCode;
+              state.lastReceipt.syncStatus="SYNCED";
+            }
+            if(state.archivedReceipt&&state.archivedReceipt.clientTxId===row.clientTxId){
+              state.archivedReceipt.number=result.receiptNumber||result.id||state.archivedReceipt.number;
+              state.archivedReceipt.receiptVerificationCode=result.receiptVerificationCode||state.archivedReceipt.receiptVerificationCode;
+              state.archivedReceipt.syncStatus="SYNCED";
+            }
+          }else{
+            const result=await callServer(row.action,row.payload);
+            if(!result||result.success===false)throw new Error("Server did not confirm "+row.action+" ("+row.clientTxId+").");
+            actions=readOfflineActionsMirror().filter(x=>x.clientTxId!==row.clientTxId);
+            writeOfflineActionsMirror(actions);
+            try{await offlineDbDelete(row.clientTxId);}catch(_){}
+            if(Array.isArray(result.products))state.products=result.products;
+            if(Array.isArray(result.credits))state.credits=result.credits;
+            if(Array.isArray(result.history))state.stocktakeHistory=result.history;
+            if(result.statistics)state.statistics=result.statistics;
+            if(["stocktake","saveProduct"].includes(row.action))refreshInventory=true;
+            if(["createPurchaseOrder","recordSupplierPayment","receivePurchaseOrder","saveSupplier"].includes(row.action))refreshSuppliers=true;
+          }
+          synced++;
+        }
+        if(refreshInventory){
+          try{state.batches=await callServer("batches");}catch(_){}
+          try{state.stocktakeHistory=await callServer("stocktakeHistory");}catch(_){}
+        }
+        if(refreshSuppliers){
+          try{state.supplierData=await callServer("suppliers");}catch(_){}
+          try{state.batches=await callServer("batches");}catch(_){}
+        }
+        if(synced){
+          saveOfflineSnapshot();
+          notify(synced+" offline item"+(synced===1?"":"s")+" synchronized in the original transaction order.");
+          if(state.currentPage==="sale"&&!state.receiptOpen)renderPage();
+        }
+      }catch(e){
+        notify("An offline item needs attention and remains safely queued: "+(e.message||e),true);
+      }finally{
+        offlineActionsSyncBusy=false;
+        renderOfflineStatus();refreshStockBadge();
+      }
+    }
     function saveOfflineSnapshot() {
       if (!state.token || storageGet("mf_token", "") !== state.token) return;
       const snapshot = { savedAt: Date.now(), user: state.user, organisation: state.organisation, statistics: state.statistics || {}, dailySummary: state.dailySummary || null, products: Array.isArray(state.products) ? state.products : [], credits: Array.isArray(state.credits) ? state.credits : [], permissions: state.permissions || {}, promotionSettings: state.promotionSettings || {enabled:false,discountType:"PERCENT",discountValue:0,version:0}, paymentSettings: state.paymentSettings || null, activeShift: state.activeShift || null, batches: Array.isArray(state.batches) ? state.batches : [], stocktakeHistory: Array.isArray(state.stocktakeHistory) ? state.stocktakeHistory : [], supplierData: state.supplierData || null, dailyClose: state.dailyClose || null, members: Array.isArray(state.members) ? state.members : [], audit: state.audit || null, myActivity: state.myActivity || null, salesActivity: state.salesActivity || null, myCodes: state.myCodes || null, pairedDevices: Array.isArray(state.pairedDevices) ? state.pairedDevices : [] };
@@ -3395,25 +3457,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       notify("Offline sale saved on this device. Receipt "+localReceipt+" is PENDING SYNC, not yet confirmed online.",true);
       return true;
     }
-    async function syncOfflineSales() {
-      if(offlineSalesSyncBusy||!state.token||!state.user||!state.organisation||state.offlineMode||!navigator.onLine)return;
-      offlineSalesSyncBusy=true;let synced=0;
-      try{
-        const orgId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";
-        let queue=readOfflineSalesQueue();
-        const eligible=queue.filter(row=>row.organisationId===orgId&&row.memberId===memberId);
-        for(const row of eligible){
-          const result=await callServer("sale",row.payload);
-          if(!result||result.success!==true)throw new Error("The server did not confirm pending sale "+row.localReceipt+".");
-          queue=queue.filter(item=>item.clientTxId!==row.clientTxId);writeOfflineSalesQueue(queue);synced++;
-          if(Array.isArray(result.products))state.products=result.products;
-          if(result.statistics)state.statistics=result.statistics;
-          if(state.lastReceipt&&state.lastReceipt.clientTxId===row.clientTxId){state.lastReceipt.number=result.receiptNumber||result.id||state.lastReceipt.number;state.lastReceipt.receiptVerificationCode=result.receiptVerificationCode||state.lastReceipt.receiptVerificationCode;state.lastReceipt.syncStatus="SYNCED";}if(state.archivedReceipt&&state.archivedReceipt.clientTxId===row.clientTxId){state.archivedReceipt.number=result.receiptNumber||result.id||state.archivedReceipt.number;state.archivedReceipt.receiptVerificationCode=result.receiptVerificationCode||state.archivedReceipt.receiptVerificationCode;state.archivedReceipt.syncStatus="SYNCED";}const receiptPreview=$("receiptGatePreview");if(receiptPreview&&state.lastReceipt)receiptPreview.innerHTML=receiptDecisionPreview(state.lastReceipt);
-        }
-        if(synced){saveOfflineSnapshot();notify(synced+" offline sale"+(synced===1?"":"s")+" synced successfully. Online stock and receipts are now updated.");}
-      }catch(error){notify("A pending offline sale needs attention: "+(error.message||error)+". It remains saved on this device.",true);}
-      finally{offlineSalesSyncBusy=false;renderOfflineStatus();refreshStockBadge();if(synced&&state.currentPage==="sale"&&!state.receiptOpen)renderPage();}
-    }
+    async function syncOfflineSales(){return syncOfflineActions();}
+
     function hideStartupScreen() {
       const screen=$("mfStartupScreen");if(!screen||screen.dataset.hidden==="1")return;
       screen.dataset.hidden="1";screen.classList.add("is-hidden");
@@ -5701,7 +5746,7 @@ function renderInventory() {
             <div><label for="stocktakeQuantity">Quantity physically counted</label><input id="stocktakeQuantity" type="number" min="0" max="100000000" step="0.001" placeholder="Enter counted quantity"></div>
             <div><label for="stocktakeReason">Reason</label><select id="stocktakeReason"><option value="Routine physical count">Routine physical count</option><option value="Damaged / expired stock">Damaged / expired stock</option><option value="Missing stock">Missing stock</option><option value="Opening balance / correction">Opening balance / correction</option></select></div>
             <div class="span-two"><label for="stocktakeNote">Note (optional)</label><input id="stocktakeNote" maxlength="180" placeholder="Short explanation, if needed"></div>
-          </div><button id="saveStocktakeButton" class="btn full" type="button" onclick="recordStocktake()" ${state.offlineMode||!navigator.onLine?"disabled":""}>${state.offlineMode||!navigator.onLine?"Reconnect to record a stocktake":"Save physical count"}</button>
+          </div><button id="saveStocktakeButton" class="btn full" type="button" onclick="recordStocktake()">Save physical count</button>
           <p class="tiny">Stocktakes require a live connection so an old count cannot overwrite sales made on another device. Each count is saved as an auditable stock movement.</p>`:'<div class="empty">Add your products first, then you can count them here.</div>'}
           <h4>Recent stocktake history</h4>${stocktakeHistory}
         </div>`;
@@ -5709,7 +5754,7 @@ function renderInventory() {
 
     async function recordStocktake(){
       if(state.stocktakeBusy)return;
-      if(state.offlineMode||!navigator.onLine){notify("Reconnect before recording a stocktake. Your live stock may have changed on another device.",true);return;}
+
       const productId=$("stocktakeProduct")?$("stocktakeProduct").value:"";
       const quantityRaw=$("stocktakeQuantity")?$("stocktakeQuantity").value:"";
       const quantity=Number(quantityRaw),reason=$("stocktakeReason")?$("stocktakeReason").value:"",note=$("stocktakeNote")?$("stocktakeNote").value.trim():"";
@@ -5725,7 +5770,18 @@ function renderInventory() {
       const button=$("saveStocktakeButton");
       if(button){button.disabled=true;button.textContent="Saving verified count…";}
       try{
-        const result=await callServer("stocktake",{productId:productId,countedQuantity:quantity,reason:reason,note:note,clientTxId:state.stocktakeAttempt.clientTxId});
+        const stockPayload={productId:productId,countedQuantity:quantity,reason:reason,note:note,clientTxId:state.stocktakeAttempt.clientTxId};
+        if(state.offlineMode||!navigator.onLine){
+          await queueOfflineAction("stocktake",stockPayload,stockPayload.clientTxId);
+          const product=state.products.find(p=>p.id===productId);
+          if(product)product.qty=quantity;
+          state.stocktakeHistory=state.stocktakeHistory||[];
+          state.stocktakeHistory.unshift({id:"LOCAL-"+stockPayload.clientTxId,productId:productId,productName:product?product.name:"Product",quantityChange:0,quantityAfter:quantity,notes:"PENDING SYNC · "+reason+(note?" — "+note:""),actorName:state.user.name||"Cashier",at:new Date().toISOString(),syncStatus:"PENDING"});
+          state.stocktakeAttempt=null;saveOfflineSnapshot();renderPage();refreshStockBadge();
+          notify("Physical count saved on this device. It will sync in the same order as your sales.",true);
+          return;
+        }
+        const result=await callServer("stocktake",stockPayload);
         if(Array.isArray(result.products))state.products=result.products;
         if(Array.isArray(result.history))state.stocktakeHistory=result.history;
         state.stocktakeAttempt=null;
@@ -6052,7 +6108,13 @@ function renderTeam() {
       if(!reason){notify("Enter a reason for the refund.",true);if($("receiptRefundReason"))$("receiptRefundReason").focus();return;}
       const button=document.querySelector(".receipt-refund-box button");if(button){button.disabled=true;button.textContent="Processing refund…";}
       try{
-        const result=await callServer("refundSale",{saleId:receipt.saleId,items:items,paymentMethod:$("receiptRefundMethod")?$("receiptRefundMethod").value:"Cash",reason:reason,restock:Boolean($("receiptRefundRestock")&&$("receiptRefundRestock").checked),clientTxId:window.crypto&&crypto.randomUUID?crypto.randomUUID():"RFD-"+Date.now()});
+        const refundPayload={saleId:receipt.saleId,items:items,paymentMethod:$("receiptRefundMethod")?$("receiptRefundMethod").value:"Cash",reason:reason,restock:Boolean($("receiptRefundRestock")&&$("receiptRefundRestock").checked),clientTxId:window.crypto&&crypto.randomUUID?crypto.randomUUID():"RFD-"+Date.now()};
+        if(state.offlineMode||!navigator.onLine){
+          await queueOfflineAction("refundSale",refundPayload,refundPayload.clientTxId);
+          notify("Refund request saved locally. It is pending server confirmation; do not pay it twice.",true);
+          return;
+        }
+        const result=await callServer("refundSale",refundPayload);
         notify("Refund recorded · "+(result.refundNumber||"")+" · "+formatReceiptMoney(result.amount||0,receipt.currency));
         await verifyReceiptCode($("receiptCheckCode")?$("receiptCheckCode").value:"");
       }catch(error){notify(error.message||"Refund could not be completed.",true);if(button){button.disabled=false;button.textContent="Confirm selected refund";}}
@@ -6270,7 +6332,14 @@ function renderTutorial(){
       const button=$("recordSupplierPaymentButton");
       if(button){button.disabled=true;button.textContent="Saving payment record…";}
       try{
-        const result=await callServer("recordSupplierPayment",{supplierId:supplierId,amount:amount,method:method,note:note,clientTxId:state.supplierPaymentAttempt.clientTxId});
+        const supplierPaymentPayload={supplierId:supplierId,amount:amount,method:method,note:note,clientTxId:state.supplierPaymentAttempt.clientTxId};
+        if(state.offlineMode||!navigator.onLine){
+          await queueOfflineAction("recordSupplierPayment",supplierPaymentPayload,supplierPaymentPayload.clientTxId);
+          state.supplierPaymentAttempt=null;saveOfflineSnapshot();
+          notify("Supplier payment record saved locally and queued. It is not yet in the online accounts.",true);
+          return;
+        }
+        const result=await callServer("recordSupplierPayment",supplierPaymentPayload);
         state.supplierPaymentAttempt=null;
         state.supplierData={suppliers:result.suppliers||[],orders:result.orders||[],supplierPayments:result.supplierPayments||[]};
         renderPage();
@@ -6301,7 +6370,14 @@ function renderTutorial(){
       const button=$("createPurchaseOrderButton");
       if(button){button.disabled=true;button.textContent="Creating order…";}
       try{
-        state.supplierData=await callServer("createPurchaseOrder",Object.assign({},payload,{clientTxId:state.purchaseOrderAttempt.clientTxId}));
+        const poPayload=Object.assign({},payload,{clientTxId:state.purchaseOrderAttempt.clientTxId});
+        if(state.offlineMode||!navigator.onLine){
+          await queueOfflineAction("createPurchaseOrder",poPayload,poPayload.clientTxId);
+          state.purchaseOrderAttempt=null;saveOfflineSnapshot();
+          notify("Purchase order saved locally and queued. It will appear in supplier records after sync.",true);
+          return;
+        }
+        state.supplierData=await callServer("createPurchaseOrder",poPayload);
         state.purchaseOrderAttempt=null;
         const duplicate=Boolean(state.supplierData&&state.supplierData.duplicate);renderPage();notify(duplicate ? "This purchase order was already saved; no duplicate was created." : "Purchase order created.");
       }catch(e){notify(e.message,true);}
