@@ -3318,15 +3318,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       try{
         const orgId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";
         let actions=(await readAllOfflineActions()).filter(x=>x.organisationId===orgId&&x.memberId===memberId);
-        let sales=readOfflineSalesQueue().filter(x=>x.organisationId===orgId&&x.memberId===memberId);
+        let sales=(await readAllOfflineSalesQueue()).filter(x=>x.organisationId===orgId&&x.memberId===memberId);
         const work=actions.map(row=>({kind:"action",row,at:row.createdAt||""})).concat(sales.map(row=>({kind:"sale",row,at:row.createdAt||""}))).sort((a,b)=>a.at.localeCompare(b.at));
         for(const item of work){
           const row=item.row;
           if(item.kind==="sale"){
             const result=await callServer("sale",row.payload);
             if(!result||result.success!==true)throw new Error("The server did not confirm pending sale "+row.localReceipt+".");
-            sales=readOfflineSalesQueue().filter(x=>x.clientTxId!==row.clientTxId);
-            writeOfflineSalesQueue(sales);
+            sales=sales.filter(x=>x.clientTxId!==row.clientTxId);
+            await writeOfflineSalesQueue(sales);
             if(Array.isArray(result.products))state.products=result.products;
             if(result.statistics)state.statistics=result.statistics;
             if(state.lastReceipt&&state.lastReceipt.clientTxId===row.clientTxId){
@@ -3409,8 +3409,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       try { const rows=JSON.parse(storageGet(MF_OFFLINE_SALES_KEY,"[]")); return Array.isArray(rows)?rows:[]; }
       catch (_) { return []; }
     }
-    function writeOfflineSalesQueue(rows) {
-      if(!storageSet(MF_OFFLINE_SALES_KEY,JSON.stringify(Array.isArray(rows)?rows:[]))) throw new Error("This device could not save the offline sale. Free up browser storage and try again; no sale was recorded.");
+    async function writeOfflineSalesQueue(rows){
+      const safe=Array.isArray(rows)?rows:[];
+      await openOfflineDb().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction(MF_OFFLINE_SALES_STORE,"readwrite"),store=tx.objectStore(MF_OFFLINE_SALES_STORE);store.clear();safe.forEach(row=>store.put(row));tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error||new Error("Offline sales could not be saved."));};}));
+      storageSet(MF_OFFLINE_SALES_KEY,JSON.stringify(safe));
+    }
+    async function readAllOfflineSalesQueue(){
+      const [dbRows,mirror]=await Promise.all([offlineDbGetAll(MF_OFFLINE_SALES_STORE).catch(()=>[]),Promise.resolve(readOfflineSalesQueue())]);
+      const map=new Map();dbRows.concat(mirror).forEach(row=>{if(row&&row.clientTxId)map.set(row.clientTxId,row);});
+      const rows=Array.from(map.values()).sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||"")));
+      storageSet(MF_OFFLINE_SALES_KEY,JSON.stringify(rows));return rows;
     }
     function renderOfflineStatus() {
       const main=$("mainContent"); if(!main)return;
@@ -3439,7 +3447,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       return code;
     }
 
-    function queueOfflineSale(payload,total) {
+    async function queueOfflineSale(payload,total) {
       if(!state.user||!state.organisation)throw new Error("Sign in to an authorised workspace before recording an offline sale.");
       if(!Array.isArray(payload.payments)||payload.payments.length!==1||payload.payments[0].method!=="Cash")throw new Error("Only cash sales can be saved offline. M-Pesa, card, split payments and Deni need a live connection.");
       if(Number(payload.cashTendered||0)+0.001<total)throw new Error("Cash received is less than the sale total. Correct the cash amount before saving.");
@@ -3457,7 +3465,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if(!clientTxId||queue.some(row=>row.clientTxId===clientTxId))throw new Error("This sale already exists in the offline queue. Do not submit it again.");
       const createdAt=new Date().toISOString(),localReceipt="PENDING-"+String(clientTxId).replace(/[^a-z0-9]/gi,"").slice(0,8).toUpperCase();
       queue.push({clientTxId,organisationId,memberId,createdAt,localReceipt,total:Number(total),payload,items});
-      writeOfflineSalesQueue(queue);
+      await writeOfflineSalesQueue(queue);
       const sold={};items.forEach(item=>{sold[item.id]=(sold[item.id]||0)+item.qty;});
       state.products=state.products.map(product=>sold[product.id]?Object.assign({},product,{qty:Math.max(0,Number(product.qty)-sold[product.id])}):product);
       const offlineSubtotal=items.reduce((sum,item)=>sum+Number(item.originalLineTotal||item.lineTotal||0),0);state.lastReceipt={number:localReceipt,clientTxId,syncStatus:"PENDING",receiptVerificationCode:payload.receiptVerificationCode||"",dateText:new Date(createdAt).toLocaleString(),organisation:state.organisation.name,currency:state.organisation.currency||"KES",customer:String(payload.customerName||"").trim(),customerPhone:payload.customerPhone||"",cashier:state.user.name||"Cashier",showCashier:receiptCashierPreference(),items,subtotal:offlineSubtotal,discount:Math.max(0,offlineSubtotal-Number(total)),total:Number(total),payments:[{method:"Cash",amount:Number(total)}],changeDue:Math.max(0,Number(payload.cashTendered||0)-Number(total)),memo:"OFFLINE SALE · PENDING SYNC"};
@@ -5446,7 +5454,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       };
       try {
         salePayload.receiptVerificationCode = salePayload.receiptVerificationCode || createLocalReceiptVerificationCode();
-        if(state.offlineMode||(typeof navigator!=="undefined"&&navigator.onLine===false)){queueOfflineSale(salePayload,total);return;}
+        if(state.offlineMode||(typeof navigator!=="undefined"&&navigator.onLine===false)){await queueOfflineSale(salePayload,total);return;}
         const result = await callServer("sale", salePayload);
         if (!result || result.success !== true) throw new Error("The sale could not be confirmed by the server.");
         rememberSaleCustomer(customerName,savedCustomerPhone);
@@ -5496,7 +5504,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         notify("Sale confirmed. Choose what to do with receipt " + state.lastReceipt.number + ".");
       } catch (error) {
         if(method==="Cash"&&isNetworkUnavailableError(error)){
-          try{queueOfflineSale(salePayload,total);return;}
+          try{await queueOfflineSale(salePayload,total);return;}
           catch(queueError){notify(queueError.message||"The offline sale could not be saved.",true);}
         }
         notify(error.message, true);
