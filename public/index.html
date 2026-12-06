@@ -5813,7 +5813,7 @@ function renderInventory() {
       const button=$("saveStocktakeButton");
       if(button){button.disabled=true;button.textContent="Saving verified count…";}
       try{
-        const stockPayload={productId:productId,countedQuantity:quantity,reason:reason,note:note,clientTxId:state.stocktakeAttempt.clientTxId};
+        const stockProduct=state.products.find(p=>p.id===productId);const stockPayload={productId:productId,countedQuantity:quantity,reason:reason,note:note,clientTxId:state.stocktakeAttempt.clientTxId,expectedQuantity:Number(stockProduct&&stockProduct.qty||0)};
         if(state.offlineMode||!navigator.onLine){
           await queueOfflineAction("stocktake",stockPayload,stockPayload.clientTxId);
           const product=state.products.find(p=>p.id===productId);
