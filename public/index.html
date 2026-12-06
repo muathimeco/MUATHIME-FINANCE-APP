@@ -3641,7 +3641,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
     async function callServer(action, payload) {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        throw new Error("You are offline. Muathime is showing saved information only. Reconnect before making or changing business records.");
+        throw new Error("You are offline. This action needs a live connection; cached screens and supported local transaction queues remain available.");
       }
       const response = await fetchApi_("https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api", {
         method: "POST",
