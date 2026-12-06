@@ -3296,13 +3296,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       try { window.localStorage.removeItem(key); } catch (_) {}
     }
     // Durable offline outbox: IndexedDB primary, localStorage mirror for recovery.
-    const MF_OFFLINE_DB="muathime_offline_v1",MF_OFFLINE_STORE="outbox",MF_OFFLINE_ACTIONS_KEY="mf_offline_actions_v1";
-    function openOfflineDb(){return new Promise((resolve,reject)=>{if(!("indexedDB" in window)){reject(new Error("IndexedDB is unavailable."));return;}const q=indexedDB.open(MF_OFFLINE_DB,1);q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains(MF_OFFLINE_STORE))q.result.createObjectStore(MF_OFFLINE_STORE,{keyPath:"clientTxId"});};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}
-    async function offlineDbWrite(row){const db=await openOfflineDb();return new Promise((resolve,reject)=>{const tx=db.transaction(MF_OFFLINE_STORE,"readwrite");tx.objectStore(MF_OFFLINE_STORE).put(row);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};});}
-    async function offlineDbDelete(id){const db=await openOfflineDb();return new Promise((resolve,reject)=>{const tx=db.transaction(MF_OFFLINE_STORE,"readwrite");tx.objectStore(MF_OFFLINE_STORE).delete(id);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};});}
+    const MF_OFFLINE_DB="muathime_offline_v1",MF_OFFLINE_STORE="outbox",MF_OFFLINE_SALES_STORE="sales",MF_OFFLINE_SNAPSHOT_STORE="snapshots",MF_OFFLINE_ACTIONS_KEY="mf_offline_actions_v1";
+    function openOfflineDb(){return new Promise((resolve,reject)=>{if(!("indexedDB" in window)){reject(new Error("IndexedDB is unavailable."));return;}const q=indexedDB.open(MF_OFFLINE_DB,2);q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains(MF_OFFLINE_STORE))db.createObjectStore(MF_OFFLINE_STORE,{keyPath:"clientTxId"});if(!db.objectStoreNames.contains(MF_OFFLINE_SALES_STORE))db.createObjectStore(MF_OFFLINE_SALES_STORE,{keyPath:"clientTxId"});if(!db.objectStoreNames.contains(MF_OFFLINE_SNAPSHOT_STORE))db.createObjectStore(MF_OFFLINE_SNAPSHOT_STORE,{keyPath:"id"});};q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+    }
+    function offlineDbPut(store,row){return openOfflineDb().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction(store,"readwrite");tx.objectStore(store).put(row);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error||new Error("Local database write failed."));};tx.onabort=()=>{db.close();reject(tx.error||new Error("Local database write was cancelled."));};}));}
+    function offlineDbDeleteFrom(store,id){return openOfflineDb().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction(store,"readwrite");tx.objectStore(store).delete(id);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};}));}
+    function offlineDbGetAll(store){return openOfflineDb().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction(store,"readonly"),q=tx.objectStore(store).getAll();q.onsuccess=()=>resolve(q.result||[]);q.onerror=()=>reject(q.error);tx.oncomplete=()=>db.close();tx.onerror=()=>{db.close();reject(tx.error);};}));}
+    async function offlineDbWrite(row){return offlineDbPut(MF_OFFLINE_STORE,row);}
+    async function offlineDbDelete(id){return offlineDbDeleteFrom(MF_OFFLINE_STORE,id);}
+    async function offlineDbSaveSnapshot(snapshot){return offlineDbPut(MF_OFFLINE_SNAPSHOT_STORE,{id:"workspace",snapshot:snapshot});}
+    async function offlineDbReadSnapshot(){const rows=await offlineDbGetAll(MF_OFFLINE_SNAPSHOT_STORE);return rows.find(x=>x.id==="workspace")?.snapshot||null;}
     function readOfflineActionsMirror(){try{const a=JSON.parse(storageGet(MF_OFFLINE_ACTIONS_KEY,"[]"));return Array.isArray(a)?a:[];}catch(_){return [];}}
-    function writeOfflineActionsMirror(rows){if(!storageSet(MF_OFFLINE_ACTIONS_KEY,JSON.stringify(rows)))throw new Error("Could not save offline action. Free up device storage and retry.");}
-    async function queueOfflineAction(action,payload,clientTxId){if(!state.user||!state.organisation||!state.token)throw new Error("Sign in online once with Remember Me enabled before using offline actions.");const orgId=state.organisation.id||state.organisation.organisationId||"";const id=clientTxId||("MF-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));const row={clientTxId:id,action:action,payload:JSON.parse(JSON.stringify(payload||{})),organisationId:orgId,memberId:state.user.id,createdAt:new Date().toISOString(),status:"PENDING"};const mirror=readOfflineActionsMirror();if(mirror.some(x=>x.clientTxId===id))return row;if(mirror.length>=2000)throw new Error("Offline queue is full. Reconnect and synchronize first.");mirror.push(row);writeOfflineActionsMirror(mirror);try{await offlineDbWrite(row);}catch(e){mirror.pop();writeOfflineActionsMirror(mirror);throw e;}renderOfflineStatus();return row;}
+    function writeOfflineActionsMirror(rows){storageSet(MF_OFFLINE_ACTIONS_KEY,JSON.stringify(rows));}
+    async function readAllOfflineActions(){const [dbRows,mirror]=await Promise.all([offlineDbGetAll(MF_OFFLINE_STORE).catch(()=>[]),Promise.resolve(readOfflineActionsMirror())]);const map=new Map();dbRows.concat(mirror).forEach(row=>{if(row&&row.clientTxId)map.set(row.clientTxId,row);});const rows=Array.from(map.values()).sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||"")));writeOfflineActionsMirror(rows);return rows;}
+    async function queueOfflineAction(action,payload,clientTxId){if(!state.user||!state.organisation||!state.token)throw new Error("Sign in online once and enable Remember Me before using offline actions.");const orgId=state.organisation.id||state.organisation.organisationId||"";const id=clientTxId||("MF-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));const row={clientTxId:id,action:action,payload:JSON.parse(JSON.stringify(payload||{})),organisationId:orgId,memberId:state.user.id,createdAt:new Date().toISOString(),status:"PENDING"};const existing=await readAllOfflineActions();if(existing.some(x=>x.clientTxId===id))return row;if(existing.length>=2000)throw new Error("Offline queue is full. Reconnect and synchronize first.");await offlineDbWrite(row);existing.push(row);writeOfflineActionsMirror(existing);renderOfflineStatus();return row;}
     let offlineActionsSyncBusy=false;
     async function syncOfflineActions(){
       if(offlineActionsSyncBusy||!state.token||!state.user||!state.organisation||state.offlineMode||!navigator.onLine)return;
@@ -3310,7 +3317,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       let synced=0,refreshInventory=false,refreshSuppliers=false,refreshSummary=false;
       try{
         const orgId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";
-        let actions=readOfflineActionsMirror().filter(x=>x.organisationId===orgId&&x.memberId===memberId);
+        let actions=(await readAllOfflineActions()).filter(x=>x.organisationId===orgId&&x.memberId===memberId);
         let sales=readOfflineSalesQueue().filter(x=>x.organisationId===orgId&&x.memberId===memberId);
         const work=actions.map(row=>({kind:"action",row,at:row.createdAt||""})).concat(sales.map(row=>({kind:"sale",row,at:row.createdAt||""}))).sort((a,b)=>a.at.localeCompare(b.at));
         for(const item of work){
@@ -3335,7 +3342,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           }else{
             const result=await callServer(row.action,row.payload);
             if(!result||result.success===false)throw new Error("Server did not confirm "+row.action+" ("+row.clientTxId+").");
-            actions=readOfflineActionsMirror().filter(x=>x.clientTxId!==row.clientTxId);
+            actions=actions.filter(x=>x.clientTxId!==row.clientTxId);
             writeOfflineActionsMirror(actions);
             try{await offlineDbDelete(row.clientTxId);}catch(_){}
             if(Array.isArray(result.products))state.products=result.products;
@@ -3369,31 +3376,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         renderOfflineStatus();refreshStockBadge();
       }
     }
-    function saveOfflineSnapshot() {
-      if (!state.token || storageGet("mf_token", "") !== state.token) return;
-      const snapshot = { savedAt: Date.now(), user: state.user, organisation: state.organisation, statistics: state.statistics || {}, dailySummary: state.dailySummary || null, products: Array.isArray(state.products) ? state.products : [], credits: Array.isArray(state.credits) ? state.credits : [], permissions: state.permissions || {}, promotionSettings: state.promotionSettings || {enabled:false,discountType:"PERCENT",discountValue:0,version:0}, paymentSettings: state.paymentSettings || null, activeShift: state.activeShift || null, batches: Array.isArray(state.batches) ? state.batches : [], stocktakeHistory: Array.isArray(state.stocktakeHistory) ? state.stocktakeHistory : [], supplierData: state.supplierData || null, dailyClose: state.dailyClose || null, members: Array.isArray(state.members) ? state.members : [], audit: state.audit || null, myActivity: state.myActivity || null, salesActivity: state.salesActivity || null, myCodes: state.myCodes || null, pairedDevices: Array.isArray(state.pairedDevices) ? state.pairedDevices : [] };
-      try { storageSet("mf_offline_snapshot", JSON.stringify(snapshot)); } catch (_) {}
+    function buildOfflineSnapshot(){
+      return {savedAt:Date.now(),user:state.user,organisation:state.organisation,statistics:state.statistics||{},dailySummary:state.dailySummary||null,products:Array.isArray(state.products)?state.products:[],credits:Array.isArray(state.credits)?state.credits:[],permissions:state.permissions||{},promotionSettings:state.promotionSettings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0},paymentSettings:state.paymentSettings||null,activeShift:state.activeShift||null,batches:Array.isArray(state.batches)?state.batches:[],stocktakeHistory:Array.isArray(state.stocktakeHistory)?state.stocktakeHistory:[],supplierData:state.supplierData||null,dailyClose:state.dailyClose||null,members:Array.isArray(state.members)?state.members:[],audit:state.audit||null,myActivity:state.myActivity||null,salesActivity:state.salesActivity||null,myCodes:state.myCodes||null,pairedDevices:Array.isArray(state.pairedDevices)?state.pairedDevices:[]};
     }
-    function readOfflineSnapshot() {
-      try {
-        const snapshot = JSON.parse(storageGet("mf_offline_snapshot", "null"));
-        if (!snapshot || !snapshot.savedAt || Date.now() - Number(snapshot.savedAt) > 7 * 24 * 60 * 60 * 1000) return null;
-        if (!snapshot.user || !snapshot.organisation || !snapshot.permissions) return null;
-        return snapshot;
-      } catch (_) { return null; }
+    function saveOfflineSnapshot(){
+      if(!state.token||storageGet("mf_token","")!==state.token)return;
+      const snapshot=buildOfflineSnapshot();
+      storageSet("mf_offline_snapshot",JSON.stringify(snapshot));
+      offlineDbSaveSnapshot(snapshot).catch(()=>{});
     }
-    function openOfflineSnapshot() {
-      const snapshot = readOfflineSnapshot();
-      if (!snapshot || !storageGet("mf_token", "")) return false;
-      state.token = storageGet("mf_token", "");
-      state.user = snapshot.user; state.organisation = snapshot.organisation; state.statistics = snapshot.statistics || {}; state.dailySummary = snapshot.dailySummary || null;
-      state.products = Array.isArray(snapshot.products) ? snapshot.products : []; state.credits = Array.isArray(snapshot.credits) ? snapshot.credits : []; state.permissions = snapshot.permissions || {}; state.promotionSettings = snapshot.promotionSettings || {enabled:false,discountType:"PERCENT",discountValue:0,version:0}; state.paymentSettings = snapshot.paymentSettings || null; state.activeShift = snapshot.activeShift || null; state.batches = Array.isArray(snapshot.batches) ? snapshot.batches : []; state.stocktakeHistory = Array.isArray(snapshot.stocktakeHistory) ? snapshot.stocktakeHistory : []; state.supplierData = snapshot.supplierData || null; state.dailyClose = snapshot.dailyClose || null; state.members = Array.isArray(snapshot.members) ? snapshot.members : []; state.audit = snapshot.audit || null; state.myActivity = snapshot.myActivity || null; state.salesActivity = snapshot.salesActivity || null; state.myCodes = snapshot.myCodes || null; state.pairedDevices = Array.isArray(snapshot.pairedDevices) ? snapshot.pairedDevices : [];
-      state.offlineMode = true; state.currentPage = "overview";
-      $("authentication").classList.add("hidden"); $("application").classList.remove("hidden");
-      $("organisationLabel").textContent = state.organisation.name + " · " + state.organisation.category + " · OFFLINE VIEW";
-      buildNavigation(); renderPage(); refreshStockBadge(); refreshNotificationBadge();
-      renderOfflineStatus(); hideStartupScreen();
-      notify("Offline mode: your saved dashboard is ready. Cash sales can be queued until internet returns.", true);
+    function readOfflineSnapshot(){
+      try{const snapshot=JSON.parse(storageGet("mf_offline_snapshot","null"));if(!snapshot||!snapshot.savedAt||Date.now()-Number(snapshot.savedAt)>30*24*60*60*1000)return null;if(!snapshot.user||!snapshot.organisation||!snapshot.permissions)return null;return snapshot;}catch(_){return null;}
+    }
+    async function openOfflineSnapshot(){
+      let snapshot=readOfflineSnapshot();
+      if(!snapshot){try{snapshot=await offlineDbReadSnapshot();}catch(_){}}
+      if(!snapshot||!snapshot.user||!snapshot.organisation||!storageGet("mf_token",""))return false;
+      state.token=storageGet("mf_token","");
+      state.user=snapshot.user;state.organisation=snapshot.organisation;state.statistics=snapshot.statistics||{};state.dailySummary=snapshot.dailySummary||null;
+      state.products=Array.isArray(snapshot.products)?snapshot.products:[];state.credits=Array.isArray(snapshot.credits)?snapshot.credits:[];state.permissions=snapshot.permissions||{};state.promotionSettings=snapshot.promotionSettings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0};state.paymentSettings=snapshot.paymentSettings||null;state.activeShift=snapshot.activeShift||null;state.batches=Array.isArray(snapshot.batches)?snapshot.batches:[];state.stocktakeHistory=Array.isArray(snapshot.stocktakeHistory)?snapshot.stocktakeHistory:[];state.supplierData=snapshot.supplierData||null;state.dailyClose=snapshot.dailyClose||null;state.members=Array.isArray(snapshot.members)?snapshot.members:[];state.audit=snapshot.audit||null;state.myActivity=snapshot.myActivity||null;state.salesActivity=snapshot.salesActivity||null;state.myCodes=snapshot.myCodes||null;state.pairedDevices=Array.isArray(snapshot.pairedDevices)?snapshot.pairedDevices:[];
+      state.offlineMode=true;state.currentPage="overview";
+      $("authentication").classList.add("hidden");$("application").classList.remove("hidden");
+      $("organisationLabel").textContent=state.organisation.name+" · "+state.organisation.category+" · OFFLINE VIEW";
+      buildNavigation();renderPage();refreshStockBadge();refreshNotificationBadge();renderOfflineStatus();hideStartupScreen();
+      notify("Offline workspace restored from this device. Pending transactions remain saved here until sync.",true);
       return true;
     }
 
@@ -3876,7 +3882,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         syncOfflineSales();
         syncOfflineActions();
       } catch (error) {
-        if ((typeof navigator !== "undefined" && navigator.onLine === false || isNetworkUnavailableError(error)) && openOfflineSnapshot()) return;
+        if ((typeof navigator !== "undefined" && navigator.onLine === false || isNetworkUnavailableError(error)) && await openOfflineSnapshot()) return;
         storageRemove("mf_token");
         state.token = "";
         state.user = null;
