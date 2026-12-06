@@ -3307,7 +3307,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     async function syncOfflineActions(){if(offlineActionsSyncBusy||!state.token||!state.user||!state.organisation||state.offlineMode||!navigator.onLine)return;offlineActionsSyncBusy=true;let synced=0;try{const orgId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";const rows=readOfflineActionsMirror().filter(x=>x.organisationId===orgId&&x.memberId===memberId).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));for(const row of rows){const result=await callServer(row.action,row.payload);if(!result||result.success===false)throw new Error("Server did not confirm "+row.action+" ("+row.clientTxId+").");writeOfflineActionsMirror(readOfflineActionsMirror().filter(x=>x.clientTxId!==row.clientTxId));try{await offlineDbDelete(row.clientTxId);}catch(_){}if(Array.isArray(result.products))state.products=result.products;if(Array.isArray(result.credits))state.credits=result.credits;if(result.statistics)state.statistics=result.statistics;synced++;}if(synced){saveOfflineSnapshot();notify(synced+" offline action"+(synced===1?"":"s")+" synchronized.");}}catch(e){notify("Offline action remains queued: "+(e.message||e),true);}finally{offlineActionsSyncBusy=false;renderOfflineStatus();refreshStockBadge();if(synced)syncOfflineSales();}}
     function saveOfflineSnapshot() {
       if (!state.token || storageGet("mf_token", "") !== state.token) return;
-      const snapshot = { savedAt: Date.now(), user: state.user, organisation: state.organisation, statistics: state.statistics || {}, dailySummary: state.dailySummary || null, products: Array.isArray(state.products) ? state.products : [], credits: Array.isArray(state.credits) ? state.credits : [], permissions: state.permissions || {}, promotionSettings: state.promotionSettings || {enabled:false,discountType:"PERCENT",discountValue:0,version:0} };
+      const snapshot = { savedAt: Date.now(), user: state.user, organisation: state.organisation, statistics: state.statistics || {}, dailySummary: state.dailySummary || null, products: Array.isArray(state.products) ? state.products : [], credits: Array.isArray(state.credits) ? state.credits : [], permissions: state.permissions || {}, promotionSettings: state.promotionSettings || {enabled:false,discountType:"PERCENT",discountValue:0,version:0}, paymentSettings: state.paymentSettings || null, activeShift: state.activeShift || null, batches: Array.isArray(state.batches) ? state.batches : [], stocktakeHistory: Array.isArray(state.stocktakeHistory) ? state.stocktakeHistory : [], supplierData: state.supplierData || null, dailyClose: state.dailyClose || null, members: Array.isArray(state.members) ? state.members : [], audit: state.audit || null, myActivity: state.myActivity || null, salesActivity: state.salesActivity || null, myCodes: state.myCodes || null, pairedDevices: Array.isArray(state.pairedDevices) ? state.pairedDevices : [] };
       try { storageSet("mf_offline_snapshot", JSON.stringify(snapshot)); } catch (_) {}
     }
     function readOfflineSnapshot() {
@@ -3323,7 +3323,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if (!snapshot || !storageGet("mf_token", "")) return false;
       state.token = storageGet("mf_token", "");
       state.user = snapshot.user; state.organisation = snapshot.organisation; state.statistics = snapshot.statistics || {}; state.dailySummary = snapshot.dailySummary || null;
-      state.products = Array.isArray(snapshot.products) ? snapshot.products : []; state.credits = Array.isArray(snapshot.credits) ? snapshot.credits : []; state.permissions = snapshot.permissions || {}; state.promotionSettings = snapshot.promotionSettings || {enabled:false,discountType:"PERCENT",discountValue:0,version:0};
+      state.products = Array.isArray(snapshot.products) ? snapshot.products : []; state.credits = Array.isArray(snapshot.credits) ? snapshot.credits : []; state.permissions = snapshot.permissions || {}; state.promotionSettings = snapshot.promotionSettings || {enabled:false,discountType:"PERCENT",discountValue:0,version:0}; state.paymentSettings = snapshot.paymentSettings || null; state.activeShift = snapshot.activeShift || null; state.batches = Array.isArray(snapshot.batches) ? snapshot.batches : []; state.stocktakeHistory = Array.isArray(snapshot.stocktakeHistory) ? snapshot.stocktakeHistory : []; state.supplierData = snapshot.supplierData || null; state.dailyClose = snapshot.dailyClose || null; state.members = Array.isArray(snapshot.members) ? snapshot.members : []; state.audit = snapshot.audit || null; state.myActivity = snapshot.myActivity || null; state.salesActivity = snapshot.salesActivity || null; state.myCodes = snapshot.myCodes || null; state.pairedDevices = Array.isArray(snapshot.pairedDevices) ? snapshot.pairedDevices : [];
       state.offlineMode = true; state.currentPage = "overview";
       $("authentication").classList.add("hidden"); $("application").classList.remove("hidden");
       $("organisationLabel").textContent = state.organisation.name + " · " + state.organisation.category + " · OFFLINE VIEW";
@@ -3918,16 +3918,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
 
     async function navigate(page) {
-      if (state.offlineMode && page !== "overview" && page !== "download" && page !== "tutorial" && page !== "sale" && page !== "settings") {
-        notify("This section needs a live connection. Your saved dashboard remains available offline.", true);
-        return;
+      if (state.offlineMode && ["team","codes","activity","salesActivity","audit","closing","suppliers","inventory","credits"].includes(page)) {
+        // These screens render the most recently cached data. No server calls are made offline.
       }
       if (state.cameraStream && page !== state.currentPage) stopCameraScanner();
       if (state.receiptOpen) { notify("Choose PRINT, SAVE RECEIPT or DISCARD before continuing.", true); return; }
       state.currentPage = page;
       buildNavigation();
 
-      if (page === "credits") {
+      if (page === "credits") {\n        if (!state.offlineMode) {
         try {
           state.credits = await callServer("credits");
         } catch (error) {
@@ -3936,7 +3935,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         }
       }
 
-      if (page === "team") {
+        }\n\n      if (page === "team") {\n        if (!state.offlineMode) {
         try {
           state.members = await callServer("members");
         } catch (error) {
@@ -3945,7 +3944,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         }
       }
 
-      if (page === "inventory") {
+        }\n\n      if (page === "inventory") {\n        if (!state.offlineMode) {
         try {
           const results = await Promise.all([callServer("batches"), callServer("stocktakeHistory")]);
           state.batches = Array.isArray(results[0]) ? results[0] : [];
@@ -3953,19 +3952,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         } catch (error) { notify(error.message, true); }
       }
 
-      if (page === "suppliers") {
+        }\n\n      if (page === "suppliers") {\n        if (!state.offlineMode) {
         try {
           state.supplierData = await callServer("suppliers");
           state.batches = await callServer("batches");
         } catch (error) { notify(error.message, true); return; }
       }
 
-      if (page === "closing") {
+        }\n\n      if (page === "closing") {\n        if (!state.offlineMode) {
         try { state.dailyClose = await callServer("dailyCloseSummary"); }
         catch (error) { notify(error.message, true); return; }
       }
 
-      if (page === "overview" || page === "settings") {
+        }\n\n      if (page === "overview" || page === "settings") {
         try { await loadPairedDevices(false); }
         catch (error) { state.pairedDevices=[]; notify(error.message,true); }
         if(state.user){
