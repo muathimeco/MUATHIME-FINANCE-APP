@@ -313,11 +313,8 @@ async function savePromotionSettings_(ctx,d){
   if(discountType==='PERCENT'&&discountValue>100)throw new Error('Percentage discount cannot exceed 100%.');
   if(discountType==='FIXED'&&discountValue>1000000)throw new Error('Fixed discount is too large.');
   if(enabled&&discountValue<=0)throw new Error('Enter a discount greater than zero, or turn the promotion off.');
-  const current=await sbOne_('organisation_promotions','select=version&organisation_id=eq.'+enc_(ctx.orgId));
-  const version=Number(current&&current.version||0)+1;
-  const row={organisation_id:ctx.orgId,enabled:enabled,discount_type:discountType,discount_value:discountValue,version:version,updated_at:nowIso_()};
-  if(current)await sbPatch_('organisation_promotions','organisation_id=eq.'+enc_(ctx.orgId),row);
-  else await sbInsert_('organisation_promotions',row);
+  const saved=await sbRpc_('mf_save_organisation_promotion',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_enabled:enabled,p_discount_type:discountType,p_discount_value:discountValue});
+  const version=Number(saved&&saved.version||0);
   await auditInsert_(ctx.orgId,ctx.memberId,'PROMOTION_SETTINGS_UPDATED',{enabled:enabled,discountType:discountType,discountValue:discountValue,version:version});
   return {success:true,settings:{enabled:enabled,discountType:discountType,discountValue:discountValue,version:version},message:enabled?'Promotion saved and will apply to new sales.':'Promotion turned off. Existing receipts are unchanged.'};
 }
