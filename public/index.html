@@ -6350,8 +6350,20 @@ function renderTutorial(){
 
     async function saveSupplierUi(){
       const name=$("supplierName").value.trim();if(!name){notify("Enter supplier name.",true);return;}
-      try{state.supplierData=await callServer("saveSupplier",{name:name,phone:$("supplierPhone").value,email:$("supplierEmail").value});renderPage();notify("Supplier saved.");}
-      catch(e){notify(e.message,true);}
+      const phone=$("supplierPhone").value,email=$("supplierEmail").value;
+      const clientSupplierId=window.crypto&&crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(ch){const r=Math.random()*16|0;return(ch==="x"?r:(r&3|8)).toString(16);});
+      const supplierPayload={clientSupplierId:clientSupplierId,name:name,phone:phone,email:email};
+      try{
+        if(state.offlineMode||!navigator.onLine){
+          await queueOfflineAction("saveSupplier",supplierPayload,"SUP-"+clientSupplierId);
+          const raw=state.supplierData&&typeof state.supplierData==="object"?state.supplierData:{};
+          const suppliers=Array.isArray(raw.suppliers)?raw.suppliers.slice():[];
+          if(!suppliers.some(s=>s.id===clientSupplierId))suppliers.push({id:clientSupplierId,name:name,phone:phone,email:email,balanceDue:0,syncStatus:"PENDING"});
+          state.supplierData={suppliers:suppliers,orders:Array.isArray(raw.orders)?raw.orders:[],supplierPayments:Array.isArray(raw.supplierPayments)?raw.supplierPayments:[]};
+          saveOfflineSnapshot();renderPage();notify("Supplier saved on this device. It can be used in offline purchase orders and will sync first.",true);return;
+        }
+        state.supplierData=await callServer("saveSupplier",supplierPayload);renderPage();notify("Supplier saved.");
+      }catch(e){notify(e.message,true);}
     }
     async function createPurchaseOrderUi(){
       if(state.purchaseOrderBusy)return;
