@@ -3307,7 +3307,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     async function syncOfflineActions(){
       if(offlineActionsSyncBusy||!state.token||!state.user||!state.organisation||state.offlineMode||!navigator.onLine)return;
       offlineActionsSyncBusy=true;
-      let synced=0,refreshInventory=false,refreshSuppliers=false;
+      let synced=0,refreshInventory=false,refreshSuppliers=false,refreshSummary=false;
       try{
         const orgId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";
         let actions=readOfflineActionsMirror().filter(x=>x.organisationId===orgId&&x.memberId===memberId);
@@ -3342,7 +3342,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             if(Array.isArray(result.credits))state.credits=result.credits;
             if(Array.isArray(result.history))state.stocktakeHistory=result.history;
             if(result.statistics)state.statistics=result.statistics;
-            if(["stocktake","saveProduct"].includes(row.action))refreshInventory=true;
+            if(["stocktake","saveProduct","refundSale"].includes(row.action))refreshInventory=true;\n            if(["expense","refundSale","repayCredit","recordSupplierPayment"].includes(row.action))refreshSummary=true;\n            if(row.action==="expense"){const pending=JSON.parse(storageGet("mf_pending_expenses_v1","[]"));storageSet("mf_pending_expenses_v1",JSON.stringify(pending.filter(x=>x.clientTxId!==row.clientTxId)));}
             if(["createPurchaseOrder","recordSupplierPayment","receivePurchaseOrder","saveSupplier"].includes(row.action))refreshSuppliers=true;
           }
           synced++;
