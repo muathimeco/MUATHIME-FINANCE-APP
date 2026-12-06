@@ -3307,9 +3307,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     async function offlineDbSaveSnapshot(snapshot){return offlineDbPut(MF_OFFLINE_SNAPSHOT_STORE,{id:"workspace",snapshot:snapshot});}
     async function offlineDbReadSnapshot(){const rows=await offlineDbGetAll(MF_OFFLINE_SNAPSHOT_STORE);return rows.find(x=>x.id==="workspace")?.snapshot||null;}
     function readOfflineActionsMirror(){try{const a=JSON.parse(storageGet(MF_OFFLINE_ACTIONS_KEY,"[]"));return Array.isArray(a)?a:[];}catch(_){return [];}}
-    function writeOfflineActionsMirror(rows){storageSet(MF_OFFLINE_ACTIONS_KEY,JSON.stringify(rows));}
+    function writeOfflineActionsMirror(rows){return storageSet(MF_OFFLINE_ACTIONS_KEY,JSON.stringify(rows));}
     async function readAllOfflineActions(){const [dbRows,mirror]=await Promise.all([offlineDbGetAll(MF_OFFLINE_STORE).catch(()=>[]),Promise.resolve(readOfflineActionsMirror())]);const map=new Map();dbRows.concat(mirror).forEach(row=>{if(row&&row.clientTxId)map.set(row.clientTxId,row);});const rows=Array.from(map.values()).sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||"")));writeOfflineActionsMirror(rows);return rows;}
-    async function queueOfflineAction(action,payload,clientTxId){if(!state.user||!state.organisation||!state.token)throw new Error("Sign in online once and enable Remember Me before using offline actions.");const orgId=state.organisation.id||state.organisation.organisationId||"";const id=clientTxId||("MF-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));const row={clientTxId:id,action:action,payload:JSON.parse(JSON.stringify(payload||{})),organisationId:orgId,memberId:state.user.id,createdAt:new Date().toISOString(),status:"PENDING"};const existing=await readAllOfflineActions();if(existing.some(x=>x.clientTxId===id))return row;if(existing.length>=2000)throw new Error("Offline queue is full. Reconnect and synchronize first.");await offlineDbWrite(row);existing.push(row);writeOfflineActionsMirror(existing);renderOfflineStatus();return row;}
+    async function queueOfflineAction(action,payload,clientTxId){if(!state.user||!state.organisation||!state.token)throw new Error("Sign in online once and enable Remember Me before using offline actions.");const orgId=state.organisation.id||state.organisation.organisationId||"";const id=clientTxId||("MF-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));const row={clientTxId:id,action:action,payload:JSON.parse(JSON.stringify(payload||{})),organisationId:orgId,memberId:state.user.id,createdAt:new Date().toISOString(),status:"PENDING"};const existing=await readAllOfflineActions();if(existing.some(x=>x.clientTxId===id))return row;if(existing.length>=2000)throw new Error("Offline queue is full. Reconnect and synchronize first.");try{await offlineDbWrite(row);}catch(dbError){existing.push(row);if(!writeOfflineActionsMirror(existing))throw new Error("This browser cannot save offline data. Enable site storage and try again.");renderOfflineStatus();return row;}existing.push(row);writeOfflineActionsMirror(existing);renderOfflineStatus();return row;}
     let offlineActionsSyncBusy=false;
     async function syncOfflineActions(){
       if(offlineActionsSyncBusy||!state.token||!state.user||!state.organisation||state.offlineMode||!navigator.onLine)return;
@@ -3418,8 +3418,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
     async function writeOfflineSalesQueue(rows){
       const safe=Array.isArray(rows)?rows:[];
-      await openOfflineDb().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction(MF_OFFLINE_SALES_STORE,"readwrite"),store=tx.objectStore(MF_OFFLINE_SALES_STORE);store.clear();safe.forEach(row=>store.put(row));tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error||new Error("Offline sales could not be saved."));};}));
-      storageSet(MF_OFFLINE_SALES_KEY,JSON.stringify(safe));
+      try{
+        await openOfflineDb().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction(MF_OFFLINE_SALES_STORE,"readwrite"),store=tx.objectStore(MF_OFFLINE_SALES_STORE);store.clear();safe.forEach(row=>store.put(row));tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error||new Error("Offline sales could not be saved."));};}));
+        storageSet(MF_OFFLINE_SALES_KEY,JSON.stringify(safe));
+      }catch(dbError){if(!storageSet(MF_OFFLINE_SALES_KEY,JSON.stringify(safe)))throw new Error("This browser cannot save offline sales. Enable site storage and retry.");}
     }
     async function readAllOfflineSalesQueue(){
       const [dbRows,mirror]=await Promise.all([offlineDbGetAll(MF_OFFLINE_SALES_STORE).catch(()=>[]),Promise.resolve(readOfflineSalesQueue())]);
@@ -3853,7 +3855,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         await loadApplication();
         if (loginAudio) loginAudio.ready.then(() => playLoginSound(loginAudio));
       } catch (error) {
-        if (typeof navigator !== "undefined" && navigator.onLine === false && openOfflineSnapshot()) return;
+        if (typeof navigator !== "undefined" && navigator.onLine === false && await openOfflineSnapshot()) return;
         notify(error && error.message ? error.message : "Sign-in failed. Please try again.", true);
       } finally {
         if (button) {
