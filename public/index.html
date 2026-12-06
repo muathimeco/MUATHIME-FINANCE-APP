@@ -3919,24 +3919,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
     }
 
-    function signOut() {
-      if (state.receiptOpen) { notify("Complete the receipt decision before signing out.", true); return; }
+    async function signOut(){
+      if(state.receiptOpen){notify("Complete the receipt decision before signing out.",true);return;}
       const currentOrgId=state.organisation&&(state.organisation.id||state.organisation.organisationId),currentMemberId=state.user&&state.user.id;
-      const pendingOfflineCount=readOfflineSalesQueue().filter(row=>row.organisationId===currentOrgId&&row.memberId===currentMemberId).length;
-      if(pendingOfflineCount){
-        if(typeof navigator!=="undefined"&&navigator.onLine===false){notify("Keep this session open until internet returns so pending offline sales can sync.",true);return;}
-        if(!window.confirm(pendingOfflineCount+" offline sale(s) are still waiting to sync. They will remain saved on this device. Sign out anyway?"))return;
+      const pendingSales=(await readAllOfflineSalesQueue()).filter(row=>row.organisationId===currentOrgId&&row.memberId===currentMemberId).length;
+      const pendingActions=(await readAllOfflineActions()).filter(row=>row.organisationId===currentOrgId&&row.memberId===currentMemberId).length;
+      const pendingTotal=pendingSales+pendingActions;
+      if(pendingTotal){
+        if(typeof navigator!=="undefined"&&navigator.onLine===false){notify("You have "+pendingTotal+" unsynchronized item(s). Keep this session open until internet returns so they can sync.",true);return;}
+        if(!window.confirm(pendingTotal+" offline item(s) are still waiting to sync. They remain saved on this device and will sync after you sign in again. Sign out anyway?"))return;
       }
       stopCameraScanner();
-      callServer("logout").catch(function () {});
-      state.token = "";
-      storageRemove("mf_token");
-      storageRemove("mf_offline_snapshot");
-      $("application").classList.add("hidden");
-      $("authentication").classList.remove("hidden");
-      showAuth("login");
+      callServer("logout").catch(function(){});
+      state.token="";storageRemove("mf_token");
+      $("application").classList.add("hidden");$("authentication").classList.remove("hidden");showAuth("login");
     }
-
 
     let muathimeInstallPrompt = null;
     window.addEventListener("beforeinstallprompt", function(event) {
