@@ -4326,7 +4326,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           <label for="promotionValue">DISCOUNT VALUE</label>
           <input id="promotionValue" type="number" min="0.01" step="0.01" max="${promotion.discountType==="FIXED"?"1000000":"100"}" value="${Number(promotion.discountValue||0)||""}" placeholder="${promotion.discountType==="FIXED"?"e.g. 20.00":"e.g. 10"}" oninput="updatePromotionPreview()">
           <div class="settings-info" id="promotionPreview"><strong>Customer preview</strong><p>${promotion.enabled?"The discount is active on new sales.":"Promotion is currently off."} Original product prices and stock values are never overwritten.</p></div>
-          <button class="btn full settings-save" type="button" onclick="savePromotionSettings()">Save promotion</button>
+          <button class="btn full settings-save" type="button" onclick="savePromotionSettings()"  ${state.offlineMode?"disabled":""}>${state.offlineMode?"Connect to internet to save promotion":"Save promotion"}</button>
           <p class="tiny muted">A fixed discount is deducted from each unit and cannot reduce a product below zero. The original price is shown crossed out beside the discounted price on checkout, customer displays and receipts. Past receipts are never changed.</p>
         </section>`:"";
       const pairing=state.devicePairingResult,pairingValid=Boolean(pairing&&pairing.expiresAt&&new Date(pairing.expiresAt).getTime()>Date.now());
@@ -4416,6 +4416,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const enabled=$("promotionEnabled")&&$("promotionEnabled").checked,type=$("promotionType")?$("promotionType").value:"PERCENT",value=Number($("promotionValue")&&$("promotionValue").value||0),box=$("promotionPreview");
       if(!box)return;
       const currency=state.organisation&&state.organisation.currency||"KES";
+      if($("promotionValue"))$("promotionValue").max=type==="FIXED"?"1000000":"100";
       const text=!enabled?"Promotion is currently off.":value<=0?"Enter a discount value to preview it.":type==="PERCENT"?"Customers receive "+value+"% off each product.":"Customers receive up to "+currency+" "+value.toFixed(2)+" off each product unit.";
       box.innerHTML="<strong>Customer preview</strong><p>"+escapeHtml(text)+" The original product price stays unchanged.</p>";
     }
