@@ -2671,6 +2671,11 @@ html[data-mf-theme="dark"] #authentication .muted {
     @media(max-width:600px){.customer-display-page .payment-poster-methods{grid-template-columns:1fr}}
 
 
+    .payment-details-manual{animation:paymentDetailsEnter .42s cubic-bezier(.2,.8,.2,1) both}
+    .payment-details-manual .payment-poster{animation:paymentDetailsEnter .5s .06s both}
+    @keyframes paymentDetailsEnter{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+    @media(prefers-reduced-motion:reduce){.payment-details-manual,.payment-details-manual .payment-poster{animation:none!important}}
+    
     /* Customer display themes and cinematic sale-complete sequence */
     .customer-display-page .thankyou-scene *{color:#211b15!important}
     .customer-display-page .thankyou-scene .thankyou-eyebrow,.customer-display-page .thankyou-scene .thankyou-caption{color:#b87937!important}
@@ -4084,6 +4089,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         state.customerDisplayStage="thankyou";
         if(state.customerDisplayStageTimer){clearTimeout(state.customerDisplayStageTimer);state.customerDisplayStageTimer=null;}
       }else if(!items.length){
+        state.salePaymentDetailsVisible=false;
         state.customerDisplayStage="idle";state.customerDisplayLastBasketSignature="";
         if(state.customerDisplayStageTimer){clearTimeout(state.customerDisplayStageTimer);state.customerDisplayStageTimer=null;}
       }else if(signature!==state.customerDisplayLastBasketSignature){
@@ -4095,7 +4101,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           }
         },2000);
       }
-      const stage=state.customerDisplayStage||(items.length?"amount":"idle");
+      const stage=state.salePaymentDetailsVisible&&items.length?"payment-details":(state.customerDisplayStage||(items.length?"amount":"idle"));
       const failedMethod=paymentFailure?paymentFailure.method:"";
       const balanceDue=formatMoney(paymentFailure?paymentFailure.balanceDue:saleTotal());
       const displayTheme=prefs.customerDisplayTheme==="dark"?"dark":"light";
@@ -4108,6 +4114,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(escapeHtml(businessName))+'<section class="customer-payment-retry"><div class="retry-symbol">↻</div><div class="retry-kicker">PAYMENT NOT RECEIVED</div><h1>Please try again</h1><p>Payment method: <strong>'+escapeHtml(failedMethod)+'</strong>. Please retry using the payment option shown next.</p><div class="customer-balance-due"><span>BALANCE NEEDED TO PAY</span><strong>'+balanceDue+'</strong></div><div class="retry-progress"><i></i></div></section></div>';
         }else if(stage==="amount"){
           local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(escapeHtml(businessName))+'<section class="customer-display-total-panel"><div class="customer-display-label">TOTAL AMOUNT DUE</div><div class="customer-display-total">'+amountText+'</div><p class="customer-display-hint">Updating your order…</p></section></div>';
+        }else if(stage==="payment-details"){
+          local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(escapeHtml(businessName))+'<div class="customer-display-checkout-layout payment-details-manual"><div class="customer-display-order-column">'+renderCustomerBasket(displayItems,String(state.organisation&&state.organisation.currency||"KES"))+'</div><aside class="customer-display-payment-column"><section class="customer-display-total-panel"><div class="customer-display-label">AMOUNT TO PAY</div><div class="customer-display-total">'+amountText+'</div><p class="customer-display-hint">Payment details are being shown by your cashier</p></section>'+renderPaymentPoster(amountText,methods,businessName,selectedReceiveType)+'</aside></div><footer class="customer-display-footer">Please confirm the business name and amount before making payment</footer></div>';
         }else if(stage==="payment"){
           local.innerHTML='<div class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(escapeHtml(businessName))+'<div class="customer-display-checkout-layout"><div class="customer-display-order-column">'+renderCustomerBasket(displayItems,String(state.organisation&&state.organisation.currency||"KES"))+'</div><aside class="customer-display-payment-column"><section class="customer-display-total-panel"><div class="customer-display-label">BALANCE NEEDED TO PAY</div><div class="customer-display-total">'+balanceDue+'</div><p class="customer-display-hint">Please try again using the payment option below</p></section>'+renderPaymentPoster(balanceDue,methods,businessName,selectedReceiveType||"")+'</aside></div><footer class="customer-display-footer">Payment method attempted: '+escapeHtml(failedMethod||"Not confirmed")+'</footer></div>';
 
@@ -4121,6 +4129,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const results=await Promise.all(ids.map(payloadFor));
       const remoteActive=results.some(x=>x&&x.success&&!x.closed);
       if(local)local.classList.toggle("hidden",remoteActive&&!state.localCustomerViewOpen);
+    }
+    function toggleSalePaymentDetails(){
+      if(!Array.isArray(state.saleItems)||!state.saleItems.length){notify("Add products to the sale before showing payment details.",true);return;}
+      state.salePaymentDetailsVisible=!state.salePaymentDetailsVisible;
+      const button=$("toggleSalePaymentDetails");
+      if(button){button.setAttribute("aria-pressed",state.salePaymentDetailsVisible?"true":"false");button.textContent=state.salePaymentDetailsVisible?"▣ HIDE PAYMENT DETAILS":"▣ SHOW PAYMENT DETAILS";}
+      syncCustomerDisplay();
+      notify(state.salePaymentDetailsVisible?"Payment details are now displayed until you hide them.":"Payment details hidden.");
     }
     function toggleLocalCustomerView(){state.localCustomerViewOpen=!state.localCustomerViewOpen;const box=$("localCustomerDisplay");if(box)box.classList.toggle("hidden",!state.localCustomerViewOpen);syncCustomerDisplay();}
     let customerDisplayTimer=null;
@@ -4220,8 +4236,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       }
       const due=currency+" "+Number(d.paymentFailure&&d.paymentFailure.balanceDue!=null?d.paymentFailure.balanceDue:d.total||0).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2});
       const poster=renderPaymentPoster(due,d.receiveMethods||[],r.organisation||"",d.selectedReceiveType||"");
+      const manualPaymentDetails=stage==="payment-details";
       const basket=renderCustomerBasket(d.items,currency);
-      displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(business)+'<div class="customer-display-checkout-layout"><div class="customer-display-order-column">'+basket+'</div><aside class="customer-display-payment-column"><section class="customer-display-total-panel"><div class="customer-display-label">BALANCE NEEDED TO PAY</div><div class="customer-display-total">'+due+'</div><p class="customer-display-hint">Please try again using the payment option below</p></section>'+poster+'</aside></div><footer class="customer-display-footer">Please confirm the business name and amount before making payment</footer></main>');
+      displayScreen('<main class="customer-display-page customer-display-theme-'+displayTheme+'">'+renderCustomerDisplayHeader(business)+'<div class="customer-display-checkout-layout"><div class="customer-display-order-column">'+basket+'</div><aside class="customer-display-payment-column"><section class="customer-display-total-panel"><div class="customer-display-label">BALANCE NEEDED TO PAY</div><div class="customer-display-total">'+due+'</div><p class="customer-display-hint">'+(manualPaymentDetails?'Payment details are being shown by your cashier':'Please pay using one of the options below')+'</p></section>'+poster+'</aside></div><footer class="customer-display-footer">Please confirm the business name and amount before making payment</footer></main>');
     }
     if(new URLSearchParams(location.search).get('display')==='1')window.addEventListener('load',openCustomerDisplayMode);
 
@@ -4931,6 +4948,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
               </select></div>
               <div id="paymentInputs" class="sale-field-payment-extra"></div>
               <div id="customerReceiveChoiceWrap" class="customer-receive-choice sale-field-receive"><label for="saleReceiveMethod">Customer display payment option</label><select id="saleReceiveMethod" onchange="syncCustomerDisplay()"><option value="">Show all saved options</option>${(state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[]).map(m=>'<option value="'+escapeHtml(m.type)+'">'+escapeHtml(paymentMethodTitle(m))+'</option>').join("")}</select><p class="tiny muted">Shown with the live total on the customer screen.</p></div>
+              <div class="sale-field sale-field-receive sale-payment-details-control"><button id="toggleSalePaymentDetails" type="button" class="btn secondary full" onclick="toggleSalePaymentDetails()" aria-pressed="false">▣ SHOW PAYMENT DETAILS</button><p class="tiny muted">Keep your business payment instructions on the customer screen until you hide them.</p></div>
               <div class="sale-field sale-field-note"><label for="saleMemo">Note / reference</label><input id="saleMemo" placeholder="Optional reference"></div>
               <div class="sale-payment-failed-action"><button type="button" class="btn secondary full" onclick="markPaymentUnsuccessful()">↻ PAYMENT UNSUCCESSFUL · TRY AGAIN</button><span>Shows a retry message and outstanding balance on the customer screen.</span></div><div class="sale-submit-area"><button id="saveSaleButton" class="btn full" onclick="submitSale()">✓ COMPLETE SALE · ENTER</button><p class="tiny muted sale-key-help"><strong>Complete sale · Enter</strong> · After sale: Enter prints receipt · Delete discards it.</p></div>
               <p class="notice sale-payment-notice">Payment methods are recorded for bookkeeping; provider payments are not automatically verified.</p>
