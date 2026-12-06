@@ -3342,7 +3342,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             if(Array.isArray(result.credits))state.credits=result.credits;
             if(Array.isArray(result.history))state.stocktakeHistory=result.history;
             if(result.statistics)state.statistics=result.statistics;
-            if(["stocktake","saveProduct","refundSale"].includes(row.action))refreshInventory=true;\n            if(["expense","refundSale","repayCredit","recordSupplierPayment"].includes(row.action))refreshSummary=true;\n            if(row.action==="expense"){const pending=JSON.parse(storageGet("mf_pending_expenses_v1","[]"));storageSet("mf_pending_expenses_v1",JSON.stringify(pending.filter(x=>x.clientTxId!==row.clientTxId)));}
+            if(["stocktake","saveProduct","refundSale"].includes(row.action))refreshInventory=true;
+            if(["expense","refundSale","repayCredit","recordSupplierPayment"].includes(row.action))refreshSummary=true;\n            if(row.action==="expense"){const pending=JSON.parse(storageGet("mf_pending_expenses_v1","[]"));storageSet("mf_pending_expenses_v1",JSON.stringify(pending.filter(x=>x.clientTxId!==row.clientTxId)));}
             if(["createPurchaseOrder","recordSupplierPayment","receivePurchaseOrder","saveSupplier"].includes(row.action))refreshSuppliers=true;
           }
           synced++;
