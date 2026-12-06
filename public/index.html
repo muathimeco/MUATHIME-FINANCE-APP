@@ -3314,7 +3314,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     async function syncOfflineActions(){
       if(offlineActionsSyncBusy||!state.token||!state.user||!state.organisation||state.offlineMode||!navigator.onLine)return;
       offlineActionsSyncBusy=true;
-      let synced=0,refreshInventory=false,refreshSuppliers=false,refreshSummary=false,refreshShifts=false;
+      let synced=0,refreshInventory=false,refreshSuppliers=false,refreshSummary=false,refreshShifts=false,refreshSettings=false;
       try{
         const orgId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";
         let actions=(await readAllOfflineActions()).filter(x=>x.organisationId===orgId&&x.memberId===memberId);
@@ -3353,6 +3353,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
             if(["expense","refundSale","repayCredit","recordSupplierPayment"].includes(row.action))refreshSummary=true;
             if(row.action==="openShift"&&result.activeShift){state.activeShift=result.activeShift;refreshShifts=true;}
             if(row.action==="closeShift"){state.activeShift=null;refreshShifts=true;}
+            if(["savePromotionSettings","savePaymentSettings"].includes(row.action))refreshSettings=true;
             if(row.action==="expense"){const pending=JSON.parse(storageGet("mf_pending_expenses_v1","[]"));storageSet("mf_pending_expenses_v1",JSON.stringify(pending.filter(x=>x.clientTxId!==row.clientTxId)));}
             if(["createPurchaseOrder","recordSupplierPayment","receivePurchaseOrder","saveSupplier"].includes(row.action))refreshSuppliers=true;
             if(row.action==="receivePurchaseOrder")refreshInventory=true;
@@ -3368,6 +3369,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           try{state.batches=await callServer("batches");}catch(_){}
         }
         if(refreshShifts){try{state.dailyClose=await callServer("dailyCloseSummary");state.activeShift=state.dailyClose.activeShift||null;}catch(_){}}
+        if(refreshSettings){try{const p=await callServer("getPromotionSettings");state.promotionSettings=p.settings||state.promotionSettings;}catch(_){}try{const p=await callServer("getPaymentSettings");state.paymentSettings=p.settings||state.paymentSettings;}catch(_){}}
         if(synced){
           saveOfflineSnapshot();
           notify(synced+" offline item"+(synced===1?"":"s")+" synchronized in the original transaction order.");
@@ -4493,7 +4495,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const button=document.querySelector('.promotion-settings button[onclick="savePromotionSettings()"]');
       if(button){button.disabled=true;button.textContent="Saving promotion…";}
       try{
-        const result=await callServer("savePromotionSettings",{enabled:enabled,discountType:discountType,discountValue:discountValue});
+        const promotionPayload={enabled:enabled,discountType:discountType,discountValue:discountValue};
+        if(state.offlineMode||!navigator.onLine){
+          await queueOfflineAction("savePromotionSettings",promotionPayload,"PROMO-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));
+          state.promotionSettings=Object.assign({},promotionPayload,{version:Number(state.promotionSettings&&state.promotionSettings.version||0)+1,pendingSync:true});
+          repriceCurrentSaleBasket();saveOfflineSnapshot();notify("Promotion saved on this device. New local sales will use it; the setting is pending sync.");renderPage();return;
+        }
+        const result=await callServer("savePromotionSettings",promotionPayload);
         state.promotionSettings=result.settings||{enabled:enabled,discountType:discountType,discountValue:discountValue,version:Number(state.promotionSettings&&state.promotionSettings.version||0)+1};
         repriceCurrentSaleBasket();saveOfflineSnapshot();notify(result.message||"Promotion settings saved.");renderPage();
       }catch(error){notify(error.message||"Could not save promotion settings.",true);}
@@ -4536,6 +4544,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const button=document.querySelector('.payment-methods-settings button[onclick="savePaymentSettings()"]');
       if(button){button.disabled=true;button.textContent="Saving payment methods…";}
       try{
+        if(state.offlineMode||!navigator.onLine){
+          const clientTxId="PAYSET-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2));
+          await queueOfflineAction("savePaymentSettings",Object.assign({},payload,{clientTxId:clientTxId}),clientTxId);
+          state.paymentSettings={...payload,payoutEnabled:false,pendingSync:true};saveOfflineSnapshot();
+          const preview=$("paymentPosterPreview");if(preview)preview.innerHTML=renderPaymentPoster("AMOUNT AT CHECKOUT",receiveMethods,payload.businessName,"");
+          notify("Payment instructions saved on this device. Provider payments are still not verified offline.");return;
+        }
         const result=await callServer("savePaymentSettings",payload);
         state.paymentSettings={...payload,payoutEnabled:false};
         const preview=$("paymentPosterPreview");if(preview)preview.innerHTML=renderPaymentPoster("AMOUNT AT CHECKOUT",receiveMethods,payload.businessName,"");
