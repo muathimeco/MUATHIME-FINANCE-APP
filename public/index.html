@@ -5908,7 +5908,7 @@ function renderInventory() {
         if(state.offlineMode||!navigator.onLine){
           const existing=state.products.find(p=>p.id===payload.id);
           if(existing){
-            const details={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs")};
+            const details={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs"),expected:{name:existing.name,sku:existing.sku||"",reorderAt:Number(existing.reorderAt||0),cost:Number(existing.cost||0),price:Number(existing.price||0),wholesalePrice:Number(existing.wholesalePrice||0),unit:existing.unit||"unit"}};
             await queueOfflineAction("updateProductDetails",details,"PRODUCT-DETAILS-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));
             Object.assign(existing,details);
             saveOfflineSnapshot();notify("Product details saved locally. Stock quantity was preserved and the change is pending sync.",true);renderPage();refreshStockBadge();return;
