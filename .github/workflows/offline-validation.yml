@@ -58,3 +58,11 @@ jobs:
           grep -q 'grant execute on function public.mf_stocktake_adjust' supabase/migrations/20261205232449_audited_stocktake_adjustment.sql
           grep -q 'to service_role' supabase/migrations/20261205232449_audited_stocktake_adjustment.sql
           ! grep -q 'to anon' supabase/migrations/20261205232449_audited_stocktake_adjustment.sql
+          grep -q 'promotionPricingForProduct' public/index.html
+          grep -q 'promotionVersion' public/index.html
+          grep -q 'getPromotionSettings' supabase/functions/muathime-api/index.ts
+          grep -q 'mf_save_organisation_promotion' supabase/functions/muathime-api/index.ts
+          grep -q 'original_unit_price' supabase/migrations/20261206000028_add_organisation_promotions_and_discounted_sales.sql
+          grep -q 'enable row level security' supabase/migrations/20261206000028_add_organisation_promotions_and_discounted_sales.sql
+          grep -q 'originalUnitPrice' public/receipt.html
+

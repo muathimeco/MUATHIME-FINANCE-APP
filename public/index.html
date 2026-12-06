@@ -7,7 +7,6 @@
   <meta name="theme-color" content="#171126">
   <meta name="description" content="Muathime is a simple, secure business management and POS app for Kenyan shops, market traders and SMEs. Manage sales, stock, receipts, suppliers, expenses and staff.">
   <meta name="robots" content="index,follow,max-image-preview:large">
-  <meta name="referrer" content="no-referrer">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Muathime Finance — Business Management & POS">
   <meta property="og:description" content="A simple business POS and management app for Kenyan shops, market traders and SMEs.">
@@ -3265,6 +3264,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       devicePairingResult: null,
       paymentSettings: null,
       paymentSettingsBusy: false,
+      promotionSettings: {enabled:false,discountType:"PERCENT",discountValue:0,version:0},
+      promotionSettingsBusy: false,
       customerDisplayCelebration: null,
       customerDisplayCelebrationTimer: null,
       customerDisplayStage: "idle",
@@ -3301,7 +3302,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     async function syncOfflineActions(){if(offlineActionsSyncBusy||!state.token||!state.user||!state.organisation||state.offlineMode||!navigator.onLine)return;offlineActionsSyncBusy=true;let synced=0;try{const orgId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";const rows=readOfflineActionsMirror().filter(x=>x.organisationId===orgId&&x.memberId===memberId).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));for(const row of rows){const result=await callServer(row.action,row.payload);if(!result||result.success===false)throw new Error("Server did not confirm "+row.action+" ("+row.clientTxId+").");writeOfflineActionsMirror(readOfflineActionsMirror().filter(x=>x.clientTxId!==row.clientTxId));try{await offlineDbDelete(row.clientTxId);}catch(_){}if(Array.isArray(result.products))state.products=result.products;if(Array.isArray(result.credits))state.credits=result.credits;if(result.statistics)state.statistics=result.statistics;synced++;}if(synced){saveOfflineSnapshot();notify(synced+" offline action"+(synced===1?"":"s")+" synchronized.");}}catch(e){notify("Offline action remains queued: "+(e.message||e),true);}finally{offlineActionsSyncBusy=false;renderOfflineStatus();refreshStockBadge();if(synced)syncOfflineSales();}}
     function saveOfflineSnapshot() {
       if (!state.token || storageGet("mf_token", "") !== state.token) return;
-      const snapshot = { savedAt: Date.now(), user: state.user, organisation: state.organisation, statistics: state.statistics || {}, dailySummary: state.dailySummary || null, products: Array.isArray(state.products) ? state.products : [], credits: Array.isArray(state.credits) ? state.credits : [], permissions: state.permissions || {} };
+      const snapshot = { savedAt: Date.now(), user: state.user, organisation: state.organisation, statistics: state.statistics || {}, dailySummary: state.dailySummary || null, products: Array.isArray(state.products) ? state.products : [], credits: Array.isArray(state.credits) ? state.credits : [], permissions: state.permissions || {}, promotionSettings: state.promotionSettings || {enabled:false,discountType:"PERCENT",discountValue:0,version:0} };
       try { storageSet("mf_offline_snapshot", JSON.stringify(snapshot)); } catch (_) {}
     }
     function readOfflineSnapshot() {
@@ -3317,7 +3318,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if (!snapshot || !storageGet("mf_token", "")) return false;
       state.token = storageGet("mf_token", "");
       state.user = snapshot.user; state.organisation = snapshot.organisation; state.statistics = snapshot.statistics || {}; state.dailySummary = snapshot.dailySummary || null;
-      state.products = Array.isArray(snapshot.products) ? snapshot.products : []; state.credits = Array.isArray(snapshot.credits) ? snapshot.credits : []; state.permissions = snapshot.permissions || {};
+      state.products = Array.isArray(snapshot.products) ? snapshot.products : []; state.credits = Array.isArray(snapshot.credits) ? snapshot.credits : []; state.permissions = snapshot.permissions || {}; state.promotionSettings = snapshot.promotionSettings || {enabled:false,discountType:"PERCENT",discountValue:0,version:0};
       state.offlineMode = true; state.currentPage = "overview";
       $("authentication").classList.add("hidden"); $("application").classList.remove("hidden");
       $("organisationLabel").textContent = state.organisation.name + " · " + state.organisation.category + " · OFFLINE VIEW";
@@ -3375,7 +3376,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         const product=state.products.find(p=>p.id===item.id);
         if(!product)throw new Error("A product is missing from this device's saved catalogue. Reconnect before selling it.");
         if(Number(item.qty)<=0||Number(item.qty)>Number(product.qty))throw new Error("Insufficient locally available stock for "+item.name+". Reconnect and refresh stock.");
-        return {id:item.id,name:item.name,qty:Number(item.qty),unit:item.unit||"unit",price:Number(item.price),lineTotal:Number(item.qty)*Number(item.price)};
+        return {id:item.id,name:item.name,qty:Number(item.qty),unit:item.unit||"unit",originalPrice:Number(item.originalPrice==null?item.price:item.originalPrice),discountAmount:Number(item.discountAmount||0),price:Number(item.price),originalLineTotal:Number(item.qty)*Number(item.originalPrice==null?item.price:item.originalPrice),lineTotal:Number(item.qty)*Number(item.price)};
       });
       const clientTxId=payload.clientTxId;
       if(!clientTxId||queue.some(row=>row.clientTxId===clientTxId))throw new Error("This sale already exists in the offline queue. Do not submit it again.");
@@ -3384,7 +3385,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       writeOfflineSalesQueue(queue);
       const sold={};items.forEach(item=>{sold[item.id]=(sold[item.id]||0)+item.qty;});
       state.products=state.products.map(product=>sold[product.id]?Object.assign({},product,{qty:Math.max(0,Number(product.qty)-sold[product.id])}):product);
-      state.lastReceipt={number:localReceipt,clientTxId,syncStatus:"PENDING",receiptVerificationCode:payload.receiptVerificationCode||"",dateText:new Date(createdAt).toLocaleString(),organisation:state.organisation.name,currency:state.organisation.currency||"KES",customer:String(payload.customerName||"").trim(),customerPhone:payload.customerPhone||"",cashier:state.user.name||"Cashier",showCashier:receiptCashierPreference(),items,total:Number(total),payments:[{method:"Cash",amount:Number(total)}],changeDue:Math.max(0,Number(payload.cashTendered||0)-Number(total)),memo:"OFFLINE SALE · PENDING SYNC"};
+      const offlineSubtotal=items.reduce((sum,item)=>sum+Number(item.originalLineTotal||item.lineTotal||0),0);state.lastReceipt={number:localReceipt,clientTxId,syncStatus:"PENDING",receiptVerificationCode:payload.receiptVerificationCode||"",dateText:new Date(createdAt).toLocaleString(),organisation:state.organisation.name,currency:state.organisation.currency||"KES",customer:String(payload.customerName||"").trim(),customerPhone:payload.customerPhone||"",cashier:state.user.name||"Cashier",showCashier:receiptCashierPreference(),items,subtotal:offlineSubtotal,discount:Math.max(0,offlineSubtotal-Number(total)),total:Number(total),payments:[{method:"Cash",amount:Number(total)}],changeDue:Math.max(0,Number(payload.cashTendered||0)-Number(total)),memo:"OFFLINE SALE · PENDING SYNC"};
       state.receiptOpen=true;state.currentPage="sale";saveOfflineSnapshot();buildNavigation();renderPage();updatePaymentInputs();showReceiptDecision();refreshStockBadge();renderOfflineStatus();
       notify("Offline sale saved on this device. Receipt "+localReceipt+" is PENDING SYNC, not yet confirmed online.",true);
       return true;
@@ -3975,6 +3976,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         }
       }
 
+      if((page==="settings"||page==="sale")&&state.user&&!state.offlineMode){
+        try{const previousVersion=Number(state.promotionSettings&&state.promotionSettings.version||0),promotion=await callServer("getPromotionSettings");state.promotionSettings=promotion.settings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0};if(previousVersion!==Number(state.promotionSettings.version||0))repriceCurrentSaleBasket();saveOfflineSnapshot();}
+        catch(error){if(!state.promotionSettings)state.promotionSettings={enabled:false,discountType:"PERCENT",discountValue:0,version:0};notify(error.message||"Promotion settings could not be loaded.",true);}
+      }
+
       if (page === "codes") {
         try { state.myCodes = await callServer("myCodes"); }
         catch (error) { notify(error.message, true); return; }
@@ -4111,7 +4117,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         }
       }
       if(!ids.length||!state.token){if(local)local.classList.remove("hidden");return;}
-      const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:displayItems.map(x=>({name:x.name,qty:x.qty,price:x.price})),showPaymentDetails:show,payments:payments,receiveMethods:methods,selectedReceiveType:selectedReceiveType,displayStage:stage,theme:displayTheme,celebration:celebration,paymentFailure:paymentFailure?{active:true,method:paymentFailure.method,balanceDue:paymentFailure.balanceDue}:null}).catch(function(){return null;});};
+      const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:displayItems.map(x=>({name:x.name,qty:x.qty,price:x.price,originalPrice:x.originalPrice==null?x.price:x.originalPrice,discountAmount:x.discountAmount||0})),showPaymentDetails:show,payments:payments,receiveMethods:methods,selectedReceiveType:selectedReceiveType,displayStage:stage,theme:displayTheme,celebration:celebration,paymentFailure:paymentFailure?{active:true,method:paymentFailure.method,balanceDue:paymentFailure.balanceDue}:null}).catch(function(){return null;});};
       const results=await Promise.all(ids.map(payloadFor));
       const remoteActive=results.some(x=>x&&x.success&&!x.closed);
       if(local)local.classList.toggle("hidden",remoteActive&&!state.localCustomerViewOpen);
@@ -4181,9 +4187,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const rows=(Array.isArray(items)?items:[]).map(function(item){
         const name=escapeHtml(item.name||"Item");
         const qty=Math.max(0,Number(item.qty)||0);
-        const price=Math.max(0,Number(item.price)||0);
+        const price=Math.max(0,Number(item.price)||0),original=Math.max(price,Number(item.originalPrice==null?price:item.originalPrice)),discount=Math.max(0,Number(item.discountAmount||0));
         const line=currency+" "+(qty*price).toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2});
-        return '<div class="customer-display-item"><div class="customer-display-item-name"><strong>'+name+'</strong><small>Qty '+qty.toLocaleString("en-KE")+' × '+currency+' '+price.toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2})+'</small></div><strong class="customer-display-line-total">'+line+'</strong></div>';
+        const oldPrice=discount>0?'<s>'+currency+' '+original.toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2})+'</s> → ':'';
+        return '<div class="customer-display-item"><div class="customer-display-item-name"><strong>'+name+'</strong><small>Qty '+qty.toLocaleString("en-KE")+' × '+oldPrice+currency+' '+price.toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2})+(discount>0?' · Saved '+currency+' '+discount.toLocaleString("en-KE",{minimumFractionDigits:2,maximumFractionDigits:2}):'')+'</small></div><strong class="customer-display-line-total">'+line+'</strong></div>';
       }).join("");
       return '<section class="customer-display-basket"><div class="customer-display-section-head"><span>YOUR ITEMS</span><small>'+(Array.isArray(items)?items.length:0)+' line'+((items||[]).length===1?'':'s')+'</small></div>'+(rows||'<p class="customer-display-hint">Your items will appear here.</p>')+'</section>';
     }
@@ -4309,6 +4316,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           '<label for="payoutEnvironment">DARAJA ENVIRONMENT</label><select id="payoutEnvironment"><option value="sandbox" '+((payment.payoutEnvironment||'sandbox')==='sandbox'?'selected':'')+'>Sandbox — testing only</option><option value="production" '+(payment.payoutEnvironment==='production'?'selected':'')+'>Production — live transactions</option></select>'+
           '<div class="settings-info"><strong>Not connected yet</strong><p>Live transfers require a Safaricom-approved B2C setup, secure server-side credentials and verified result callbacks. The Send Money option above is a customer instruction only.</p><p>Do not paste API secrets or M-Pesa passwords into ordinary settings fields or chat.</p></div>'+
         '</section>':'';
+      const promotion=state.promotionSettings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0};
+      const promotionSettingsHtml=state.user&&state.user.role==="CEO"?`
+        <section class="panel settings-section promotion-settings">
+          <div class="settings-section-heading"><span class="settings-section-icon">%</span><div><h3>Promotion</h3><p class="muted tiny">Set a discount that automatically applies to every product in new sales.</p></div></div>
+          <label class="settings-check"><input id="promotionEnabled" type="checkbox" ${promotion.enabled?"checked":""} onchange="updatePromotionPreview()"> <span>Enable promotion</span></label>
+          <label for="promotionType">DISCOUNT TYPE</label>
+          <select id="promotionType" onchange="updatePromotionPreview()"><option value="PERCENT" ${promotion.discountType!=="FIXED"?"selected":""}>Percentage off (%)</option><option value="FIXED" ${promotion.discountType==="FIXED"?"selected":""}>Fixed amount off each product (${escapeHtml(state.organisation.currency||"KES")})</option></select>
+          <label for="promotionValue">DISCOUNT VALUE</label>
+          <input id="promotionValue" type="number" min="0.01" step="0.01" max="${promotion.discountType==="FIXED"?"1000000":"100"}" value="${Number(promotion.discountValue||0)||""}" placeholder="${promotion.discountType==="FIXED"?"e.g. 20.00":"e.g. 10"}" oninput="updatePromotionPreview()">
+          <div class="settings-info" id="promotionPreview"><strong>Customer preview</strong><p>${promotion.enabled?"The discount is active on new sales.":"Promotion is currently off."} Original product prices and stock values are never overwritten.</p></div>
+          <button class="btn full settings-save" type="button" onclick="savePromotionSettings()"  ${state.offlineMode?"disabled":""}>${state.offlineMode?"Connect to internet to save promotion":"Save promotion"}</button>
+          <p class="tiny muted">A fixed discount is deducted from each unit and cannot reduce a product below zero. The original price is shown crossed out beside the discounted price on checkout, customer displays and receipts. Past receipts are never changed.</p>
+        </section>`:"";
       const pairing=state.devicePairingResult,pairingValid=Boolean(pairing&&pairing.expiresAt&&new Date(pairing.expiresAt).getTime()>Date.now());
       const pairingHtml=pairingValid?'<div class="device-code-label">ONE-TIME DEVICE CODE</div><div class="device-code">'+escapeHtml(pairing.pairCode)+'</div><p>On the new device, open Muathime login, choose <strong>Connect with a device code instead</strong>, enter this code and connect.</p><p class="tiny">This code expires in 5 minutes and can only be used once. Access: '+(pairing.accessMode==="dashboard"?"same dashboard role and permissions":"display information only")+'.</p><button class="btn secondary" onclick="copyPairedDeviceCode(\''+escapeHtml(pairing.pairCode)+'\')">Copy pairing code</button>':pairing?'<strong>Pairing code expired</strong><p>Generate a fresh code to connect the device.</p>':'';
       const rows=devices.length?devices.map(function(d){
@@ -4345,6 +4365,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           '<div class="settings-info"><strong>Display information only</strong><p>Customer displays show the live sale basket and amount due. They do not expose the staff dashboard, reports, employee records or account controls.</p></div>'+
         '</section>'+
         paymentSettingsHtml+
+        promotionSettingsHtml+
         '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">⌂</span><div><h3>Workspace information</h3><p class="muted tiny">Organisation details and account role.</p></div></div>'+
           '<div class="settings-info-row"><span>Organisation</span><strong>'+escapeHtml(state.organisation.name)+'</strong></div><div class="settings-info-row"><span>Account role</span><strong>'+escapeHtml(String(state.user.role).replace(/_/g," "))+'</strong></div><div class="settings-info-row"><span>Category</span><strong>'+escapeHtml(state.organisation.category)+'</strong></div><div class="settings-info-row"><span>Currency</span><strong>'+escapeHtml(state.organisation.currency||"KES")+'</strong></div>'+
           '<p class="tiny muted">Organisation identity, staff permissions and financial access are controlled by your organisation’s authorised administrators.</p>'+
@@ -4391,6 +4412,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const check=$("payMethod_"+type);if(!check)return;
       check.checked=!check.checked;togglePaymentMethodFields(type);
     }
+    function updatePromotionPreview(){
+      const enabled=$("promotionEnabled")&&$("promotionEnabled").checked,type=$("promotionType")?$("promotionType").value:"PERCENT",value=Number($("promotionValue")&&$("promotionValue").value||0),box=$("promotionPreview");
+      if(!box)return;
+      const currency=state.organisation&&state.organisation.currency||"KES";
+      if($("promotionValue"))$("promotionValue").max=type==="FIXED"?"1000000":"100";
+      const text=!enabled?"Promotion is currently off.":value<=0?"Enter a discount value to preview it.":type==="PERCENT"?"Customers receive "+value+"% off each product.":"Customers receive up to "+currency+" "+value.toFixed(2)+" off each product unit.";
+      box.innerHTML="<strong>Customer preview</strong><p>"+escapeHtml(text)+" The original product price stays unchanged.</p>";
+    }
+    async function savePromotionSettings(){
+      if(state.promotionSettingsBusy)return;
+      const enabled=Boolean($("promotionEnabled")&&$("promotionEnabled").checked),discountType=$("promotionType")?$("promotionType").value:"PERCENT",discountValue=Number($("promotionValue")&&$("promotionValue").value||0);
+      if(enabled&&(!Number.isFinite(discountValue)||discountValue<=0)){notify("Enter a promotion discount greater than zero.",true);if($("promotionValue"))$("promotionValue").focus();return;}
+      if(discountType==="PERCENT"&&discountValue>100){notify("Percentage discount cannot exceed 100%.",true);return;}
+      state.promotionSettingsBusy=true;
+      const button=document.querySelector('.promotion-settings button[onclick="savePromotionSettings()"]');
+      if(button){button.disabled=true;button.textContent="Saving promotion…";}
+      try{
+        const result=await callServer("savePromotionSettings",{enabled:enabled,discountType:discountType,discountValue:discountValue});
+        state.promotionSettings=result.settings||{enabled:enabled,discountType:discountType,discountValue:discountValue,version:Number(state.promotionSettings&&state.promotionSettings.version||0)+1};
+        repriceCurrentSaleBasket();saveOfflineSnapshot();notify(result.message||"Promotion settings saved.");renderPage();
+      }catch(error){notify(error.message||"Could not save promotion settings.",true);}
+      finally{state.promotionSettingsBusy=false;}
+    }
+
     async function savePaymentSettings(){
       if(state.paymentSettingsBusy)return;
       const methodTypes=Array.from(document.querySelectorAll('.payment-methods-settings input[id^="payMethod_"]')).map(el=>el.id.replace("payMethod_",""));
@@ -4901,15 +4946,43 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       return `<div class="panel receipt-saved"><div class="panel-head"><div><strong>Last sale saved successfully</strong><div class="tiny">Receipt ${escapeHtml(r.number)} · ${escapeHtml(r.dateText)}</div></div><span class="pill">Receipt ready</span></div><div class="receipt-actions"><button class="btn" onclick="downloadReceiptFile()">↓ Save receipt copy</button><button class="btn secondary" onclick="printSavedReceipt()">Print / Save as PDF</button><button class="btn accent" onclick="shareSavedReceiptWhatsApp()">WhatsApp receipt</button></div></div>`;
     }
 
+    function promotionPricingForProduct(product) {
+      const originalPrice=Math.max(0,Number(product&&product.price||0));
+      const promotion=state.promotionSettings||{};
+      let discountAmount=0;
+      if(promotion.enabled){
+        if(promotion.discountType==="FIXED")discountAmount=Math.min(originalPrice,Math.max(0,Number(promotion.discountValue||0)));
+        else discountAmount=Math.round((originalPrice*Math.max(0,Math.min(100,Number(promotion.discountValue||0)))/100+Number.EPSILON)*100)/100;
+      }
+      discountAmount=Math.min(originalPrice,Math.max(0,Math.round((discountAmount+Number.EPSILON)*100)/100));
+      return {originalPrice:originalPrice,discountAmount:discountAmount,price:Math.max(0,Math.round((originalPrice-discountAmount+Number.EPSILON)*100)/100)};
+    }
+
+    function repriceCurrentSaleBasket() {
+      if(!Array.isArray(state.saleItems)||!state.saleItems.length)return;
+      state.saleItems=state.saleItems.map(function(item){
+        const product=(state.products||[]).find(function(p){return p.id===item.id;});
+        if(!product)return item;
+        const pricing=promotionPricingForProduct(product);
+        return Object.assign({},item,{originalPrice:pricing.originalPrice,discountAmount:pricing.discountAmount,price:pricing.price});
+      });
+      if(state.currentPage==="sale"&&!state.receiptOpen)renderPage();
+      syncCustomerDisplay();
+    }
+
     function renderBasket() {
       const itemsHtml = state.saleItems.length ? state.saleItems.map(function (item, index) {
+        const discounted=Number(item.discountAmount||0)>0;
+        const priceLine=discounted?'<small><s>'+formatMoney(item.originalPrice)+'</s> <strong>'+formatMoney(item.price)+'</strong> each · Save '+formatMoney(item.discountAmount)+' per unit</small>':'<small>'+formatMoney(item.price)+' each</small>';
         return `<div class="line-item">
-          <span>${escapeHtml(item.name)} × ${item.qty} ${escapeHtml(item.unit||"unit")}</span>
+          <span>${escapeHtml(item.name)} × ${item.qty} ${escapeHtml(item.unit||"unit")} ${priceLine}</span>
           <span><strong>${formatMoney(item.price * item.qty)}</strong>
           <button class="btn secondary" onclick="removeSaleItem(${index})" aria-label="Remove ${escapeHtml(item.name)}">×</button></span>
         </div>`;
       }).join("") : `<div class="empty">Your basket is empty. Scan a product or search by name to begin.</div>`;
-      return itemsHtml + `<div class="sale-basket-total"><span>Amount due</span><strong>${formatMoney(saleTotal())}</strong></div>`;
+      const subtotal=state.saleItems.reduce((sum,item)=>sum+Number(item.originalPrice==null?item.price:item.originalPrice)*Number(item.qty||0),0);
+      const savings=Math.max(0,subtotal-saleTotal());
+      return itemsHtml + (savings>0.009?`<div class="sale-basket-total"><span>Subtotal</span><strong><s>${formatMoney(subtotal)}</s></strong></div><div class="sale-basket-total"><span>Promotion savings</span><strong class="success">${formatMoney(savings)}</strong></div>`:"") + `<div class="sale-basket-total"><span>Amount due</span><strong>${formatMoney(saleTotal())}</strong></div>`;
     }
 
     function saleTotal() {
@@ -4943,11 +5016,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         }
         existing.qty += quantity;
       } else {
+        const pricing=promotionPricingForProduct(product);
         state.saleItems.push({
           id: product.id,
           name: product.name,
           qty: quantity,
-          price: product.price,
+          originalPrice: pricing.originalPrice,
+          discountAmount: pricing.discountAmount,
+          price: pricing.price,
           unit: product.unit||"unit"
         });
       }
@@ -5035,7 +5111,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         return;
       }
       if (existing) existing.qty = nextQuantity;
-      else state.saleItems.push({id:product.id,name:product.name,qty:1,price:Number(product.price||0),unit:product.unit||"unit"});
+      else {const pricing=promotionPricingForProduct(product);state.saleItems.push({id:product.id,name:product.name,qty:1,originalPrice:pricing.originalPrice,discountAmount:pricing.discountAmount,price:pricing.price,unit:product.unit||"unit"});}
       const basket = $("saleBasket");
       if (basket) basket.innerHTML = renderBasket();
       if ($("saleQuantity")) $("saleQuantity").value = "1";
@@ -5320,7 +5396,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         payments: payments, cashTendered: cashTendered, customerName: customerName,
         customerPhone: savedCustomerPhone,
         mpesaCode: $("mpesaCode") ? $("mpesaCode").value.trim().toUpperCase() : "",
-        memo: $("saleMemo").value
+        memo: $("saleMemo").value,
+        promotionVersion: Number(state.promotionSettings&&state.promotionSettings.version||0)
       };
       try {
         salePayload.receiptVerificationCode = salePayload.receiptVerificationCode || createLocalReceiptVerificationCode();
@@ -5339,7 +5416,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           customerPhone: $("saleCustomerPhone") ? $("saleCustomerPhone").value.trim() : "",
           cashier: result.cashierName || (state.user && (state.user.displayName || state.user.name)) || "Cashier",
           showCashier: receiptCashierPreference(),
-          items: Array.isArray(result.items) ? result.items : state.saleItems.map(function(item){return {name:item.name,qty:Number(item.qty),price:Number(item.price),lineTotal:Number(item.qty)*Number(item.price)};}),
+          items: Array.isArray(result.items) ? result.items : state.saleItems.map(function(item){return {name:item.name,qty:Number(item.qty),originalPrice:Number(item.originalPrice==null?item.price:item.originalPrice),discountAmount:Number(item.discountAmount||0),price:Number(item.price),lineTotal:Number(item.qty)*Number(item.price)};}),
+          subtotal: Number(result.subtotal == null ? total : result.subtotal),
+          discount: Number(result.discount || 0),
           total: Number(result.total == null ? total : result.total),
           payments: Array.isArray(result.payments) ? result.payments.map(function(p){return {method:p.method === "Credit" ? "Deni" : p.method,amount:Number(p.amount||0)};}) : receiptPayments.map(function(p){return {method:p.method === "Credit" ? "Deni" : p.method,amount:p.amount};}), changeDue: Number(result.changeDue||0),
           mpesaCode: $("mpesaCode") ? $("mpesaCode").value.trim().toUpperCase() : "",
@@ -5423,11 +5502,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
 
     function receiptDecisionPreview(r) {
-      const rows=(r.items||[]).map(function(item){return '<tr><td>'+escapeHtml(item.name)+'<br><small>'+Number(item.qty)+' '+escapeHtml(item.unit||"unit")+' × '+escapeHtml(formatReceiptMoney(item.price,r.currency))+'</small></td><td style="text-align:right">'+escapeHtml(formatReceiptMoney(item.lineTotal,r.currency))+'</td></tr>';}).join("");
+      const rows=(r.items||[]).map(function(item){const discounted=Number(item.discountAmount||0)>0;const original=Number(item.originalPrice==null?item.price:item.originalPrice);return '<tr><td>'+escapeHtml(item.name)+'<br><small>'+Number(item.qty)+' '+escapeHtml(item.unit||"unit")+' × '+(discounted?'<s>'+escapeHtml(formatReceiptMoney(original,r.currency))+'</s> ':'')+'<strong>'+escapeHtml(formatReceiptMoney(item.price,r.currency))+'</strong>'+(discounted?'<br><span style="color:#16834b">Promotion · saved '+escapeHtml(formatReceiptMoney(item.discountAmount,r.currency))+' per unit</span>':'')+'</small></td><td style="text-align:right">'+escapeHtml(formatReceiptMoney(item.lineTotal,r.currency))+'</td></tr>';}).join("");
       const payments=(r.payments||[]).map(function(p){return '<p style="display:flex;justify-content:space-between;gap:8px;margin:3px 0"><span>'+escapeHtml(p.method)+'</span><strong>'+escapeHtml(formatReceiptMoney(p.amount,r.currency))+'</strong></p>';}).join("");
       const code=r.receiptVerificationCode?String(r.receiptVerificationCode):"",qr=code?receiptQrDataUrl(code):"";
       const verify=code?'<div class="verify"><strong>'+(r.syncStatus==="PENDING"?"PENDING SYNC — CHECK AFTER SYNC":"RECEIPT CHECK")+'</strong><div style="display:flex;align-items:center;gap:8px;margin:6px 0">'+(qr?'<div style="width:64px;height:64px;padding:8px;background:#fff;flex:0 0 64px"><img src="'+qr+'" alt="Receipt QR code" style="width:100%;height:100%;image-rendering:pixelated"></div>':'')+'<div style="font-size:11px;text-align:left">Scan with a phone camera to check this receipt.<small style="display:block;font-weight:800;margin-top:4px">'+escapeHtml(code)+'</small></div></div>'+code128Svg(code,34)+'<small>Barcode reader or camera scanner</small></div>':'<p class="tiny">Offline receipt — QR and barcode verification will be available after synchronisation.</p>';
-      return '<div style="text-align:center;font-weight:700">'+escapeHtml(r.organisation||"MUATHIME")+'<br><small>SALES RECEIPT</small></div><hr style="border:0;border-top:1px dashed #777;margin:8px 0"><p>Receipt: <strong>'+escapeHtml(r.number)+'</strong><br>Date/time: '+escapeHtml(r.dateText)+'</p>'+verify+'<p>'+(r.customer?'<br>Customer: '+escapeHtml(r.customer):'')+(r.showCashier!==false&&r.cashier?'<br>Cashier: '+escapeHtml(r.cashier):'')+'</p><table style="width:100%;border-collapse:collapse"><tbody>'+rows+'</tbody></table><p style="display:flex;justify-content:space-between;font-size:16px;font-weight:700"><span>TOTAL</span><span>'+escapeHtml(formatReceiptMoney(r.total,r.currency))+'</span></p><hr style="border:0;border-top:1px dashed #777">'+payments+(r.mpesaCode?'<p>M-Pesa ref: '+escapeHtml(r.mpesaCode)+'</p>':'')+(Number(r.changeDue)>0?'<p>Change: '+escapeHtml(formatReceiptMoney(r.changeDue,r.currency))+'</p>':'')+'<p style="text-align:center;font-size:11px">Thank you.</p>';
+      return '<div style="text-align:center;font-weight:700">'+escapeHtml(r.organisation||"MUATHIME")+'<br><small>SALES RECEIPT</small></div><hr style="border:0;border-top:1px dashed #777;margin:8px 0"><p>Receipt: <strong>'+escapeHtml(r.number)+'</strong><br>Date/time: '+escapeHtml(r.dateText)+'</p>'+verify+'<p>'+(r.customer?'<br>Customer: '+escapeHtml(r.customer):'')+(r.showCashier!==false&&r.cashier?'<br>Cashier: '+escapeHtml(r.cashier):'')+'</p><table style="width:100%;border-collapse:collapse"><tbody>'+rows+'</tbody></table>'+(Number(r.discount||0)>0?'<p style="display:flex;justify-content:space-between"><span>Original subtotal</span><s>'+escapeHtml(formatReceiptMoney(r.subtotal,r.currency))+'</s></p><p style="display:flex;justify-content:space-between;color:#16834b"><span>Promotion savings</span><strong>−'+escapeHtml(formatReceiptMoney(r.discount,r.currency))+'</strong></p>':'')+'<p style="display:flex;justify-content:space-between;font-size:16px;font-weight:700"><span>TOTAL</span><span>'+escapeHtml(formatReceiptMoney(r.total,r.currency))+'</span></p><hr style="border:0;border-top:1px dashed #777">'+payments+(r.mpesaCode?'<p>M-Pesa ref: '+escapeHtml(r.mpesaCode)+'</p>':'')+(Number(r.changeDue)>0?'<p>Change: '+escapeHtml(formatReceiptMoney(r.changeDue,r.currency))+'</p>':'')+'<p style="text-align:center;font-size:11px">Thank you.</p>';
     }
 
     function showReceiptDecision() {
@@ -5964,8 +6043,8 @@ function renderTeam() {
       if(!result)return '<div class="receipt-check-empty"><span class="action-icon">✓</span><strong>Ready to check</strong><span class="tiny">Scan a product or receipt barcode, or enter an online receipt code.</span></div>';
       if(!result.verified)return '<div class="receipt-check-result is-invalid"><strong>Receipt not verified</strong><span>'+escapeHtml(result.message||"No matching receipt was found.")+'</span><p class="tiny">If this receipt was printed while the business was offline, ask the cashier to synchronize and check again. A product barcode belongs in Sales, not Receipt Check.</p></div>';
       const rows=(result.items||[]).map(function(item,index){
-        const remaining=Number(item.remainingQuantity==null?item.quantity:item.remainingQuantity);
-        return '<div class="receipt-check-line"><span>'+escapeHtml(item.name)+' × '+Number(item.quantity||0)+' '+escapeHtml(item.unit||"unit")+'<small class="tiny" style="display:block">Refunded '+Number(item.refundedQuantity||0)+' · Remaining '+remaining+'</small></span><strong>'+escapeHtml(formatReceiptMoney(item.lineTotal||0,result.currency))+'</strong></div>';
+        const remaining=Number(item.remainingQuantity==null?item.quantity:item.remainingQuantity),original=Number(item.originalUnitPrice==null?item.unitPrice:item.originalUnitPrice),discount=Number(item.promotionDiscount||0);
+        return '<div class="receipt-check-line"><span>'+escapeHtml(item.name)+' × '+Number(item.quantity||0)+' '+escapeHtml(item.unit||"unit")+'<small class="tiny" style="display:block">'+(discount>0?'<s>'+escapeHtml(formatReceiptMoney(original,result.currency))+'</s> → '+escapeHtml(formatReceiptMoney(item.unitPrice,result.currency))+' · Promotion saved '+escapeHtml(formatReceiptMoney(discount,result.currency))+' per unit · ':'')+'Refunded '+Number(item.refundedQuantity||0)+' · Remaining '+remaining+'</small></span><strong>'+escapeHtml(formatReceiptMoney(item.lineTotal||0,result.currency))+'</strong></div>';
       }).join("");
       const refundHistory=(result.refunds||[]).map(function(refund){return '<div class="receipt-check-line"><span><strong>'+escapeHtml(refund.number||"Refund")+'</strong><small class="tiny" style="display:block">'+escapeHtml(refund.method||"")+' · '+escapeHtml(refund.reason||"")+' · '+(refund.restocked?"Restocked":"Not restocked")+' · '+escapeHtml(refund.createdAt?new Date(refund.createdAt).toLocaleString():"")+'</small></span><strong>'+escapeHtml(formatReceiptMoney(refund.amount||0,result.currency))+'</strong></div>';}).join("");
       const statusClass=result.status==="VALID"?"is-valid":result.status==="PARTIALLY_REFUNDED"?"is-warning":"is-invalid";
