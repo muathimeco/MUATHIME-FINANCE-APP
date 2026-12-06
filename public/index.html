@@ -3458,8 +3458,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
     async function queueOfflineSale(payload,total) {
       if(!state.user||!state.organisation)throw new Error("Sign in to an authorised workspace before recording an offline sale.");
-      if(!Array.isArray(payload.payments)||payload.payments.length!==1||payload.payments[0].method!=="Cash")throw new Error("Only cash sales can be saved offline. M-Pesa, card, split payments and Deni need a live connection.");
-      if(Number(payload.cashTendered||0)+0.001<total)throw new Error("Cash received is less than the sale total. Correct the cash amount before saving.");
+      if(!Array.isArray(payload.payments)||payload.payments.length!==1||!["Cash","Credit"].includes(payload.payments[0].method))throw new Error("Offline sales support cash or one existing customer credit account. Electronic and split payments need internet.");
+      const isCredit=payload.payments[0].method==="Credit";
+      let creditAccount=null;
+      if(isCredit){
+        if(!payload.creditCustomerId||String(payload.creditCustomerId).startsWith("LOCAL-"))throw new Error("Choose an existing synchronized customer credit account before making an offline Deni sale.");
+        creditAccount=(state.credits||[]).find(x=>x.id===payload.creditCustomerId);
+        if(!creditAccount)throw new Error("This customer credit account is not in the saved offline data. Reconnect and refresh credit accounts.");
+        const limit=Number(creditAccount.creditLimit||0),balance=Number(creditAccount.balance||0);
+        if(limit>0&&balance+Number(total)>limit+0.001)throw new Error("This offline Deni sale would exceed the customer's saved credit limit.");
+      }else if(Number(payload.cashTendered||0)+0.001<total)throw new Error("Cash received is less than the sale total. Correct the cash amount before saving.");
       const organisationId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";
       if(!organisationId||!memberId)throw new Error("This offline session is missing its workspace or cashier identity. Reconnect before recording a sale.");
       const queue=readOfflineSalesQueue();
@@ -3477,7 +3485,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       await writeOfflineSalesQueue(queue);
       const sold={};items.forEach(item=>{sold[item.id]=(sold[item.id]||0)+item.qty;});
       state.products=state.products.map(product=>sold[product.id]?Object.assign({},product,{qty:Math.max(0,Number(product.qty)-sold[product.id])}):product);
-      const offlineSubtotal=items.reduce((sum,item)=>sum+Number(item.originalLineTotal||item.lineTotal||0),0);state.lastReceipt={number:localReceipt,clientTxId,syncStatus:"PENDING",receiptVerificationCode:payload.receiptVerificationCode||"",dateText:new Date(createdAt).toLocaleString(),organisation:state.organisation.name,currency:state.organisation.currency||"KES",customer:String(payload.customerName||"").trim(),customerPhone:payload.customerPhone||"",cashier:state.user.name||"Cashier",showCashier:receiptCashierPreference(),items,subtotal:offlineSubtotal,discount:Math.max(0,offlineSubtotal-Number(total)),total:Number(total),payments:[{method:"Cash",amount:Number(total)}],changeDue:Math.max(0,Number(payload.cashTendered||0)-Number(total)),memo:"OFFLINE SALE · PENDING SYNC"};
+      if(isCredit&&creditAccount){creditAccount.balance=Number(creditAccount.balance||0)+Number(total);creditAccount.purchases=Array.isArray(creditAccount.purchases)?creditAccount.purchases:[];creditAccount.purchases.unshift({amount:Number(total),at:createdAt,items:items.map(x=>({name:x.name,quantity:x.qty})),syncStatus:"PENDING"});}
+      const offlineSubtotal=items.reduce((sum,item)=>sum+Number(item.originalLineTotal||item.lineTotal||0),0);state.lastReceipt={number:localReceipt,clientTxId,syncStatus:"PENDING",receiptVerificationCode:payload.receiptVerificationCode||"",dateText:new Date(createdAt).toLocaleString(),organisation:state.organisation.name,currency:state.organisation.currency||"KES",customer:String(payload.customerName||"").trim(),customerPhone:payload.customerPhone||"",cashier:state.user.name||"Cashier",showCashier:receiptCashierPreference(),items,subtotal:offlineSubtotal,discount:Math.max(0,offlineSubtotal-Number(total)),total:Number(total),payments:payload.payments.map(p=>({method:p.method==="Credit"?"Deni":p.method,amount:Number(p.amount||0)})),changeDue:isCredit?0:Math.max(0,Number(payload.cashTendered||0)-Number(total)),memo:"OFFLINE SALE · PENDING SYNC"};
       state.receiptOpen=true;state.currentPage="sale";saveOfflineSnapshot();buildNavigation();renderPage();updatePaymentInputs();showReceiptDecision();refreshStockBadge();renderOfflineStatus();
       notify("Offline sale saved on this device. Receipt "+localReceipt+" is PENDING SYNC, not yet confirmed online.",true);
       return true;
@@ -5413,7 +5422,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       const savedCustomerPhone = $("saleCustomerPhone") ? $("saleCustomerPhone").value.trim() : "";
       const total = saleTotal();
       const method = $("saleMethod").value;
-      if (state.offlineMode && method !== "Cash") { notify("Only cash sales can be safely saved offline. Reconnect to accept electronic or credit payments.", true); return; }
+      if (state.offlineMode && method !== "Cash" && method !== "Deni") { notify("Offline checkout supports cash and existing customer credit accounts. Electronic payment confirmation needs internet.", true); return; }
       const customerPhone = method === "Deni" ? savedCustomerPhone : "";
       if (method === "Deni" && !customerName) {
         notify("Enter the customer's name for a Deni sale.", true);
