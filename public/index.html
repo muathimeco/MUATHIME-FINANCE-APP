@@ -6318,7 +6318,7 @@ function renderTutorial(){
       if(!shift)return 0;
       let expected=Number(shift.expectedCash||shift.openingCash||0);
       const opened=Date.parse(shift.openedAt||shift.opened_at||0)||0;
-      readOfflineSalesQueue().filter(r=>r.organisationId===(state.organisation.id||state.organisation.organisationId)&&r.memberId===state.user.id&&(!opened||Date.parse(r.createdAt||0)>=opened)).forEach(r=>{expected+=Number(r.total||0);});
+      readOfflineSalesQueue().filter(r=>r.organisationId===(state.organisation.id||state.organisation.organisationId)&&r.memberId===state.user.id&&(!opened||Date.parse(r.createdAt||0)>=opened)&&Array.isArray(r.payload&&r.payload.payments)&&r.payload.payments.length===1&&r.payload.payments[0].method==="Cash").forEach(r=>{expected+=Number(r.total||0);});
       readOfflineActionsMirror().filter(r=>r.organisationId===(state.organisation.id||state.organisation.organisationId)&&r.memberId===state.user.id&&(!opened||Date.parse(r.createdAt||0)>=opened)).forEach(r=>{if(r.action==="expense"&&r.payload&&r.payload.payments&&r.payload.payments.length===1&&r.payload.payments[0].method==="Cash")expected-=Number(r.payload.amount||0);});
       return Math.max(0,Math.round((expected+Number.EPSILON)*100)/100);
     }
