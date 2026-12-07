@@ -5344,10 +5344,10 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
                 '<div class="pos-full-field"><label for="saleMemo">Note / reference</label><input id="saleMemo" placeholder="Optional reference"></div>'+
                 '<div class="pos-full-field" id="customerReceiveChoiceWrap"><label for="saleReceiveMethod">Customer display payment option</label><select id="saleReceiveMethod" onchange="syncCustomerDisplay()"><option value="">Show all saved options</option>'+((state.paymentSettings&&Array.isArray(state.paymentSettings.receiveMethods)?state.paymentSettings.receiveMethods:[]).map(function(m){return '<option value="'+escapeHtml(m.type)+'">'+escapeHtml(paymentMethodTitle(m))+'</option>';}).join(""))+'</select></div>'+
                 '<div class="pos-full-field"><button id="toggleSalePaymentDetails" type="button" class="btn secondary full" onclick="toggleSalePaymentDetails()" aria-pressed="'+(state.salePaymentDetailsVisible?"true":"false")+'">'+(state.salePaymentDetailsVisible?"Hide payment details":"Show payment details")+'</button></div>'+
-                '<div class="pos-full-field"><button type="button" class="btn secondary full" onclick="markPaymentUnsuccessful()">Payment unsuccessful · Try again</button></div>'+
+                '<div class="pos-full-field"><button type="button" class="btn secondary full" onclick="markPaymentUnsuccessful()">PAYMENT UNSUCCESSFUL · TRY AGAIN</button></div>'+
                 '<div class="pos-full-field"><label class="remember-row"><input id="repeatScanToggle" type="checkbox" '+(state.barcodeRepeatEnabled?"checked":"")+' onchange="setRepeatScan(this.checked)"> Repeat scans add quantity</label></div>'+
               '</div></details>'+
-              '<button id="saveSaleButton" class="btn pos-complete-sale" onclick="submitSale()">✓ Complete Sale</button>'+
+              '<button id="saveSaleButton" class="btn pos-complete-sale" onclick="submitSale()">✓ COMPLETE SALE · ENTER</button>'+
               '<p class="pos-key-help">Press Enter to complete sale · Enter again to print receipt</p>'+
             '</div>'+
           '</section>'+
