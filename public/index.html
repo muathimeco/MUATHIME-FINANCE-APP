@@ -3277,6 +3277,54 @@ h1,h2,h3,h4{color:#111820!important;letter-spacing:0!important}
 #application:not(.hidden) #navigation{z-index:100!important}
 #application:not(.hidden) #mainContent.is-entering{animation:none!important;opacity:1!important;transform:none!important}
 </style>
+
+<style id="muathime-compact-header-fix">
+/* Keep the useful tools, remove the oversized blank top area. */
+#application:not(.hidden) .app-header{
+  display:flex!important;
+  position:relative!important;
+  top:auto!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  padding:8px 12px!important;
+  margin:0!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  flex-direction:row!important;
+  flex-wrap:wrap!important;
+  gap:8px 14px!important;
+  border:0!important;
+  border-bottom:1px solid #c7d0da!important;
+  background:#183b60!important;
+  color:#fff!important;
+}
+#application:not(.hidden) .app-header>.header-tools{
+  display:flex!important;
+  flex:1 1 520px!important;
+  width:auto!important;
+  min-width:0!important;
+  align-items:center!important;
+  justify-content:flex-end!important;
+  flex-direction:row!important;
+  gap:8px!important;
+}
+#application:not(.hidden) .app-header .brand-lockup{display:flex!important;align-items:center!important;gap:8px!important}
+#application:not(.hidden) .app-header .brand-logo{width:34px!important;height:34px!important}
+#application:not(.hidden) .app-header .brand,
+#application:not(.hidden) .app-header .tiny{color:#fff!important}
+#application:not(.hidden) .app-header .global-search{width:min(260px,30vw)!important;min-width:150px!important}
+#application:not(.hidden) .app-header .header-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:6px!important;flex-wrap:wrap!important}
+#application:not(.hidden) .app-header .btn{min-height:36px!important;padding:7px 10px!important}
+#application:not(.hidden) .layout{padding-top:12px!important}
+@media(max-width:760px){
+ #application:not(.hidden) .app-header{padding:7px 8px!important}
+ #application:not(.hidden) .app-header>.header-tools{flex:1 1 100%!important;justify-content:flex-start!important;flex-wrap:wrap!important}
+ #application:not(.hidden) .app-header .global-search{width:100%!important;max-width:none!important}
+ #application:not(.hidden) .app-header .header-actions{width:100%!important;justify-content:flex-start!important}
+}
+</style>
+
 </head>
 
 <body>
