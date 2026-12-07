@@ -5275,7 +5275,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
           } catch (scanError) {
             if (status) status.textContent = "Hold the barcode inside the camera view. " + (scanError.message || "");
           }
-          if (state.cameraStream && !overlay.classList.contains("hidden")) state.cameraTimer = window.setTimeout(scanFrame, 180);
+          if (state.cameraStream && !overlay.classList.contains("hidden")) state.cameraTimer = window.setTimeout(scanFrame, 120);
         };
         scanFrame();
       } catch (error) {
