@@ -263,6 +263,14 @@
     .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     .span-two { grid-column: span 2; }
     .sale-layout { display: grid; grid-template-columns: 1.1fr .9fr; gap: 14px; }
+    .sale-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+    .sale-basket-panel,.sale-checkout-panel{padding:16px}
+    .sale-section-heading .tiny,.sale-scan-panel .scan-option,.sale-scan-panel .scan-status,.sale-checkout-title span,.sale-field-previous,.sale-field-receive,.sale-field-note,.sale-payment-failed-action span,.sale-key-help{display:none!important}
+    .sale-scan-panel{margin:0 0 12px;padding:12px;background:var(--page)}
+    .sale-basket-total{font-size:15px;padding:10px 0}
+    .sale-basket-total:last-child{font-size:20px}
+    .sale-submit-area .btn{min-height:54px;font-size:17px}
+    @media(max-width:980px){.sale-workspace{grid-template-columns:1fr}}
     .line-item { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
     .pill { display: inline-block; border-radius: 100px; padding: 4px 9px; background: var(--surface-soft); font-size: 11px; font-weight: 800; }
     .role-pill { color: var(--orange-deep); }
@@ -3181,6 +3189,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         <div class="header-tools">
           <div class="global-search"><span class="search-symbol">⌕</span><input id="globalSearch" type="search" placeholder="Search products, people, credits…" autocomplete="off" oninput="runGlobalSearch()" onkeydown="handleGlobalSearchKey(event)"><div id="globalSearchResults" class="search-results hidden"></div></div>
           <div class="header-actions">
+            <button type="button" class="btn" onclick="startCameraScanner(&quot;sale&quot;)" aria-label="Scan product">▦ Scan</button>
             <div class="tool-wrap"><button id="notificationButton" class="btn secondary" onclick="toggleNotifications()" aria-expanded="false">♧ Alerts <span id="notificationBadge" class="notification-dot">0</span></button><div id="notificationPanel" class="notification-panel hidden"></div></div>
                   <button id="downloadTopButton" class="btn secondary mf-install-compact" onclick="navigate('download')" aria-label="Download Muathime">↓ Download</button>
             <button id="settingsTopButton" class="btn secondary" onclick="navigate('settings')" aria-label="Open settings">⚙ Settings</button>
@@ -5183,12 +5192,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       if(productMatches.length>1){notify("This barcode is linked to more than one product. Ask a manager to correct the duplicate barcode before selling.",true);return;}
       const product = productMatches[0];
       if (!product) {
-        if(state.permissions.manageInventory){
-          await navigate("inventory");
-          const skuField=$("productSku");
-          if(skuField){skuField.value=code;skuField.dispatchEvent(new Event("input",{bubbles:true}));notify("Unknown product barcode added to the new-product form. Enter the name, price and stock, then save.");}
-          else notify("Unknown barcode. Add this product from Stock.",true);
-        }else notify("Unknown barcode. Ask a stock manager to register this product.",true);
+        notify("Product not found. Check the barcode or add it in Stock → Add / edit product.",true);
         return;
       }
       if (Number(product.qty) <= 0) { notify(product.name + " is out of stock. Ask a stock manager to replenish it.", true); return; }
