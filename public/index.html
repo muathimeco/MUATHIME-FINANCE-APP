@@ -3063,7 +3063,83 @@ html.low-performance #customerDisplayRoot *::after {
     .parked-sales-panel .row-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     .parked-sales-panel .row-actions .btn{min-height:42px}
     @media(max-width:650px){.parked-sales-panel .settings-info-row{align-items:flex-start}.parked-sales-panel .row-actions{width:100%}.parked-sales-panel .row-actions .btn{flex:1}}
-  </style>
+  
+
+/* MUATHIME CLASSIC POS: plain, familiar, low-distraction shop-counter interface */
+:root{
+  --page:#e9edf0;--surface:#fff;--surface-soft:#f1f3f5;--text:#20262b;
+  --muted:#59636c;--border:#aeb8c1;--orange:#e88a24;--orange-deep:#a95408;
+  --danger:#b52d27;--success:#237449;--shadow:none;
+}
+body{font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.4;background:#e9edf0;color:#20262b;transition:none}
+body.dark{--page:#20262b;--surface:#2b333a;--surface-soft:#343e46;--text:#f4f6f8;--muted:#c0c8ce;--border:#59656f;--orange:#f0a23b;--orange-deep:#ffc16b;--shadow:none}
+*{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
+.page-shell{width:min(1500px,100% - 24px)}
+.app-header{position:static;padding:10px 0;background:#26323b;color:#fff;border:0;backdrop-filter:none}
+.app-header .brand,.app-header .brand-sub,.app-header .muted{color:#fff}
+.layout{grid-template-columns:170px minmax(0,1fr);gap:10px;padding:10px 0 24px}
+.sidebar{position:sticky;top:8px;border:1px solid #8c989f;border-radius:3px;background:#d9dfe3;padding:5px;box-shadow:none}
+body.dark .sidebar{background:#303a42}
+.nav-button{border-radius:2px;color:#26323b;padding:13px 10px;margin:2px 0;gap:9px;font-size:15px;border:1px solid transparent}
+body.dark .nav-button{color:#f4f6f8}
+.nav-button span{font-size:19px;width:22px;text-align:center}
+.nav-button small{font-size:14px;font-weight:700}
+.nav-button.active{background:#f39a32;color:#20170e;border:1px solid #a85b10}
+.nav-button:hover{background:#f5c17e;color:#20170e}
+.content{min-width:0}
+.panel,.metric,.auth-card,.sidebar{border-radius:3px;box-shadow:none}
+.panel{padding:14px;margin-bottom:10px;border:1px solid #aeb8c1}
+.metric{padding:12px;border:1px solid #aeb8c1}
+.metric-value{font-size:20px}
+.btn{border-radius:3px;padding:12px 16px;box-shadow:none;min-height:42px}
+.btn:hover{transform:none;filter:brightness(.97)}
+input,select,textarea{border-radius:2px;min-height:42px;background:var(--surface)}
+.action-tile{border-radius:3px;box-shadow:none}
+.sale-workspace{gap:8px}
+.sale-basket-panel,.sale-checkout-panel{padding:12px}
+.auth-shell{padding:12px 0;background:#e9edf0}
+.auth-card{width:min(760px,100%);grid-template-columns:230px minmax(0,1fr);border:1px solid #aeb8c1;border-radius:3px}
+.auth-hero{min-height:430px;padding:22px;background:#26323b;color:#fff}
+.auth-hero h1{font-size:30px;line-height:1.1;letter-spacing:0;margin:24px 0 12px}
+.auth-hero em{color:#ffc16b}
+.auth-content{padding:22px}
+.tabs{gap:4px;margin-bottom:16px}
+.tab{border-radius:2px;padding:12px}
+.tab.active{background:#26323b}
+h2{font-size:23px;letter-spacing:0}
+h3{font-size:17px}
+.page-heading{margin-bottom:12px}
+.metrics{gap:8px;margin-bottom:10px}
+.table-wrap{border:1px solid var(--border)}
+th,td{padding:9px 8px}
+.header-actions{gap:5px}
+.header-actions .btn{min-height:36px;padding:8px 10px}
+#globalSearch,#globalSearchResults{display:none!important}
+@media(max-width:760px){
+ .page-shell{width:calc(100% - 12px)}
+ .app-header{padding:8px 0}
+ .layout{display:flex;flex-direction:column;gap:8px;padding-top:8px}
+ .sidebar{position:static;display:flex;overflow-x:auto;gap:4px;white-space:nowrap}
+ .nav-button{flex:0 0 auto;width:auto;min-width:76px;justify-content:center;flex-direction:column;gap:2px;padding:8px 10px}
+ .nav-button span{font-size:18px}
+ .nav-button small{font-size:12px}
+ .auth-card{display:block;width:100%}
+ .auth-hero{min-height:0;padding:16px}
+ .auth-message h1{font-size:25px;margin:10px 0}
+ .auth-hero-bottom{display:none}
+ .auth-content{padding:16px}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .page-heading{align-items:flex-start;flex-direction:column}
+ .form-grid,.grid-two{grid-template-columns:1fr}
+ .span-two{grid-column:auto}
+}
+@media(max-width:420px){
+ .header-actions .mf-install-compact,.header-actions #themeButton{display:none!important}
+ .metric{padding:10px}
+ .metric-value{font-size:18px}
+}
+
+</style>
 <script>
 (function () {
   try {
@@ -4007,21 +4083,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       alert("To install Muathime Finance, open your browser menu and choose Install app or Add to Home screen. If the option is missing, reload the page and try again.");
     }
     function buildNavigation() {
-      // Keep the original direct navigation: every permitted section is visible without a More menu.
+      // Simple shop-counter navigation: only the jobs most staff use every day.
       const links = [
-        ["overview", "◫", "Home", true],
-        ["sale", "＋", "Sell", state.permissions.makeSales],
-        ["receiptChecker", "▥", "Receipt check", state.permissions.makeSales || state.permissions.viewSalesActivity],
+        ["overview", "⌂", "Home", true],
+        ["sale", "+", "Sell", state.permissions.makeSales],
         ["inventory", "▤", "Stock", state.permissions.manageInventory],
-        ["audit", "⌁", "Reports", state.permissions.viewAudit],
         ["expense", "−", "Expenses", state.permissions.manageExpenses],
+        ["salesActivity", "▣", "Sales", state.permissions.viewSalesActivity],
         ["team", "♙", "Staff", state.permissions.manageTeam],
-        ["credits", "◉", "Credit", state.permissions.manageCredits],
-        ["salesActivity", "▣", "Sales log", state.permissions.viewSalesActivity],
-        ["suppliers", "♧", "Suppliers", state.permissions.manageInventory],
-        ["codes", "▣", "Access code", true],
-        ["activity", "◷", "My activity", true],
-        ["closing", "▤", "Close day", state.permissions.manageShifts],
+        ["audit", "=", "Reports", state.permissions.viewAudit],
       ];
       $("navigation").innerHTML = links.filter(function(link){ return link[3]; }).map(function(link) {
         return `<button class="nav-button ${link[0] === state.currentPage ? "active" : ""}"
