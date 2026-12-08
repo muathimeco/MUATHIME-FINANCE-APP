@@ -5,6 +5,7 @@ import vm from "node:vm";
 
 const sourceHtml = fs.readFileSync("public/index.html", "utf8");
 const inlineScripts = [...sourceHtml.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+  .filter(match => !/type=["\']application\/ld\+json["\']/i.test(match[0].slice(0, match[0].indexOf(">"))));
 assert.ok(inlineScripts.length > 0, "the app must contain its inline application script");
 for (const [index, match] of inlineScripts.entries()) {
   new vm.Script(match[1], { filename: "public/index.html inline script " + index });
