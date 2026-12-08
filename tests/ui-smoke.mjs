@@ -84,7 +84,7 @@ try {
   });
   await main.getByRole("button", { name: "New journal" }).click();
   await main.getByRole("button", { name: "Validate and post journal" }).click();
-  assert.match(await main.innerText(), /Enter a description and date\./, "Run 1: missing journal details must be rejected");
+  assert.match(await page.locator("#toast").innerText(), /Enter a description and date\./, "Run 1: missing journal details must be rejected");
   await main.locator("#journalDescription").fill("Test journal");
   await main.locator("#journalDate").fill("2026-12-08");
   const journalRows = main.locator("#journalLines [data-journal-line]");
