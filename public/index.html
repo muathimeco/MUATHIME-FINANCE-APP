@@ -6937,18 +6937,18 @@ function renderTutorial(){
       }).join("");
     }
     function findManuDestination(question) {
-      const q=String(question||"").toLowerCase();
-      const asksLocation=/(where|which (page|screen|section)|how do i|how can i|take me|open|go to|find|i need to|i want to)/.test(q);
+      const q=String(question||"").toLowerCase().replace(/[’']/g,"'");
+      const asksLocation=/(where|which (page|screen|section|button)|how (do|can|to)|take me|show me|open|go to|find|help me|i need to|i want to|can i|how do i)/.test(q);
       if(!asksLocation)return null;
       const routes=[
-        {page:"sale",label:"Sell",terms:["make a sale","record a sale","sell a product","checkout","cashier","checkout","selling","scan a product","scan item"]},
-        {page:"inventory",label:"Stock",terms:["stock","inventory","product","add item","new item","barcode","reorder","low stock","supplier stock"]},
-        {page:"expense",label:"Expenses",terms:["expense","spending","money spent","record cost","business cost","petty cash"]},
-        {page:"salesActivity",label:"Sales",terms:["sales history","past sale","previous sale","daily sales","transactions","receipt","refund","sales report"]},
-        {page:"team",label:"Staff",terms:["staff","employee","team member","worker","employee code","access code","invite staff","remove staff"]},
-        {page:"accounting",label:"Accounts",terms:["accounting","ledger","ledgers","trial balance","profit and loss","profit & loss","balance sheet","cash flow","cashbook","accounts payable","accounts receivable","mpesa reconciliation","reconciliation"]},
-        {page:"audit",label:"Reports",terms:["report","audit","business performance","overview report","activity log"]},
-        {page:"overview",label:"Home",terms:["dashboard","business overview","summary","today overview","business performance overview"]}
+        {page:"sale",label:"Sell",terms:["make a sale","record a sale","sell a product","sell item","checkout","cashier","selling","scan a product","scan item","charge a customer","take payment","complete sale"]},
+        {page:"inventory",label:"Stock",terms:["stock","inventory","product","products","add item","new item","barcode","reorder","low stock","supplier stock","purchase order","receive stock","stocktake","stock take","change price","edit product","update quantity"]},
+        {page:"expense",label:"Expenses",terms:["expense","expenses","spending","money spent","record cost","business cost","petty cash","pay a bill","record payment"]},
+        {page:"salesActivity",label:"Sales",terms:["sales history","past sale","previous sale","daily sales","transactions","receipt","refund","sales report","sales made","view sales","check a sale","cancel a sale"]},
+        {page:"team",label:"Staff",terms:["staff","employee","team member","worker","employee code","access code","invite staff","remove staff","add employee","create employee","staff permissions","team access"]},
+        {page:"accounting",label:"Accounts",terms:["accounting","ledger","ledgers","trial balance","profit and loss","profit & loss","balance sheet","cash flow","cashbook","accounts payable","accounts receivable","mpesa reconciliation","reconciliation","journal","chart of accounts","debtor","creditor","tax report"]},
+        {page:"audit",label:"Reports",terms:["report","audit","business performance","overview report","activity log","who changed","who did what","user activity"]},
+        {page:"overview",label:"Home",terms:["dashboard","business overview","summary","today overview","business performance overview","today's numbers","today numbers"]}
       ];
       for(const route of routes)if(route.terms.some(term=>q.includes(term)))return route;
       return null;
