@@ -225,6 +225,78 @@ try {
     assert.notEqual(snap.panel.fg,snap.panel.bg,"dashboard panel text must be readable in "+mode);
   }
   console.log("PASS: theme matrix (4 toggles), theme persistence (2 reloads), header/sidebar/dashboard/form contrast.");
+  // Explicitly exercise the three exact areas marked in the user's screenshot.
+  await page.evaluate(() => { state.products = []; navigate("overview"); });
+  await main.locator(".mf-setup-panel .quick-actions .action-tile").first().waitFor({ state: "visible" });
+  assert.ok(await main.locator(".mf-setup-panel .quick-actions .action-tile").count() >= 2,
+    "quick-start tiles must be present for a new business");
+  const highlightedSnapshot = async () => page.evaluate(() => {
+    const style = (selector) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const cs = getComputedStyle(el);
+      return { bg: cs.backgroundColor, fg: cs.color, opacity: Number(cs.opacity), text: (el.innerText || "").trim() };
+    };
+    const nav = document.querySelector("#navigation");
+    const welcome = document.querySelector("#mainContent .welcome-strip");
+    const tiles = [...document.querySelectorAll("#mainContent .mf-setup-panel .quick-actions .action-tile")];
+    const contrast = (a,b) => {
+      const rgb = value => {
+        const m = value.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/);
+        if (!m) return null;
+        return m.slice(1,4).map(Number).map(v => {
+          v /= 255; return v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
+        });
+      };
+      const x=rgb(a), y=rgb(b); if(!x||!y) return 0;
+      const lum=v=>.2126*v[0]+.7152*v[1]+.0722*v[2];
+      const l1=lum(x),l2=lum(y); return (Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05);
+    };
+    const navBg=getComputedStyle(nav).backgroundColor;
+    const navItems=[...nav.querySelectorAll(".nav-button")].filter(el=>el.offsetParent!==null).map(el=>{
+      const cs=getComputedStyle(el), label=el.querySelector("small")||el;
+      return {text:(label.innerText||"").trim(),fg:getComputedStyle(label).color,bg:cs.backgroundColor,opacity:Number(cs.opacity)};
+    });
+    const welcomeTitle=welcome?.querySelector("h2");
+    const welcomeMuted=welcome?.querySelector(".muted");
+    return {
+      navBg,
+      navItems,
+      welcome:style("#mainContent .welcome-strip"),
+      welcomeTitle:welcomeTitle?getComputedStyle(welcomeTitle).color:null,
+      welcomeMuted:welcomeMuted?getComputedStyle(welcomeMuted).color:null,
+      tiles:tiles.map(el=>{
+        const cs=getComputedStyle(el), icon=el.querySelector(".action-icon");
+        return {text:(el.innerText||"").trim(),bg:cs.backgroundColor,fg:cs.color,opacity:Number(cs.opacity),
+          iconBg:icon?getComputedStyle(icon).backgroundColor:null,iconFg:icon?getComputedStyle(icon).color:null};
+      }),
+      contrast
+    };
+  });
+  for (const mode of ["light","dark"]) {
+    await page.evaluate(value => applyTheme(value),mode);
+    const snap=await highlightedSnapshot();
+    assert.notEqual(snap.navBg,"rgba(0, 0, 0, 0)","sidebar must have a real surface in "+mode);
+    assert.ok(snap.navItems.length>=5,"sidebar navigation items must render in "+mode);
+    for(const item of snap.navItems){
+      assert.ok(item.text.length>0,"sidebar labels must not be blank");
+      assert.equal(item.opacity,1,"sidebar labels must not be faded in "+mode);
+      assert.ok(snap.contrast(item.fg,snap.navBg)>=4.5,
+        "sidebar label contrast must meet 4.5:1 in "+mode+": "+item.text);
+    }
+    assert.ok(snap.welcome,"workspace banner must render in "+mode);
+    assert.notEqual(snap.welcome.bg,"rgba(0, 0, 0, 0)","workspace banner must have a real surface in "+mode);
+    assert.ok(snap.contrast(snap.welcomeTitle,snap.welcome.bg)>=4.5,"workspace heading contrast must meet 4.5:1 in "+mode);
+    assert.ok(snap.contrast(snap.welcomeMuted,snap.welcome.bg)>=4.5,"workspace helper text contrast must meet 4.5:1 in "+mode);
+    for(const tile of snap.tiles){
+      assert.ok(tile.text.length>0,"quick-start tile labels must not be blank");
+      assert.equal(tile.opacity,1,"quick-start tiles must not be faded in "+mode);
+      assert.ok(snap.contrast(tile.fg,tile.bg)>=4.5,"quick-start tile text contrast must meet 4.5:1 in "+mode);
+      assert.ok(snap.contrast(tile.iconFg,tile.iconBg)>=4.5,"quick-start tile icon contrast must meet 4.5:1 in "+mode);
+    }
+  }
+  await page.evaluate(() => { state.products = [{id:"p1",name:"Test Sugar",sku:"TEST-001",qty:20,price:100,cost:70,reorderAt:3,category:"Grocery"}]; navigate("overview"); });
+  console.log("PASS: screenshot-specific sidebar, welcome banner and quick-start tile contrast in light and dark modes (WCAG AA 4.5:1).");
 
   const routes = [
     ["sale", "#saleProductSearch"],
