@@ -294,8 +294,9 @@ try {
     for(const item of snap.navItems){
       assert.ok(item.text.length>0,"sidebar labels must not be blank");
       assert.equal(item.opacity,1,"sidebar labels must not be faded in "+mode);
-      assert.ok(contrastRatio(item.fg,snap.navBg)>=4.5,
-        "sidebar label contrast must meet 4.5:1 in "+mode+": "+item.text);
+      const itemSurface=item.bg==="rgba(0, 0, 0, 0)"?snap.navBg:item.bg;
+      assert.ok(contrastRatio(item.fg,itemSurface)>=4.5,
+        "sidebar label contrast must meet 4.5:1 in "+mode+": "+item.text+" foreground "+item.fg+" on "+itemSurface);
     }
     assert.ok(snap.welcome,"workspace banner must render in "+mode);
     assert.notEqual(snap.welcome.bg,"rgba(0, 0, 0, 0)","workspace banner must have a real surface in "+mode);
