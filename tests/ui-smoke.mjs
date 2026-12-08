@@ -165,6 +165,13 @@ try {
   assert.match(await main.innerText(), /Ask Manu anything|Meet Manu/, "Manu AI screen should render");
   assert.ok(await main.locator("#manuQuestion").count() === 1, "Manu AI question box should be available");
   assert.ok(await main.getByRole("button", { name: "Ask Manu" }).count() === 1, "Manu AI send button should be available");
+  await main.locator("#manuQuestion").fill("Where can I add a product?");
+  await main.getByRole("button", { name: "Ask Manu" }).click();
+  await main.getByRole("button", { name: "Open Stock →" }).waitFor({ state: "visible" });
+  assert.match(await main.locator(".manu-message.assistant").last().innerText(), /You can do that in Stock/, "Manu should identify the correct app section");
+  await main.getByRole("button", { name: "Open Stock →" }).click();
+  assert.equal(await page.evaluate(() => state.currentPage), "inventory", "Manu's action should navigate to the requested app section");
+  await page.evaluate(() => navigate("manu"));
 
   // A malformed or empty device-list response must become an empty list, not
   // a misleading "Device already added" error or a JavaScript exception.
