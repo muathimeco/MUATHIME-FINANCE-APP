@@ -153,8 +153,8 @@ begin
 
   with balances as (
     select a.id, a.account_code, a.account_name, a.account_type, a.normal_balance,
-           coalesce(sum(l.debit),0)::numeric(18,2) as debits,
-           coalesce(sum(l.credit),0)::numeric(18,2) as credits
+           coalesce(sum(case when e.id is not null then l.debit else 0 end),0)::numeric(18,2) as debits,
+           coalesce(sum(case when e.id is not null then l.credit else 0 end),0)::numeric(18,2) as credits
       from public.accounting_accounts a
       left join public.journal_lines l
         on l.account_id = a.id and l.organisation_id = a.organisation_id
@@ -185,13 +185,15 @@ begin
     )
   ) order by e.entry_date desc,e.entry_number desc),'[]'::jsonb)
   into v_entries
-  from public.journal_entries e
-  where e.organisation_id=p_organisation_id and e.status='POSTED'
-    and e.entry_date between v_from and v_to
-    and (p_report <> 'general_ledger' or p_account_id is null or exists (
-      select 1 from public.journal_lines l where l.journal_entry_id=e.id and l.account_id=p_account_id
-    ))
-  limit 500;
+  from (
+    select e0.* from public.journal_entries e0
+    where e0.organisation_id=p_organisation_id and e0.status='POSTED'
+      and e0.entry_date between v_from and v_to
+      and (p_report <> 'general_ledger' or p_account_id is null or exists (
+        select 1 from public.journal_lines l0 where l0.journal_entry_id=e0.id and l0.account_id=p_account_id
+      ))
+    order by e0.entry_date desc,e0.entry_number desc limit 500
+  ) e;
 
   select jsonb_build_object(
     'income',coalesce(sum(case when account_type='INCOME' then credits-debits else 0 end),0),
@@ -203,8 +205,8 @@ begin
   ) into v_totals
   from (
     select a.account_type,
-      coalesce(sum(l.debit),0) as debits,
-      coalesce(sum(l.credit),0) as credits
+      coalesce(sum(case when e.id is not null then l.debit else 0 end),0) as debits,
+      coalesce(sum(case when e.id is not null then l.credit else 0 end),0) as credits
     from public.accounting_accounts a
     left join public.journal_lines l on l.account_id=a.id and l.organisation_id=a.organisation_id
     left join public.journal_entries e on e.id=l.journal_entry_id and e.organisation_id=l.organisation_id
