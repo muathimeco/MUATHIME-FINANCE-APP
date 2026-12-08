@@ -3574,7 +3574,6 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
   </div>
 </section>
 
-<section id="publicAbout" class="page-shell" aria-labelledby="publicAboutTitle" style="padding:26px 0 46px;max-width:960px"><div class="panel" style="padding:clamp(18px,4vw,34px)"><p class="tiny" style="font-weight:850;letter-spacing:.12em">BUILT FOR EVERYDAY BUSINESS</p><h2 id="publicAboutTitle">Run your business with clarity.</h2><p>Muathime brings everyday business operations into one workspace, helping shops, market traders and growing businesses manage sales, stock, receipts, suppliers, expenses and teams.</p><div class="grid-two" style="margin-top:18px"><div><strong>Fast checkout</strong><p class="tiny">Scan or find products, record payments and issue clear receipts.</p></div><div><strong>Stock control</strong><p class="tiny">Track quantities, receive stock and identify items running low.</p></div><div><strong>Verifiable receipts</strong><p class="tiny">Use a receipt QR code or barcode to check synced receipt records.</p></div><div><strong>Business oversight</strong><p class="tiny">Manage suppliers, expenses, staff permissions and business reports.</p></div></div><div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--line)"><p class="tiny" style="font-weight:850;letter-spacing:.12em">HOW MUATHIME WORKS</p><h3 style="margin:0 0 8px">One connected business system.</h3><div class="grid-two"><div><strong>Frontend — what you use</strong><p class="tiny">The screens, buttons, sales page and dashboards built with HTML, CSS and JavaScript.</p></div><div><strong>Backend — the business logic</strong><p class="tiny">The services that process requests, apply rules and control access. Muathime connects to a Supabase backend service.</p></div><div><strong>Storage — where records live</strong><p class="tiny">Muathime uses device storage for supported offline work and connects to online services when available.</p></div><div><strong>Server — where services run</strong><p class="tiny">Servers deliver the app and process online requests so authorised devices can work with business information.</p></div></div><p class="tiny" style="margin:14px 0 0"><strong>ERP explained:</strong> Enterprise Resource Planning connects business functions such as sales, stock, purchasing, finance and staff operations. Muathime combines POS with business-management tools and is built to grow towards broader ERP capabilities.</p></div></div></section>
 <section id="application" class="hidden">
     <div class="page-shell">
       <header class="app-header">
@@ -4129,7 +4128,7 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
         notify(error.message, true);
       } finally {
         button.disabled = false;
-        button.textContent = "Generate secure codes →";
+        button.textContent = "Create workspace";
       }
     }
 
@@ -4256,7 +4255,7 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
     try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});}catch(_){}
     async function signIn() {
       const code = $("loginCode").value.replace(/\s+/g, "").toUpperCase();
-      const button = $("loginPane").querySelector("button.btn.full");
+      const button = $("loginButton");
       if (!code) {
         notify("Enter your personal CEO or employee access code.", true);
         $("loginCode").focus();
@@ -4297,7 +4296,7 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
       } finally {
         if (button) {
           button.disabled = false;
-          button.textContent = "Open dashboard →";
+          button.textContent = "Sign in";
         }
       }
     }
