@@ -112,6 +112,16 @@ try {
   }));
   assert.ok(desktopGeometry.content > desktopGeometry.shell * .55, "desktop dashboard must use the available workspace width");
   assert.notEqual(desktopGeometry.navPosition, "fixed", "desktop navigation must stay in the page sidebar, not float over content");
+  const desktopLayout = await page.evaluate(() => ({
+    columns: getComputedStyle(document.querySelector("#application .layout")).gridTemplateColumns,
+    navTop: getComputedStyle(document.querySelector("#navigation")).top,
+    navWidth: document.querySelector("#navigation").getBoundingClientRect().width,
+    mainLeft: document.querySelector("#mainContent").getBoundingClientRect().left,
+    navRight: document.querySelector("#navigation").getBoundingClientRect().right
+  }));
+  assert.match(desktopLayout.columns, /208px|20[0-9]px|21[0-9]px/, "desktop must retain a dedicated left navigation column");
+  assert.ok(desktopLayout.mainLeft >= desktopLayout.navRight, "desktop sidebar must not overlap the workspace");
+  assert.equal(desktopLayout.navTop, "88px", "desktop sidebar must remain sticky below the header");
 
   await page.evaluate(() => navigate("manu"));
   await main.locator(".manu-hero").waitFor({ state: "visible" });
@@ -455,6 +465,20 @@ try {
     main: document.getElementById("mainContent").getBoundingClientRect().width
   }));
   assert.ok(dimensions.page <= dimensions.viewport + 2, "mobile page should not overflow horizontally: " + JSON.stringify(dimensions));
+  const mobileDock = await page.evaluate(() => ({
+    position: getComputedStyle(document.querySelector("#navigation")).position,
+    bottom: getComputedStyle(document.querySelector("#navigation")).bottom,
+    width: document.querySelector("#navigation").getBoundingClientRect().width,
+    viewport: document.documentElement.clientWidth,
+    mainWidth: document.getElementById("mainContent").getBoundingClientRect().width
+  }));
+  assert.equal(mobileDock.position, "fixed", "mobile navigation must stay in a fixed bottom dock");
+  assert.ok(mobileDock.width <= mobileDock.viewport, "mobile navigation dock must fit the viewport");
+  assert.ok(mobileDock.mainWidth > 0, "mobile workspace must remain visible beside the dock");
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.waitForTimeout(100);
+  const narrow = await page.evaluate(() => ({ viewport:document.documentElement.clientWidth, page:document.documentElement.scrollWidth }));
+  assert.ok(narrow.page <= narrow.viewport + 2, "320px phone layout must not create horizontal page overflow: " + JSON.stringify(narrow));
   assert.deepEqual(errors, [], "browser runtime errors: " + errors.join("; "));
   console.log("PASS: login screen, overview, sales, stock, expenses, sales history, staff, reports, accounting, Manu AI, mobile layout, no page errors.");
   await context.close();
