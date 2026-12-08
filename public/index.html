@@ -3535,6 +3535,7 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
       accountingReportType: "overview",
       accountingLoading: false,
       accountingJournalOpen: false,
+      accountingAccountOpen: false,
       saleItems: [],
       selectedSaleProductId: "",
       saleSubmitting: false,
@@ -6662,11 +6663,26 @@ function renderTutorial(){
       const warning = '<div class="panel"><strong>Ledger integrity</strong><p class="tiny">Reports show posted double-entry journals only. Existing transactions are not included until opening balances and transaction mappings are reconciled. Never treat unreconciled figures as signed financial statements.</p></div>';
       const selected = tabs.find(function(tab){return tab[0]===type;});
       const journalOptions = accounts.map(function(a){return '<option value="'+escapeHtml(a.id)+'">'+escapeHtml(a.code+' — '+a.name)+'</option>';}).join("");
+      const accountPanel = state.accountingAccountOpen && type === "chart_of_accounts" ? '<div class="panel"><div class="panel-head"><div><h3>Add ledger account</h3><p class="tiny">Create an account for this business. Normal balance is set automatically.</p></div><button class="btn secondary" onclick="toggleAccountingAccount(false)">Close</button></div><div class="form-grid"><label>Account code<input id="newAccountCode" maxlength="20" placeholder="e.g. 1015"></label><label>Account name<input id="newAccountName" maxlength="100" placeholder="e.g. M-Pesa Till"></label><label>Account type<select id="newAccountType"><option value="ASSET">Asset</option><option value="LIABILITY">Liability</option><option value="EQUITY">Equity</option><option value="INCOME">Income</option><option value="COST_OF_SALES">Cost of sales</option><option value="EXPENSE">Expense</option></select></label></div><button class="btn" onclick="submitAccountingAccount()">Save account</button></div>' : '';
       const journalPanel = state.accountingJournalOpen ? '<div class="panel"><div class="panel-head"><div><h3>New journal entry</h3><p class="tiny">Enter equal total debits and credits. Posted journals cannot be edited; correct them with a reversal.</p></div><button class="btn secondary" onclick="toggleAccountingJournal(false)">Close</button></div><label>Description</label><input id="journalDescription" maxlength="240" placeholder="e.g. Monthly bank charges"><label>Entry date</label><input id="journalDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"><div id="journalLines">'+[0,1].map(function(i){return accountingJournalLineHtml(i,journalOptions);}).join("")+'</div><div class="quick-actions"><button class="btn secondary" onclick="addAccountingJournalLine()">Add line</button><span id="journalBalance" class="tiny">Debits: KES 0.00 · Credits: KES 0.00 · Difference: KES 0.00</span><button class="btn" onclick="submitAccountingJournal()">Validate and post journal</button></div></div>' : '';
       return heading("Accounts", "Professional books and controls for your business.") +
-        '<div class="quick-actions">'+tabs.map(function(tab){return '<button class="btn '+(type===tab[0]?"":"secondary")+'" onclick="loadAccountingReport(\''+tab[0]+'\')">'+tab[1]+'</button>';}).join("")+'<button class="btn" onclick="toggleAccountingJournal(true)">New journal</button></div>' +
+        '<div class="quick-actions">'+tabs.map(function(tab){return '<button class="btn '+(type===tab[0]?"":"secondary")+'" onclick="loadAccountingReport(\''+tab[0]+'\')">'+tab[1]+'</button>';}).join("")+'<button class="btn" onclick="toggleAccountingJournal(true)">New journal</button>'+(type==="chart_of_accounts"?'<button class="btn" onclick="toggleAccountingAccount(true)">Add account</button>':'')+'</div>' +
         '<div class="metrics">'+metric("Income",formatMoney(totals.income||0))+metric("Cost of sales",formatMoney(totals.costOfSales||0))+metric("Expenses",formatMoney(totals.expenses||0))+metric("Net profit",formatMoney(report.netProfit||0),Number(report.netProfit||0)>=0?"profit":"loss")+'</div>' +
-        '<div class="panel"><div class="panel-head"><div><h3>'+escapeHtml(selected?selected[1]:"Accounting report")+'</h3><p class="tiny">KES · '+escapeHtml(report.from||"—")+' to '+escapeHtml(report.to||"—")+'</p></div><button class="btn secondary" onclick="loadAccountingReport(\''+type+'\')">Refresh</button></div><div class="quick-actions"><label>From <input id="accountingFrom" type="date" value="'+escapeHtml(report.from||"")+'"></label><label>To <input id="accountingTo" type="date" value="'+escapeHtml(report.to||"")+'"></label><button class="btn secondary" onclick="applyAccountingDateFilter()">Apply dates</button></div>'+body+'</div>' + journalPanel + warning;
+        '<div class="panel"><div class="panel-head"><div><h3>'+escapeHtml(selected?selected[1]:"Accounting report")+'</h3><p class="tiny">KES · '+escapeHtml(report.from||"—")+' to '+escapeHtml(report.to||"—")+'</p></div><button class="btn secondary" onclick="loadAccountingReport(\''+type+'\')">Refresh</button></div><div class="quick-actions"><label>From <input id="accountingFrom" type="date" value="'+escapeHtml(report.from||"")+'"></label><label>To <input id="accountingTo" type="date" value="'+escapeHtml(report.to||"")+'"></label><button class="btn secondary" onclick="applyAccountingDateFilter()">Apply dates</button></div>'+body+'</div>' + accountPanel + journalPanel + warning;
+    }
+
+    function toggleAccountingAccount(open) { state.accountingAccountOpen=Boolean(open); renderPage(); }
+    async function submitAccountingAccount() {
+      const code=document.getElementById("newAccountCode")?.value.trim()||"";
+      const name=document.getElementById("newAccountName")?.value.trim()||"";
+      const type=document.getElementById("newAccountType")?.value||"";
+      if(!code||!name){notify("Enter an account code and name.",true);return;}
+      try {
+        await callServer("createAccountingAccount",{code:code,name:name,type:type});
+        notify("Ledger account created.");
+        state.accountingAccountOpen=false;
+        await loadAccountingReport("chart_of_accounts");
+      } catch(error) { notify(error.message||"The account could not be created.",true); }
     }
 
     function accountingJournalLineHtml(index, options) {
