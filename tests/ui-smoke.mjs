@@ -27,6 +27,7 @@ try {
   assert.equal(await page.locator("#loginPane h2").innerText(), "Sign in", "the login should use the short, simple heading");
   assert.equal(await page.locator("#loginPane .form-heading p").innerText(), "Enter your access code to continue.", "the login helper text should stay short");
   assert.equal(await page.locator("#loginButton").innerText(), "Sign in", "the login action should have a short label");
+  assert.match(await page.locator(".auth-code-hint").innerText(), /CEO or staff code, not the business code/, "the login must distinguish personal access codes from organisation codes");
   assert.equal(await page.locator(".auth-hero").count(), 0, "the previous split-screen login concept should be removed");
   assert.equal(await page.locator("#publicAbout").count(), 0, "the public explainer below sign-in should be removed");
 
