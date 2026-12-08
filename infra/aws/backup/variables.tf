@@ -19,7 +19,7 @@ variable "github_repository" {
 }
 variable "github_branch" {
   type    = string
-  default = "architecture/hybrid-provider-portability"
+  default = "main"
 }
 variable "name_prefix" {
   type    = string
