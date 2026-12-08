@@ -153,7 +153,9 @@ try {
     state.accountingReportSavedAt = Date.now();
     window.__accountingServerCalls = 0;
     await loadAccountingReport("overview");
+    if (!state.offlineMode) throw new Error("Offline accounting fixture unexpectedly left offline mode.");
   });
+  assert.equal(await page.evaluate(() => state.offlineMode), true, "offline mode must remain active before journal submission");
   assert.match(await main.innerText(), /Quick ledgers/, "accounting screen should expose quick control-ledger links");
   await main.getByRole("button", { name: "New journal" }).click();
   await main.locator("#journalDescription").fill("Offline test journal");
