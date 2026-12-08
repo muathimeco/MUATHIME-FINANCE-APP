@@ -13,10 +13,22 @@ variable "github_oidc_provider_arn" {
   description = "ARN of the existing GitHub Actions OIDC provider in this AWS account."
 }
 
-variable "github_repository" { type = string, default = "muathimeco/MUATHIME-FINANCE-APP" }
-variable "github_branch" { type = string, default = "architecture/hybrid-provider-portability" }
-variable "name_prefix" { type = string, default = "muathime" }
-variable "environment" { type = string, default = "production" }
+variable "github_repository" {
+  type    = string
+  default = "muathimeco/MUATHIME-FINANCE-APP"
+}
+variable "github_branch" {
+  type    = string
+  default = "architecture/hybrid-provider-portability"
+}
+variable "name_prefix" {
+  type    = string
+  default = "muathime"
+}
+variable "environment" {
+  type    = string
+  default = "production"
+}
 
 variable "retention_days" {
   type    = number
@@ -27,4 +39,7 @@ variable "retention_days" {
   }
 }
 
-variable "noncurrent_version_days" { type = number, default = 365 }
+variable "noncurrent_version_days" {
+  type    = number
+  default = 365
+}
