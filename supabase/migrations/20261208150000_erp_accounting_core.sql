@@ -233,9 +233,15 @@ grant execute on function public.mf_accounting_report(uuid,text,date,date,uuid) 
 
 -- Existing operational SECURITY DEFINER RPCs are called only by the authenticated
 -- Muathime Edge Function using the server-side service role. Remove direct API execution.
+revoke all on function public.mf_close_shift(uuid,uuid,numeric) from public, anon, authenticated;
+grant execute on function public.mf_close_shift(uuid,uuid,numeric) to service_role;
 revoke all on function public.mf_close_shift(uuid,uuid,numeric,text) from public, anon, authenticated;
 grant execute on function public.mf_close_shift(uuid,uuid,numeric,text) to service_role;
+revoke all on function public.mf_open_shift(uuid,uuid,numeric) from public, anon, authenticated;
+grant execute on function public.mf_open_shift(uuid,uuid,numeric) to service_role;
 revoke all on function public.mf_open_shift(uuid,uuid,numeric,text) from public, anon, authenticated;
 grant execute on function public.mf_open_shift(uuid,uuid,numeric,text) to service_role;
+revoke all on function public.mf_stocktake_adjust(uuid,uuid,uuid,numeric,text,text,text) from public, anon, authenticated;
+grant execute on function public.mf_stocktake_adjust(uuid,uuid,uuid,numeric,text,text,text) to service_role;
 revoke all on function public.mf_stocktake_adjust(uuid,uuid,uuid,numeric,text,text,text,numeric) from public, anon, authenticated;
 grant execute on function public.mf_stocktake_adjust(uuid,uuid,uuid,numeric,text,text,text,numeric) to service_role;
