@@ -28,6 +28,34 @@ try {
   assert.equal(await page.locator("#loginPane .form-heading p").innerText(), "Enter your access code to continue.", "the login helper text should stay short");
   assert.equal(await page.locator("#loginButton").innerText(), "Sign in", "the login action should have a short label");
   assert.equal(await page.locator(".auth-hero").count(), 0, "the previous split-screen login concept should be removed");
+  assert.equal(await page.locator("#publicAbout").count(), 0, "the public explainer below sign-in should be removed");
+
+  // Exercise both public authentication actions with deterministic server replies.
+  await page.route("https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    const body = route.request().postDataJSON();
+    if (body.action === "loginWithCode") {
+      return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Invalid personal access code. Check and try again." }) });
+    }
+    if (body.action === "registerOrganisation") {
+      assert.equal(body.payload.name, "Smoke Test Shop", "workspace name must reach the API");
+      assert.equal(body.payload.ceoName, "Test Owner", "owner name must reach the API");
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, organisationCode: "BIZ-TEST-CODE", ceoCode: "CEO-TEST-CODE" }) });
+    }
+    return route.continue();
+  });
+  await page.locator("#loginCode").fill("CEO-INVALID-TEST");
+  await page.locator("#loginButton").click();
+  await page.locator("#toast").waitFor({ state: "visible" });
+  assert.match(await page.locator("#toast").innerText(), /Invalid personal access code/);
+  assert.equal(await page.locator("#loginButton").innerText(), "Sign in", "failed sign-in must restore its original button label");
+  await page.locator("#registerTab").click();
+  await page.locator("#organisationName").fill("Smoke Test Shop");
+  await page.locator("#ceoName").fill("Test Owner");
+  await page.locator("#registerButton").click();
+  await page.getByText("BIZ-TEST-CODE", { exact: true }).waitFor({ state: "visible" });
+  assert.match(await page.locator("#registerPane").innerText(), /CEO-TEST-CODE/, "workspace creation must display the generated owner code");
+  await page.unrouteAll({ behavior: "wait" });
 
   await page.evaluate(() => {
     const s = eval("state");
