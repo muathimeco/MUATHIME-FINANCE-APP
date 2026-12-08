@@ -3402,6 +3402,76 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
  .pos-details-grid{grid-template-columns:1fr}
  .pos-full-field{grid-column:1}
 }
+
+
+/* Final Muathime Classic finish: square, legible, fast and touch-friendly. */
+#application .app-header{font-family:Arial,Helvetica,sans-serif!important}
+#application #mainContent .panel,
+#application #mainContent .metric,
+#application #mainContent .action-tile,
+#application #mainContent .table-wrap{border-radius:3px!important;box-shadow:none!important}
+#application #mainContent .btn,
+#application #mainContent button.action-tile,
+#application #mainContent .nav-button{border-radius:3px!important;box-shadow:none!important;transform:none!important}
+#application #mainContent .btn{min-height:46px!important;padding:11px 15px!important;font-weight:800!important}
+#application #mainContent .btn:not(.secondary):not(.danger){background:#0e3158!important;color:#fff!important;border:1px solid #0e3158!important}
+#application #mainContent .btn.secondary{background:#e8eef5!important;color:#173b63!important;border:1px solid #aebdce!important}
+#application #mainContent .btn.danger{background:#b53e45!important;color:#fff!important;border:1px solid #96313a!important}
+#application #mainContent .metric-value{font-size:clamp(18px,2vw,24px)!important;font-weight:800!important}
+#application #mainContent input,#application #mainContent select,#application #mainContent textarea{font-size:16px!important}
+#application #mainContent table th{background:#e8eef5!important;color:#173b63!important;font-weight:800!important}
+#application #mainContent table td{color:#17283d!important}
+#application #mainContent .welcome-strip{border-radius:3px!important;box-shadow:none!important}
+#application #mainContent .pos-product-card{border-radius:3px!important;box-shadow:none!important}
+#application #mainContent .pos-product-card:active{background:#e8eef5!important}
+#application .sidebar .nav-button{min-height:50px!important}
+#application .sidebar .nav-button:focus-visible,
+#application #mainContent button:focus-visible,
+#application #mainContent a:focus-visible,
+#application #mainContent input:focus-visible,
+#application #mainContent select:focus-visible,
+#application #mainContent textarea:focus-visible{outline:3px solid #f0ad45!important;outline-offset:2px!important}
+body.dark #application{background:#202a35!important}
+body.dark #application .layout{background:#202a35!important}
+body.dark #application #mainContent{background:#202a35!important;color:#f3f6f9!important}
+body.dark #application #mainContent h1,
+body.dark #application #mainContent h2,
+body.dark #application #mainContent h3,
+body.dark #application #mainContent h4{color:#f3f6f9!important}
+body.dark #application #mainContent .panel,
+body.dark #application #mainContent .metric,
+body.dark #application #mainContent .card,
+body.dark #application #mainContent .stat-card,
+body.dark #application #mainContent .metric-card,
+body.dark #application #mainContent .section-card,
+body.dark #application #mainContent .table-wrap{background:#263544!important;color:#f3f6f9!important;border-color:#526477!important}
+body.dark #application #mainContent .muted,
+body.dark #application #mainContent .tiny{color:#c1ceda!important}
+body.dark #application #mainContent input,
+body.dark #application #mainContent select,
+body.dark #application #mainContent textarea{background:#1b2631!important;color:#fff!important;border-color:#64788d!important}
+body.dark #application #mainContent table th{background:#34485d!important;color:#fff!important}
+body.dark #application #mainContent table td{color:#f3f6f9!important;border-color:#526477!important}
+body.dark #application #mainContent .btn.secondary{background:#34485d!important;color:#fff!important;border-color:#64788d!important}
+body.dark #application #mainContent .pos-product-card{background:#263544!important;color:#fff!important;border-color:#526477!important}
+body.dark #application #mainContent .pos-product-card strong,
+body.dark #application #mainContent .pos-product-card small{color:#f3f6f9!important}
+body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon){color:#b9d7f4!important}
+@media(max-width:760px){
+ #application .app-header{padding:9px 10px!important}
+ #application .app-header .header-actions{width:100%!important;justify-content:flex-start!important}
+ #application .layout{display:flex!important;flex-direction:column!important}
+ #application .sidebar{display:flex!important;flex-direction:row!important;overflow-x:auto!important;white-space:nowrap!important;padding:6px!important;border-right:0!important;border-bottom:1px solid #c8d3e0!important}
+ #application .sidebar .nav-button{flex:0 0 auto!important;width:auto!important;min-width:72px!important;min-height:52px!important;flex-direction:column!important;justify-content:center!important;gap:2px!important;padding:6px 9px!important}
+ #application #mainContent{padding:12px 10px 24px!important}
+ #application #mainContent .btn{min-height:50px!important}
+}
+@media(max-width:430px){
+ #application .app-header .btn{min-height:42px!important}
+ #application #mainContent .pos-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #application #mainContent .pos-add-row{grid-template-columns:34px 56px minmax(0,1fr)!important}
+ #application #mainContent .pos-add-row .pos-add-button{grid-column:1/-1!important;width:100%!important}
+}
 </style>
 
 </head>
@@ -3416,14 +3486,14 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
         <div><div class="brand">MUATHIME</div><div class="brand-sub">FINANCE WORKSPACE</div></div>
       </div>
       <div class="auth-message">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> BUSINESS CONTROL, MADE CLEAR</div>
-        <h1>Know your numbers.<br><em>Lead with clarity.</em></h1>
-        <p>One considered workspace for sales, stock, expenses and the people who keep your business moving.</p>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> YOUR SHOP, MADE SIMPLE</div>
+        <h1>Run your shop.<br><em>Keep it simple.</em></h1>
+        <p>Sell products, check stock, record expenses and manage staff in one simple place.</p>
       </div>
       <div class="auth-hero-bottom">
         <div class="hero-rule"></div>
         <div class="hero-foot"><span>SALES</span><span>INVENTORY</span><span>FINANCE</span><span>TEAM</span></div>
-        <div class="hero-caption">A calmer way to run the day-to-day.</div>
+        <div class="hero-caption">The simple way to run the day.</div>
       </div>
       <div class="auth-orb auth-orb-one"></div><div class="auth-orb auth-orb-two"></div>
     </aside>
@@ -3435,7 +3505,7 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
         <button id="registerTab" class="tab" type="button" onclick="showAuth('register\')">Create workspace</button>
       </div>
       <div id="loginPane">
-        <div class="form-heading"><div class="eyebrow light-eyebrow">WELCOME BACK</div><h2>Your business,<br>right where you left it.</h2><p class="muted">Choose this device mode: sign in below for <strong>INPUT — Staff dashboard</strong>, or select <strong>OPTIONAL OUTPUT — Customer display</strong> further down.</p></div>
+        <div class="form-heading"><div class="eyebrow light-eyebrow">WELCOME BACK</div><h2>Welcome back.<br>Let’s get selling.</h2><p class="muted">Sign in to run your shop. To connect a customer screen, use the option below.</p></div>
         <label for="loginCode">PERSONAL ACCESS CODE</label>
         <input id="loginCode" class="code-input" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" autocorrect="off" placeholder="CEO-XXXXXXXXXX" autocomplete="current-password" aria-describedby="loginCodeHelp" onkeydown="if(event.key==='Enter') signIn()">
         <p id="loginCodeHelp" class="tiny">Use the code assigned to you by your organisation.</p>
@@ -4766,9 +4836,8 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
           '<div class="settings-info-row"><span>Organisation</span><strong>'+escapeHtml(state.organisation.name)+'</strong></div><div class="settings-info-row"><span>Account role</span><strong>'+escapeHtml(String(state.user.role).replace(/_/g," "))+'</strong></div><div class="settings-info-row"><span>Category</span><strong>'+escapeHtml(state.organisation.category)+'</strong></div><div class="settings-info-row"><span>Currency</span><strong>'+escapeHtml(state.organisation.currency||"KES")+'</strong></div>'+
           '<p class="tiny muted">Organisation identity, staff permissions and financial access are controlled by your organisation’s authorised administrators.</p>'+
         '</section>'+
-        '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">§</span><div><h3>Tax invoicing & KRA eTIMS</h3><p class="muted tiny">Clear separation between shop receipts and official tax invoices.</p></div></div>'+
-          '<p>Muathime currently creates operational sales receipts. They are <strong>not KRA eTIMS tax invoices</strong> and are not submitted to KRA. If your business is required to issue eTIMS invoices, continue using the KRA-approved solution that applies to your business until a verified integration is available.</p>'+
-          '<a href="https://www.kra.go.ke/online-services/etims" target="_blank" rel="noopener noreferrer">Open official KRA eTIMS guidance ↗</a>'+
+        '<section class="panel settings-section"><div class="settings-section-heading"><span class="settings-section-icon">§</span><div><h3>Receipt details</h3><p class="muted tiny">Keep customer receipts clear and easy to check.</p></div></div>'+
+          '<p>Keep your business name and contact details up to date so every customer receipt is clear and easy to check.</p>'+
         '</section>'+
       '</div>';
     }
