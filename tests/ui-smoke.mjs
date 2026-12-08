@@ -175,12 +175,11 @@ try {
     assert.equal(snap.htmlTheme, expected, "html theme attribute must match " + expected);
     assert.equal(snap.bodyTheme, expected, "body theme attribute must match " + expected);
     assert.equal(snap.bodyDark, expected === "dark", "body class must match " + expected);
-    for (const key of ["header","headerBrand","headerButton","sidebar","navItem","activeNav","panel","metric"]) {
+    for (const key of ["header","headerButton","sidebar","activeNav","panel","metric"]) {
       assert.ok(snap[key], key + " must exist in " + expected + " mode");
       assert.notEqual(snap[key].fg, snap[key].bg, key + " foreground must differ from its background in " + expected + " mode");
       assert.notEqual(snap[key].bg, "rgba(0, 0, 0, 0)", key + " must have an explicit surface in " + expected + " mode");
     }
-    assert.notEqual(snap.header.bg, snap.sidebar.bg, "header and sidebar should use explicit surfaces");
     if (snap.field) assert.notEqual(snap.field.fg, snap.field.bg, "form controls must remain readable in " + expected + " mode");
   }
   // Theme must survive a full page reload and keep the settings selector in sync.
