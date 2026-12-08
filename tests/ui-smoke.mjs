@@ -106,6 +106,29 @@ try {
   assert.match(await main.innerText(), /Business control centre/);
   assert.ok(await main.locator(".metric").count() >= 2, "overview metrics should render");
 
+  // Dark mode must switch the palette, retain readable surface text and persist
+  // the same preference for both the header toggle and Settings screen.
+  await page.locator("#themeButton").click();
+  assert.equal(await page.locator("html").getAttribute("data-mf-theme"), "dark", "quick toggle must activate dark theme");
+  assert.ok(await page.locator("body").evaluate(el => el.classList.contains("dark")), "body dark class must match the theme state");
+  assert.match(await page.locator("#themeButton").innerText(), /Light mode/, "toggle label must describe the next action");
+  const darkContrast = await main.locator(".panel").first().evaluate(el => {
+    const bg = getComputedStyle(el).backgroundColor;
+    const fg = getComputedStyle(el).color;
+    return { bg, fg, surface: getComputedStyle(document.body).getPropertyValue("--surface").trim() };
+  });
+  assert.notEqual(darkContrast.bg, darkContrast.fg, "dark-mode panel text must not have the same colour as its background");
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("mf_app_preferences") || "{}").theme), "dark", "quick toggle must persist the Settings preference");
+  await page.evaluate(() => navigate("settings"));
+  assert.equal(await page.locator("#prefTheme").inputValue(), "dark", "Settings must reflect the quick-toggle theme");
+  await page.locator("#prefTheme").selectOption("light");
+  await page.locator("button.settings-save").click();
+  assert.equal(await page.locator("html").getAttribute("data-mf-theme"), "light", "saving light theme in Settings must apply immediately");
+  await page.locator("#themeButton").click();
+  assert.equal(await page.locator("html").getAttribute("data-mf-theme"), "dark", "quick toggle must work after saving Settings");
+  await page.locator("#themeButton").click();
+  assert.equal(await page.locator("html").getAttribute("data-mf-theme"), "light", "theme can be switched back to light");
+
   const routes = [
     ["sale", "#saleProductSearch"],
     ["inventory", "body"],
