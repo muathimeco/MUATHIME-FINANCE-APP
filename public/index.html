@@ -3873,6 +3873,113 @@ html.dark #application #mainContent,body.dark #application #mainContent{
 }
 </style>
 
+
+<style id="muathime-final-theme-system">
+/* One authoritative theme layer. It intentionally comes last to neutralise legacy overrides. */
+:root,html[data-mf-theme="light"],body[data-mf-theme="light"]{
+ color-scheme:light;
+ --page:#f3f6f8;--surface:#ffffff;--surface-soft:#eaf0f4;--surface-raised:#ffffff;
+ --text:#172b3c;--muted:#526879;--border:#d2dce4;
+ --brand:#123b5d;--brand-contrast:#ffffff;--accent:#087f83;
+ --success:#147a52;--danger:#bf3945;--shadow:0 2px 10px rgba(22,43,60,.08);
+}
+html.dark,body.dark,html[data-mf-theme="dark"],body[data-mf-theme="dark"]{
+ color-scheme:dark;
+ --page:#17232e;--surface:#243443;--surface-soft:#304454;--surface-raised:#2b3d4c;
+ --text:#f3f6f9;--muted:#c0ccd5;--border:#4a6071;
+ --brand:#1c3448;--brand-contrast:#f5f8fb;--accent:#54c9c1;
+ --success:#80dfad;--danger:#ff9292;--shadow:0 3px 14px rgba(0,0,0,.24);
+}
+html,body{background:var(--page)!important;color:var(--text)!important;color-scheme:light}
+html[data-mf-theme="dark"],body[data-mf-theme="dark"],html.dark,body.dark{color-scheme:dark}
+body{background-color:var(--page)!important;color:var(--text)!important}
+#authentication,#application,#application>.page-shell,#application .page-shell,
+#application .layout,#application #mainContent{background-color:var(--page)!important;color:var(--text)!important}
+#application .app-header{
+ background:var(--surface)!important;color:var(--text)!important;
+ border:1px solid var(--border)!important;border-bottom:2px solid var(--border)!important;
+ box-shadow:var(--shadow)!important;
+}
+#application .app-header .brand,#application .app-header .brand-sub,
+#application .app-header .tiny,#application .app-header #organisationLabel,
+#application .app-header #organisationLabel *{color:var(--text)!important;-webkit-text-fill-color:var(--text)!important;opacity:1!important}
+#application .app-header .header-actions .btn,
+#application .app-header .btn.secondary,#application .app-header #notificationButton,
+#application .app-header #themeButton,#application .app-header #signOutButton{
+ background:var(--surface-soft)!important;color:var(--text)!important;
+ -webkit-text-fill-color:var(--text)!important;border:1px solid var(--border)!important;
+ opacity:1!important;box-shadow:none!important
+}
+#application .app-header .btn:not(.secondary){background:var(--accent)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+#application .sidebar,#application #navigation.sidebar{
+ background:var(--surface)!important;color:var(--text)!important;
+ border:1px solid var(--border)!important;box-shadow:var(--shadow)!important
+}
+#application #navigation .nav-button,#application .sidebar .nav-button{
+ background:transparent!important;color:var(--text)!important;border-color:transparent!important;
+ -webkit-text-fill-color:var(--text)!important;opacity:1!important
+}
+#application #navigation .nav-button span,#application .sidebar .nav-button span{
+ background:var(--surface-soft)!important;color:var(--text)!important;-webkit-text-fill-color:var(--text)!important
+}
+#application #navigation .nav-button.active,#application .sidebar .nav-button.active{
+ background:var(--surface-soft)!important;color:var(--text)!important;border-color:var(--border)!important
+}
+#application #navigation .nav-button.active span,#application .sidebar .nav-button.active span{
+ background:var(--brand)!important;color:var(--brand-contrast)!important;-webkit-text-fill-color:var(--brand-contrast)!important
+}
+#application :is(.welcome-strip,.panel,.metric,.table-wrap,.analytics-stat,.modal-card,
+.settings-card,.form-card,.card,.stat-card,.quick-start,.quick-actions,.action-tile,
+.notification-panel,.search-results,.dropdown-menu,.manu-shell,.manu-chat,.manu-compose,
+.manu-messages,.sale-basket-panel,.sale-checkout-panel,.accounting-card,.settings-section){
+ background-color:var(--surface)!important;color:var(--text)!important;
+ border-color:var(--border)!important
+}
+#application :is(h1,h2,h3,h4,h5,strong,b,label,.metric-value,.table-wrap th,.table-wrap td,
+.nav-button,.action-tile,.manu-message){color:var(--text)!important}
+#application :is(p,small,.muted,.tiny,.metric-label,.manu-meta,.help-text,.field-hint){color:var(--muted)!important}
+#application input,#application select,#application textarea,
+#authentication input,#authentication select,#authentication textarea{
+ background:var(--surface-raised)!important;color:var(--text)!important;
+ -webkit-text-fill-color:var(--text)!important;border:1px solid var(--border)!important;
+ caret-color:var(--text)!important;box-shadow:none!important
+}
+#application input::placeholder,#application textarea::placeholder,
+#authentication input::placeholder,#authentication textarea::placeholder{
+ color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important;opacity:1!important
+}
+#application input:disabled,#application select:disabled,#application textarea:disabled{
+ background:var(--surface-soft)!important;color:var(--muted)!important;-webkit-text-fill-color:var(--muted)!important;opacity:1!important
+}
+#application table,#application th,#application td,#application tr{border-color:var(--border)!important}
+#application th{background:var(--surface-soft)!important;color:var(--text)!important}
+#application td{background:transparent!important;color:var(--text)!important}
+#application .btn.secondary,#application button.secondary,#application .icon-button{
+ background:var(--surface-soft)!important;color:var(--text)!important;
+ -webkit-text-fill-color:var(--text)!important;border:1px solid var(--border)!important
+}
+#application .btn:not(.secondary):not(.danger),#application button.primary{
+ background:var(--accent)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:var(--accent)!important
+}
+#application .btn.danger,#application button.danger{background:var(--danger)!important;color:#fff!important;-webkit-text-fill-color:#fff!important}
+#application .profit,#application .metric-value.profit{color:var(--success)!important}
+#application .loss,#application .metric-value.loss{color:var(--danger)!important}
+#application a{color:var(--accent)}
+#authentication .auth-card,#authentication .auth-content,#authentication .auth-form,
+#authentication .form-card,#authentication .recovery-panel,#authentication .auth-bottom{
+ background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important
+}
+#authentication :is(h1,h2,h3,label,.form-heading){color:var(--text)!important}
+#authentication :is(p,.muted,.tiny){color:var(--muted)!important}
+#authentication .tab{background:var(--surface-soft)!important;color:var(--text)!important}
+#authentication .tab.active{background:var(--brand)!important;color:var(--brand-contrast)!important}
+#authentication .auth-hero{background:var(--brand)!important;color:var(--brand-contrast)!important}
+#authentication .auth-hero :is(h1,h2,h3,p,span){color:var(--brand-contrast)!important}
+#application :is(button,a,input,select,textarea):focus-visible,
+#authentication button:focus-visible{outline:3px solid var(--accent)!important;outline-offset:2px!important}
+@media(prefers-reduced-motion:reduce){html:focus-within{scroll-behavior:auto!important}#application *,#authentication *{transition:none!important;animation:none!important}}
+</style>
+
 </head>
 
 <body>
