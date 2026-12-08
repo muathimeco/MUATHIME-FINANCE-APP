@@ -26,7 +26,7 @@ test -s "$dump"
 
 age --recipient "$AGE_RECIPIENT" --output "$encrypted" "$dump"
 test -s "$encrypted"
-sha256sum "$encrypted" > "$encrypted.sha256"
+(cd "$tmpdir" && sha256sum "$(basename "$encrypted")" > "$(basename "$encrypted").sha256")
 
 destination="${BACKUP_S3_URI%/}/${host_tag}/"
 aws s3 cp "$encrypted" "$destination$(basename "$encrypted")" --only-show-errors
