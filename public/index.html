@@ -4282,6 +4282,133 @@ body:not(.dark) #application #mainContent .mf-setup-panel .quick-actions button.
   background:#eaf0f4!important;
 }
 </style>
+<style id="muathime-ui-polish-v1">
+/* Stable workspace layout: one desktop sidebar, one content column, no overlapping panels. */
+html,body{width:100%;max-width:100%;overflow-x:clip}
+body{min-width:320px;padding-bottom:0!important}
+#application>.page-shell{width:min(1600px,100%)!important;max-width:1600px!important;padding-inline:clamp(12px,2vw,26px)!important;margin-inline:auto!important}
+#application .app-header{
+  position:sticky;top:0;z-index:80;display:flex;flex-wrap:wrap;align-items:center;
+  gap:10px 18px;padding:10px 0;background:var(--page)!important;
+  border-bottom:1px solid var(--border);min-width:0
+}
+#application .app-header>div:first-child{flex:1 1 260px;min-width:0}
+#application .brand-lockup{min-width:0}
+#application .header-actions{display:flex;flex:1 1 480px;min-width:0;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:7px}
+#application .header-actions>*{min-width:0;flex:0 0 auto}
+#application .header-actions .btn{min-height:40px;padding:8px 12px;white-space:nowrap}
+#application .layout{
+  display:grid!important;grid-template-columns:208px minmax(0,1fr)!important;
+  align-items:start;gap:16px!important;width:100%;min-width:0;
+  margin:0!important;padding:16px 0 36px!important
+}
+#application #navigation.sidebar{
+  position:sticky!important;top:88px!important;left:auto!important;right:auto!important;bottom:auto!important;
+  transform:none!important;width:100%!important;max-width:none!important;height:auto!important;
+  max-height:calc(100dvh - 104px)!important;min-height:0;overflow-x:hidden!important;overflow-y:auto!important;
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  gap:5px!important;padding:9px!important;border-radius:12px!important;z-index:10!important;
+  scrollbar-width:thin;overscroll-behavior:contain
+}
+#application #navigation .nav-button{
+  display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:flex-start!important;
+  gap:10px!important;width:100%!important;min-width:0!important;min-height:44px!important;height:auto!important;
+  padding:6px 9px!important;border-radius:8px!important;text-align:left!important;white-space:nowrap!important
+}
+#application #navigation .nav-button span{flex:0 0 30px!important;width:30px!important;height:30px!important;border-radius:8px!important}
+#application #navigation .nav-button small{display:inline!important;font-size:12px!important;line-height:1.25!important}
+#application #mainContent{width:100%!important;min-width:0!important;max-width:none!important}
+#application .content,#application .dashboard-grid,#application .dashboard-stack,
+#application .panel,#application .metric,#application .settings-section,
+#application .form-grid,#application .grid-two{min-width:0;max-width:100%}
+#application .dashboard-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(280px,.9fr);gap:14px}
+#application .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#application .metric{overflow-wrap:anywhere}
+#application .quick-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#application .action-tile{min-width:0;min-height:54px;overflow-wrap:anywhere}
+#application .table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#application table{max-width:100%}
+#application input,#application select,#application textarea{max-width:100%;min-width:0}
+#application .form-grid,#application .grid-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+#application .span-two{min-width:0}
+#application img,#application video,#application canvas,#application svg{max-width:100%}
+#application .panel,#application .metric,#application .welcome-strip{border-radius:10px}
+#application :is(button,.btn,.nav-button,.action-tile,.tab,.category,.manu-prompt){
+  transition:background-color .12s ease,color .12s ease,border-color .12s ease,box-shadow .12s ease,transform .12s ease
+}
+#application :is(button,.btn,.nav-button,.action-tile):focus-visible{
+  outline:3px solid var(--accent,#118b8d)!important;outline-offset:2px!important
+}
+@media(hover:hover) and (pointer:fine){
+  #application .action-tile:hover,#application .btn:hover{transform:translateY(-1px)}
+  #application #navigation .nav-button:hover{background:var(--surface-soft)!important}
+}
+@media(max-width:1100px){
+  #application .layout{grid-template-columns:176px minmax(0,1fr)!important;gap:12px!important}
+  #application .header-actions{flex-basis:100%;justify-content:flex-start}
+  #application .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #application .dashboard-grid{grid-template-columns:minmax(0,1fr)}
+  #application .quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  body{padding-bottom:88px!important}
+  #application>.page-shell{padding-inline:12px!important}
+  #application .app-header{position:relative;top:auto;gap:8px;padding:9px 0}
+  #application .app-header>div:first-child{flex:1 1 100%}
+  #application .header-actions{flex:1 1 100%;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 1px 6px;scrollbar-width:thin}
+  #application .header-actions .btn{min-height:40px}
+  #application .layout{display:block!important;padding:12px 0 14px!important}
+  #application #navigation.sidebar{
+    position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+    bottom:max(7px,env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;
+    width:min(760px,calc(100vw - 14px))!important;max-width:calc(100vw - 14px)!important;
+    height:70px!important;min-height:70px!important;max-height:70px!important;
+    display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;
+    overflow-x:auto!important;overflow-y:hidden!important;gap:4px!important;padding:5px!important;
+    border-radius:12px!important;z-index:1000!important;overscroll-behavior-x:contain;
+    box-shadow:0 4px 16px rgba(0,0,0,.16)!important
+  }
+  #application #navigation .nav-button{
+    flex:0 0 72px!important;width:72px!important;min-width:72px!important;height:58px!important;min-height:58px!important;
+    flex-direction:column!important;justify-content:center!important;align-items:center!important;gap:2px!important;
+    padding:3px 2px!important;text-align:center!important;white-space:normal!important
+  }
+  #application #navigation .nav-button span{flex:0 0 29px!important;width:29px!important;height:29px!important}
+  #application #navigation .nav-button small{display:block!important;font-size:9px!important;line-height:1.1!important;text-align:center!important}
+  #application #mainContent{width:100%!important;min-width:0!important}
+  #application .dashboard-grid{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:560px){
+  #application>.page-shell{padding-inline:9px!important}
+  #application .app-header{align-items:flex-start}
+  #application .brand-logo{width:38px;height:38px}
+  #application .header-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+  #application .header-actions>*{width:100%;min-width:0}
+  #application .header-actions .btn{width:100%;min-width:0;min-height:42px;padding:8px 6px;font-size:11px;white-space:normal}
+  #application .welcome-strip{align-items:flex-start;padding:13px!important;gap:9px}
+  #application .welcome-strip h2{font-size:clamp(19px,5vw,23px);line-height:1.2}
+  #application .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #application .metric{padding:10px!important}
+  #application .metric-value{font-size:clamp(15px,4.6vw,21px)!important}
+  #application .panel{padding:12px!important}
+  #application .form-grid,#application .grid-two{grid-template-columns:minmax(0,1fr)!important}
+  #application .span-two{grid-column:auto!important}
+  #application .quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #application .manu-shell,#application .manu-chat,#application .manu-compose{width:100%;min-width:0}
+  #application .manu-messages{min-height:260px;max-height:52dvh;padding:12px}
+  #application .manu-message{max-width:96%}
+  #application .manu-compose{gap:7px;padding:10px}
+  #application .manu-compose textarea{min-height:48px}
+}
+@media(max-width:360px){
+  #application .metrics{grid-template-columns:minmax(0,1fr)}
+  #application #navigation .nav-button{flex-basis:64px!important;width:64px!important;min-width:64px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto!important}
+  #application *,#authentication *{scroll-behavior:auto!important;animation:none!important;transition:none!important}
+}
+</style>
 </head>
 
 <body>
