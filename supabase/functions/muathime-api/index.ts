@@ -292,6 +292,8 @@ async function api(sessionToken,action,payload){
     case 'receivePurchaseOrder':return await receivePurchaseOrder_(ctx,payload);
     case 'dailyCloseSummary':return await dailyCloseSummary_(ctx);
     case 'getAccountingReport':return await getAccountingReport_(ctx,payload);
+    case 'getAccountingSettings':return await getAccountingSettings_(ctx);
+    case 'saveAccountingSettings':return await saveAccountingSettings_(ctx,payload);
     case 'postManualJournal':return await postManualJournal_(ctx,payload);
     case 'createAccountingAccount':return await createAccountingAccount_(ctx,payload);
     case 'manuAsk':return await manuAsk_(ctx,payload);
@@ -377,6 +379,45 @@ async function getAccountingReport_(ctx,d){
     p_organisation_id:ctx.orgId,p_report:report,p_from:from,p_to:to,p_account_id:accountId
   });
   return result||{success:true,report:report,accounts:[],entries:[],totals:{}};
+}
+async function getAccountingSettings_(ctx){
+  requirePermission_(ctx,'viewFinance');
+  let row=await sbOne_('accounting_organisation_settings','select=*&organisation_id=eq.'+enc_(ctx.orgId));
+  if(!row){
+    const org=await sbOne_('organisations','select=currency&id=eq.'+enc_(ctx.orgId));
+    const currency=String(org&&org.currency||'KES').toUpperCase();
+    const country={KES:'KE',UGX:'UG',TZS:'TZ',RWF:'RW',BIF:'BI',SSP:'SS',CDF:'CD',SOS:'SO',ETB:'ET'}[currency]||'KE';
+    const timezone={KE:'Africa/Nairobi',UG:'Africa/Kampala',TZ:'Africa/Dar_es_Salaam',RW:'Africa/Kigali',BI:'Africa/Bujumbura',SS:'Africa/Juba',CD:'Africa/Kinshasa',SO:'Africa/Mogadishu',ET:'Africa/Addis_Ababa'}[country]||'Africa/Nairobi';
+    const inserted=await sbInsert_('accounting_organisation_settings',{organisation_id:ctx.orgId,base_currency:currency,country_code:country,timezone:timezone,tax_mode:'NOT_CONFIGURED',automatic_posting_enabled:false,opening_balances_verified:false});
+    row=Array.isArray(inserted)?inserted[0]:inserted;
+  }
+  const exceptions=await sbSelect_('accounting_posting_exceptions','select=id,source_type,source_id,error_message,status,created_at&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.OPEN&order=created_at.desc&limit=20');
+  return {success:true,settings:{baseCurrency:row.base_currency,countryCode:row.country_code,timezone:row.timezone,taxMode:row.tax_mode,vatRegistrationNumber:row.vat_registration_number||'',automaticPostingEnabled:Boolean(row.automatic_posting_enabled),openingBalancesVerified:Boolean(row.opening_balances_verified)},exceptions:Array.isArray(exceptions)?exceptions:[]};
+}
+async function saveAccountingSettings_(ctx,d){
+  if(ctx.role!=='CEO')throw new Error('Only the business owner can approve automatic accounting posting.');
+  d=d||{};
+  const openingVerified=d.openingBalancesVerified===true;
+  const automatic= d.automaticPostingEnabled===true;
+  if(automatic&&!openingVerified)throw new Error('Verify and save opening balances before enabling automatic posting.');
+  if(automatic){
+    const rows=await sbSelect_('accounting_accounts','select=account_code&organisation_id=eq.'+enc_(ctx.orgId)+'&is_active=eq.true');
+    const codes=new Set((rows||[]).map(x=>String(x.account_code)));
+    const required=['1000','1010','1020','1030','1100','1200','2000','2100','4000','4050','5000','6000','6010','6020','6030','6040','6050','6060','6090'];
+    const missing=required.filter(code=>!codes.has(code));
+    if(missing.length)throw new Error('Automatic posting cannot start. Missing active ledger accounts: '+missing.join(', ')+'.');
+    const today=localDate_();
+    const periods=await sbSelect_('accounting_periods','select=id&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.OPEN&starts_on=lte.'+enc_(today)+'&ends_on=gte.'+enc_(today));
+    if(!periods||periods.length!==1)throw new Error('Create exactly one open accounting period covering today before enabling automatic posting.');
+  }
+  const saved=await sbPatch_('accounting_organisation_settings','organisation_id=eq.'+enc_(ctx.orgId),{
+    opening_balances_verified:openingVerified,
+    automatic_posting_enabled:automatic,
+    updated_at:new Date().toISOString()
+  });
+  if(!Array.isArray(saved)||!saved.length)throw new Error('Accounting settings were not saved. Refresh and try again.');
+  await auditInsert_(ctx.orgId,ctx.memberId,'ACCOUNTING_AUTOMATION_SETTINGS_CHANGED',{openingBalancesVerified:openingVerified,automaticPostingEnabled:automatic});
+  return {success:true,settings:{openingBalancesVerified:openingVerified,automaticPostingEnabled:automatic}};
 }
 async function createAccountingAccount_(ctx,d){
   if(ctx.role!=='CEO'&&ctx.role!=='ASSISTANT_CEO')throw new Error('Only the owner or authorised assistant CEO can add ledger accounts.');
