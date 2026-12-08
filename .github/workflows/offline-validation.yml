@@ -58,7 +58,10 @@ jobs:
           grep -q 'function recordSupplierPaymentUi' public/index.html
           grep -q 'supplierPayments' supabase/functions/muathime-api/index.ts
           ! grep -q 'not KRA eTIMS tax invoices' public/index.html
-          grep -q 'Run your shop.' public/index.html
+          grep -q 'auth-simple-brand' public/index.html
+          grep -q 'Enter your access code to continue.' public/index.html
+          grep -q '>Sign in</button>' public/index.html
+          ! grep -q 'class="auth-hero"' public/index.html
           grep -q 'Muathime brings everyday business operations into one workspace' public/index.html
           grep -q 'create or replace function public.mf_stocktake_adjust' supabase/migrations/20261205232449_audited_stocktake_adjustment.sql
           grep -q 'grant execute on function public.mf_stocktake_adjust' supabase/migrations/20261205232449_audited_stocktake_adjustment.sql
