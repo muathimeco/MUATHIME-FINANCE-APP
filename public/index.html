@@ -5010,7 +5010,7 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
         notify(followUpWarning||"Device code is ready in Settings.",Boolean(followUpWarning));
       }catch(e){
         const message=String(e&&e.message||e||"");
-        if(/already added|duplicate device|reading ['"]length['"]|reading length/i.test(message)){
+        if(/already added|duplicate device/i.test(message)){
           notify("Device already added. You do not need to add it again.");
         }else{
           notify(message||"Could not add this device. Please try again.",true);
@@ -5020,8 +5020,10 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
     }
     async function copyPairedDeviceCode(code){try{await navigator.clipboard.writeText(String(code));notify("Pairing code copied.");}catch(_){notify("Copy is unavailable. Select the code and copy it manually.");}}
     async function loadPairedDevices(redraw){
-      const r=await callServer("listPairedDevices");state.pairedDevices=Array.isArray(r.devices)?r.devices:[];
-      state.customerDisplayIds=state.pairedDevices.filter(d=>d.accessMode==="display"&&d.status==="ACTIVE"&&Boolean(d.pairedAt)&&new Date(d.expiresAt).getTime()>Date.now()).map(d=>d.id);
+      const r=await callServer("listPairedDevices");
+      const devices=r&&Array.isArray(r.devices)?r.devices:[];
+      state.pairedDevices=devices.filter(d=>d&&typeof d==="object");
+      state.customerDisplayIds=state.pairedDevices.filter(d=>d.accessMode==="display"&&d.status==="ACTIVE"&&Boolean(d.pairedAt)&&new Date(d.expiresAt).getTime()>Date.now()).map(d=>d.id).filter(Boolean);
       state.customerDisplayId=state.customerDisplayIds[state.customerDisplayIds.length-1]||"";
       if(redraw!==false&&state.currentPage==="settings")renderPage();
     }
