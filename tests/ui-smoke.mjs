@@ -143,6 +143,43 @@ try {
   assert.match(await page.locator("#toast").innerText(), /closed accounting period/, "Run 3: server-side period rejection must be shown to the accountant");
   assert.deepEqual(errors, [], "accounting error runs must not cause browser exceptions");
 
+  // Offline run: cached reports remain readable and a balanced manual journal
+  // is saved to the durable outbox, never falsely labelled as posted.
+  await page.evaluate(async () => {
+    state.user.id = "ui-test-member";
+    state.organisation.id = "ui-test";
+    state.offlineMode = true;
+    state.accountingReportCache = { overview: state.accountingReport };
+    state.accountingReportSavedAt = Date.now();
+    window.__accountingServerCalls = 0;
+    await loadAccountingReport("overview");
+  });
+  assert.match(await main.innerText(), /Quick ledgers/, "accounting screen should expose quick control-ledger links");
+  await main.getByRole("button", { name: "New journal" }).click();
+  await main.locator("#journalDescription").fill("Offline test journal");
+  await main.locator("#journalDate").fill("2026-12-08");
+  const offlineRows = main.locator("#journalLines [data-journal-line]");
+  await offlineRows.nth(0).locator(".journal-debit").fill("25");
+  await offlineRows.nth(1).locator(".journal-credit").fill("25");
+  await main.getByRole("button", { name: "Validate and post journal" }).click();
+  assert.match(await page.locator("#toast").innerText(), /pending sync and is NOT posted/, "offline journal must be clearly marked pending");
+  assert.equal(await page.evaluate(async () => (await readAllOfflineActions()).filter(x => x.action === "postManualJournal").length), 1, "offline journal must be stored in the durable outbox");
+
+  // Reconnection run: server confirms the journal once, then cached ledgers refresh.
+  await page.evaluate(async () => {
+    state.offlineMode = false;
+    window.__accountingServerCalls = 0;
+    window.callServer = async (action, payload) => {
+      if (action === "postManualJournal") { window.__accountingServerCalls++; return { success: true, duplicate: false }; }
+      if (action === "getAccountingReport") return { success: true, report: payload.report, from: "2026-01-01", to: "2026-12-08", accounts: state.accountingReport.accounts, entries: [], totals: {}, netProfit: 0 };
+      throw new Error("Unexpected sync action: " + action);
+    };
+    await syncOfflineActions();
+  });
+  assert.equal(await page.evaluate(() => window.__accountingServerCalls), 1, "reconnection must post the queued journal exactly once");
+  assert.equal(await page.evaluate(async () => (await readAllOfflineActions()).filter(x => x.action === "postManualJournal").length), 0, "confirmed journal must be removed from the pending queue");
+  assert.deepEqual(errors, [], "offline accounting and reconnection must not cause browser exceptions");
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { state.currentPage = "sale"; renderPage(); });
   await main.locator("#saleProductSearch").waitFor({ state: "visible" });
