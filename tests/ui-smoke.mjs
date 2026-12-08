@@ -199,6 +199,13 @@ try {
     s.organisation = { id: "ui-test", name: "Test Shop", category: "Business", currency: "KES" };
     s.permissions = { viewFinance:true, manageInventory:true, manageTeam:true, makeSales:true, viewSalesActivity:true, manageExpenses:true, viewAudit:true, createDeniSale:true };
     s.statistics = { sales:1200, expenses:300, profit:900 };
+    s.accountingSettings = { automaticPostingEnabled:false, openingBalancesVerified:false };
+    s.accountingExceptions = [];
+    s.accountingReport = { success:true, report:"overview", from:"2026-01-01", to:"2026-12-08", accounts:[
+      {id:"11111111-1111-4111-8111-111111111111",code:"1000",name:"Cash",type:"ASSET",normalBalance:"DEBIT",balance:0,debits:0,credits:0},
+      {id:"22222222-2222-4222-8222-222222222222",code:"3000",name:"Capital",type:"EQUITY",normalBalance:"CREDIT",balance:0,debits:0,credits:0}
+    ], entries:[], totals:{income:0,costOfSales:0,expenses:0}, netProfit:0 };
+    s.dailySummary = null;
     s.products = [{ id:"p1", name:"Test Sugar", sku:"TEST-001", qty:20, price:100, cost:70, reorderAt:3, category:"Grocery" }];
     s.members=[];s.credits=[];s.saleItems=[];s.batches=[];s.stocktakeHistory=[];
     s.supplierData={suppliers:[],orders:[]};s.salesActivity=[];s.audit=null;s.pairedDevices=[];
