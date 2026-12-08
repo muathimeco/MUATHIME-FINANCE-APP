@@ -3139,7 +3139,7 @@ th,td{padding:9px 8px}
  .metric-value{font-size:18px}
 }
 
-</style>
+\n    .accounting-journal-line{display:grid;grid-template-columns:minmax(220px,2fr) repeat(2,minmax(120px,1fr)) auto;gap:10px;align-items:end;padding:10px 0;border-bottom:1px solid var(--border,#ddd)}.accounting-journal-line label,.quick-actions label{display:flex;flex-direction:column;gap:5px}.accounting-journal-line input,.accounting-journal-line select{min-width:0;width:100%}@media(max-width:700px){.accounting-journal-line{grid-template-columns:1fr 1fr}.accounting-journal-line label:first-child{grid-column:1/-1}.accounting-journal-line button{grid-column:1/-1}.quick-actions label{min-width:130px}}\n</style>
 <script>
 (function () {
   try {
@@ -3531,6 +3531,11 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
       members: [],
       audit: null,
       currentPage: "overview",
+      accountingReport: null,
+      accountingReportType: "overview",
+      accountingLoading: false,
+      accountingJournalOpen: false,
+      accountingAccountOpen: false,
       saleItems: [],
       selectedSaleProductId: "",
       saleSubmitting: false,
@@ -4301,6 +4306,7 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
         ["expense", "−", "Expenses", state.permissions.manageExpenses],
         ["salesActivity", "▣", "Sales", state.permissions.viewSalesActivity],
         ["team", "♙", "Staff", state.permissions.manageTeam],
+        ["accounting", "▦", "Accounts", state.permissions.viewFinance],
         ["audit", "=", "Reports", state.permissions.viewAudit],
       ];
       $("navigation").innerHTML = links.filter(function(link){ return link[3]; }).map(function(link) {
@@ -4341,6 +4347,10 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
         if (page === "closing") {
           try { state.dailyClose = await callServer("dailyCloseSummary"); }
           catch (error) { notify(error.message, true); return; }
+        }
+        if (page === "accounting") {
+          try { state.accountingReport = await callServer("getAccountingReport", { report: state.accountingReportType || "overview" }); }
+          catch (error) { state.accountingReport = null; notify(error.message, true); }
         }
         if (page === "overview" || page === "settings" || page === "sale") {
           try { await loadPairedDevices(false); }
@@ -4976,6 +4986,7 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
         credits: renderCredits,
         team: renderTeam,
         audit: renderAudit,
+        accounting: renderAccounting,
         salesActivity: renderSalesActivity,
         suppliers: renderSuppliers,
         codes: renderMyCodes,
@@ -6622,6 +6633,109 @@ function renderTutorial(){
     async function refreshSalesActivity() {
       try { state.salesActivity = await callServer("salesActivity"); renderPage(); }
       catch (error) { notify(error.message, true); }
+    }
+
+    function renderAccounting() {
+      const report = state.accountingReport || {};
+      const totals = report.totals || {};
+      const accounts = Array.isArray(report.accounts) ? report.accounts : [];
+      const entries = Array.isArray(report.entries) ? report.entries : [];
+      const type = state.accountingReportType || "overview";
+      const tabs = [["overview","Overview"],["chart_of_accounts","Chart of accounts"],["trial_balance","Trial balance"],["profit_loss","Profit & loss"],["balance_sheet","Balance sheet"],["general_ledger","General ledger"]];
+      let body = "";
+      if (!state.accountingReport) {
+        body = '<div class="empty">Connect to the internet and refresh to load your accounting records.</div>';
+      } else if (type === "general_ledger") {
+        const lines = [];
+        entries.forEach(function(entry){ (entry.lines||[]).forEach(function(line){
+          lines.push({date:entry.date,number:entry.number,description:line.description||entry.description,account:(line.accountCode||"")+" "+(line.accountName||""),debit:Number(line.debit||0),credit:Number(line.credit||0)});
+        }); });
+        body = lines.length ? '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Journal</th><th>Account</th><th>Description</th><th>Debit</th><th>Credit</th></tr></thead><tbody>'+lines.map(function(line){return '<tr><td>'+escapeHtml(line.date)+'</td><td>'+escapeHtml(line.number)+'</td><td>'+escapeHtml(line.account)+'</td><td>'+escapeHtml(line.description)+'</td><td>'+formatMoney(line.debit)+'</td><td>'+formatMoney(line.credit)+'</td></tr>';}).join("")+'</tbody></table></div>' : '<div class="empty">No posted journal entries are available for this period.</div>';
+      } else if (type === "chart_of_accounts") {
+        body = accounts.length ? '<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account name</th><th>Account type</th><th>Normal balance</th><th>Current balance</th></tr></thead><tbody>'+accounts.map(function(a){return '<tr><td>'+escapeHtml(a.code)+'</td><td>'+escapeHtml(a.name)+'</td><td>'+escapeHtml(String(a.type||"").replace(/_/g," "))+'</td><td>'+escapeHtml(a.normalBalance||"")+'</td><td>'+formatMoney(a.balance||0)+'</td></tr>';}).join("")+'</tbody></table></div>' : '<div class="empty">No accounts are configured for this business.</div>';
+      } else {
+        let rows = accounts;
+        if (type === "profit_loss") rows = accounts.filter(function(a){return ["INCOME","COST_OF_SALES","EXPENSE"].includes(a.type);});
+        if (type === "balance_sheet") rows = accounts.filter(function(a){return ["ASSET","LIABILITY","EQUITY"].includes(a.type);});
+        const trialBalance = type === "trial_balance";
+        body = rows.length ? '<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th><th>'+(trialBalance?"Debit balance":"Debits")+'</th><th>'+(trialBalance?"Credit balance":"Credits")+'</th><th>Balance</th></tr></thead><tbody>'+rows.map(function(a){return '<tr><td>'+escapeHtml(a.code)+'</td><td>'+escapeHtml(a.name)+'</td><td>'+escapeHtml(String(a.type||"").replace(/_/g," "))+'</td><td>'+formatMoney(trialBalance?a.debitBalance:a.debits)+'</td><td>'+formatMoney(trialBalance?a.creditBalance:a.credits)+'</td><td>'+formatMoney(a.balance)+'</td></tr>';}).join("")+'</tbody></table></div>' : '<div class="empty">No posted accounting activity yet. Your chart of accounts is ready; operational transactions still need to be connected to the ledger.</div>';
+      }
+      const warning = '<div class="panel"><strong>Ledger integrity</strong><p class="tiny">Reports show posted double-entry journals only. Existing transactions are not included until opening balances and transaction mappings are reconciled. Never treat unreconciled figures as signed financial statements.</p></div>';
+      const selected = tabs.find(function(tab){return tab[0]===type;});
+      const journalOptions = accounts.map(function(a){return '<option value="'+escapeHtml(a.id)+'">'+escapeHtml(a.code+' — '+a.name)+'</option>';}).join("");
+      const accountPanel = state.accountingAccountOpen && type === "chart_of_accounts" ? '<div class="panel"><div class="panel-head"><div><h3>Add ledger account</h3><p class="tiny">Create an account for this business. Normal balance is set automatically.</p></div><button class="btn secondary" onclick="toggleAccountingAccount(false)">Close</button></div><div class="form-grid"><label>Account code<input id="newAccountCode" maxlength="20" placeholder="e.g. 1015"></label><label>Account name<input id="newAccountName" maxlength="100" placeholder="e.g. M-Pesa Till"></label><label>Account type<select id="newAccountType"><option value="ASSET">Asset</option><option value="LIABILITY">Liability</option><option value="EQUITY">Equity</option><option value="INCOME">Income</option><option value="COST_OF_SALES">Cost of sales</option><option value="EXPENSE">Expense</option></select></label></div><button class="btn" onclick="submitAccountingAccount()">Save account</button></div>' : '';
+      const journalPanel = state.accountingJournalOpen ? '<div class="panel"><div class="panel-head"><div><h3>New journal entry</h3><p class="tiny">Enter equal total debits and credits. Posted journals cannot be edited; correct them with a reversal.</p></div><button class="btn secondary" onclick="toggleAccountingJournal(false)">Close</button></div><label>Description</label><input id="journalDescription" maxlength="240" placeholder="e.g. Monthly bank charges"><label>Entry date</label><input id="journalDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"><div id="journalLines">'+[0,1].map(function(i){return accountingJournalLineHtml(i,journalOptions);}).join("")+'</div><div class="quick-actions"><button class="btn secondary" onclick="addAccountingJournalLine()">Add line</button><span id="journalBalance" class="tiny">Debits: KES 0.00 · Credits: KES 0.00 · Difference: KES 0.00</span><button class="btn" onclick="submitAccountingJournal()">Validate and post journal</button></div></div>' : '';
+      return heading("Accounts", "Professional books and controls for your business.") +
+        '<div class="quick-actions">'+tabs.map(function(tab){return '<button class="btn '+(type===tab[0]?"":"secondary")+'" onclick="loadAccountingReport(\''+tab[0]+'\')">'+tab[1]+'</button>';}).join("")+'<button class="btn" onclick="toggleAccountingJournal(true)">New journal</button>'+(type==="chart_of_accounts"?'<button class="btn" onclick="toggleAccountingAccount(true)">Add account</button>':'')+'</div>' +
+        '<div class="metrics">'+metric("Income",formatMoney(totals.income||0))+metric("Cost of sales",formatMoney(totals.costOfSales||0))+metric("Expenses",formatMoney(totals.expenses||0))+metric("Net profit",formatMoney(report.netProfit||0),Number(report.netProfit||0)>=0?"profit":"loss")+'</div>' +
+        '<div class="panel"><div class="panel-head"><div><h3>'+escapeHtml(selected?selected[1]:"Accounting report")+'</h3><p class="tiny">KES · '+escapeHtml(report.from||"—")+' to '+escapeHtml(report.to||"—")+'</p></div><button class="btn secondary" onclick="loadAccountingReport(\''+type+'\')">Refresh</button></div><div class="quick-actions"><label>From <input id="accountingFrom" type="date" value="'+escapeHtml(report.from||"")+'"></label><label>To <input id="accountingTo" type="date" value="'+escapeHtml(report.to||"")+'"></label><button class="btn secondary" onclick="applyAccountingDateFilter()">Apply dates</button></div>'+body+'</div>' + accountPanel + journalPanel + warning;
+    }
+
+    function toggleAccountingAccount(open) { state.accountingAccountOpen=Boolean(open); renderPage(); }
+    async function submitAccountingAccount() {
+      const code=document.getElementById("newAccountCode")?.value.trim()||"";
+      const name=document.getElementById("newAccountName")?.value.trim()||"";
+      const type=document.getElementById("newAccountType")?.value||"";
+      if(!code||!name){notify("Enter an account code and name.",true);return;}
+      try {
+        await callServer("createAccountingAccount",{code:code,name:name,type:type});
+        notify("Ledger account created.");
+        state.accountingAccountOpen=false;
+        await loadAccountingReport("chart_of_accounts");
+      } catch(error) { notify(error.message||"The account could not be created.",true); }
+    }
+
+    function accountingJournalLineHtml(index, options) {
+      return '<div class="accounting-journal-line" data-journal-line="'+index+'"><label>Account<select class="journal-account">'+options+'</select></label><label>Debit (KES)<input class="journal-debit" type="number" min="0" step="0.01" value="0"></label><label>Credit (KES)<input class="journal-credit" type="number" min="0" step="0.01" value="0"></label>'+(index>1?'<button class="btn secondary" onclick="this.parentElement.remove()">Remove</button>':'')+'</div>';
+    }
+    function toggleAccountingJournal(open) { state.accountingJournalOpen=Boolean(open); renderPage(); }
+    function addAccountingJournalLine() {
+      const host=document.getElementById("journalLines"); if(!host)return;
+      const accounts=(state.accountingReport&&state.accountingReport.accounts)||[];
+      const options=accounts.map(function(a){return '<option value="'+escapeHtml(a.id)+'">'+escapeHtml(a.code+' — '+a.name)+'</option>';}).join("");
+      const index=host.querySelectorAll("[data-journal-line]").length;
+      host.insertAdjacentHTML("beforeend",accountingJournalLineHtml(index,options));
+    }
+    function applyAccountingDateFilter() {
+      const from=document.getElementById("accountingFrom")?.value||"";
+      const to=document.getElementById("accountingTo")?.value||"";
+      if(from&&to&&to<from){notify("The end date cannot be before the start date.",true);return;}
+      loadAccountingReport(state.accountingReportType,from,to);
+    }
+    async function submitAccountingJournal() {
+      const description=document.getElementById("journalDescription")?.value.trim()||"";
+      const entryDate=document.getElementById("journalDate")?.value||"";
+      const rows=Array.from(document.querySelectorAll("#journalLines [data-journal-line]"));
+      const lines=rows.map(function(row){return {accountId:row.querySelector(".journal-account")?.value||"",debit:Number(row.querySelector(".journal-debit")?.value||0),credit:Number(row.querySelector(".journal-credit")?.value||0)};});
+      const debit=lines.reduce((n,x)=>n+x.debit,0),credit=lines.reduce((n,x)=>n+x.credit,0);
+      if(!description||!entryDate){notify("Enter a description and date.",true);return;}
+      if(lines.length<2||lines.some(function(x){return !x.accountId||x.debit<0||x.credit<0||((x.debit>0)===(x.credit>0));})||debit<=0||Math.round(debit*100)!==Math.round(credit*100)){notify("Every line needs one positive debit or credit, and the totals must balance exactly.",true);return;}
+      const idempotencyKey=(crypto.randomUUID?crypto.randomUUID():"MFJ-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+      try {
+        const result=await callServer("postManualJournal",{description:description,entryDate:entryDate,lines:lines,idempotencyKey:idempotencyKey});
+        notify(result&&result.duplicate?"This journal was already posted.":"Journal posted successfully.");
+        state.accountingJournalOpen=false;
+        await loadAccountingReport(state.accountingReportType);
+      } catch(error) { notify(error.message||"The journal could not be posted.",true); }
+    }
+
+    async function loadAccountingReport(reportType,fromDate,toDate) {
+      if (!state.permissions || !state.permissions.viewFinance) { notify("You do not have permission to view accounts.", true); return; }
+      state.accountingReportType = reportType || state.accountingReportType || "overview";
+      if (state.offlineMode || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+        notify("Accounting reports need an internet connection. Cached operational screens remain available.", true);
+        renderPage();
+        return;
+      }
+      state.accountingLoading = true;
+      try {
+        state.accountingReport = await callServer("getAccountingReport", { report: state.accountingReportType, from: fromDate||null, to: toDate||null });
+      } catch (error) {
+        notify(error.message, true);
+      } finally {
+        state.accountingLoading = false;
+        renderPage();
+      }
     }
 
     function renderAudit() {

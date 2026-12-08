@@ -289,8 +289,83 @@ async function api(sessionToken,action,payload){
     case 'createPurchaseOrder':return await createPurchaseOrder_(ctx,payload);
     case 'receivePurchaseOrder':return await receivePurchaseOrder_(ctx,payload);
     case 'dailyCloseSummary':return await dailyCloseSummary_(ctx);
+    case 'getAccountingReport':return await getAccountingReport_(ctx,payload);
+    case 'postManualJournal':return await postManualJournal_(ctx,payload);
+    case 'createAccountingAccount':return await createAccountingAccount_(ctx,payload);
     default:throw new Error('Unknown application action: '+action);
   }
+}
+
+/* Kenya-first accounting: reports read only posted ledger entries; journals are posted atomically in PostgreSQL. */
+async function getAccountingReport_(ctx,d){
+  requirePermission_(ctx,'viewFinance');
+  d=d||{};
+  const report=cleanText_(d.report||'overview',30).toLowerCase();
+  if(!['overview','trial_balance','profit_loss','balance_sheet','general_ledger'].includes(report))throw new Error('Choose a valid accounting report.');
+  const from=d.from?cleanText_(d.from,10):null,to=d.to?cleanText_(d.to,10):null;
+  if(from&&!validIsoDate_(from))throw new Error('Enter a valid report start date.');
+  if(to&&!validIsoDate_(to))throw new Error('Enter a valid report end date.');
+  const accountId=d.accountId?uuidText_(d.accountId,'account'):null;
+  const result=await sbRpc_('mf_accounting_report',{
+    p_organisation_id:ctx.orgId,p_report:report,p_from:from,p_to:to,p_account_id:accountId
+  });
+  return result||{success:true,report:report,accounts:[],entries:[],totals:{}};
+}
+async function createAccountingAccount_(ctx,d){
+  if(ctx.role!=='CEO'&&ctx.role!=='ASSISTANT_CEO')throw new Error('Only the owner or authorised assistant CEO can add ledger accounts.');
+  d=d||{};
+  const code=cleanText_(d.code,20).toUpperCase();
+  const name=cleanText_(d.name,100);
+  const type=cleanText_(d.type,30).toUpperCase();
+  const normalBalance=['ASSET','COST_OF_SALES','EXPENSE'].includes(type)?'DEBIT':
+    ['LIABILITY','EQUITY','INCOME'].includes(type)?'CREDIT':'';
+  if(!/^[A-Z0-9][A-Z0-9.-]{1,19}$/.test(code))throw new Error('Use a unique account code with 2–20 letters or numbers.');
+  if(!name)throw new Error('Enter an account name.');
+  if(!normalBalance)throw new Error('Choose Asset, Liability, Equity, Income, Cost of sales or Expense.');
+  const existing=await sbOne_('accounting_accounts','select=id&organisation_id=eq.'+enc_(ctx.orgId)+'&account_code=eq.'+enc_(code)+'&limit=1');
+  if(existing)throw new Error('That account code is already in use in this business.');
+  const parentId=d.parentAccountId?uuidText_(d.parentAccountId,'parent account'):null;
+  if(parentId){
+    const parent=await sbOne_('accounting_accounts','select=id&organisation_id=eq.'+enc_(ctx.orgId)+'&id=eq.'+enc_(parentId)+'&is_active=eq.true');
+    if(!parent)throw new Error('Choose an active parent account from this business.');
+  }
+  const saved=await sbInsert_('accounting_accounts',{
+    organisation_id:ctx.orgId,parent_id:parentId,account_code:code,account_name:name,
+    account_type:type,normal_balance:normalBalance,is_system:false,is_active:true
+  });
+  const row=Array.isArray(saved)?saved[0]:saved;
+  await auditInsert_(ctx.orgId,ctx.memberId,'ACCOUNTING_ACCOUNT_CREATED',{accountId:row&&row.id||'',code:code,name:name,type:type});
+  return {success:true,account:row};
+}
+
+async function postManualJournal_(ctx,d){
+  if(ctx.role!=='CEO'&&ctx.role!=='ASSISTANT_CEO')throw new Error('Only the owner or authorised assistant CEO can post manual journals.');
+  d=d||{};
+  const entryDate=cleanText_(d.entryDate||localDate_(),10);
+  if(!validIsoDate_(entryDate))throw new Error('Enter a valid journal date.');
+  const description=cleanText_(d.description,240);
+  if(!description)throw new Error('Enter a description for this journal.');
+  if(!Array.isArray(d.lines)||d.lines.length<2||d.lines.length>100)throw new Error('A journal needs between 2 and 100 lines.');
+  const lines=d.lines.map(function(line){
+    return {
+      account_id:uuidText_(line.accountId,'account'),
+      description:cleanText_(line.description||'',200),
+      debit:moneyNumber_(line.debit==null||line.debit===''?0:line.debit,'Debit'),
+      credit:moneyNumber_(line.credit==null||line.credit===''?0:line.credit,'Credit')
+    };
+  });
+  const totalDebit=lines.reduce((n,line)=>n+line.debit,0),totalCredit=lines.reduce((n,line)=>n+line.credit,0);
+  if(totalDebit<=0||Math.round(totalDebit*100)!==Math.round(totalCredit*100))throw new Error('Journal debits and credits must balance.');
+  const idempotencyKey=cleanText_(d.idempotencyKey||'',100);
+  if(!idempotencyKey)throw new Error('A transaction reference is required. Please try again.');
+  const result=await sbRpc_('mf_post_manual_journal',{
+    p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_entry_date:entryDate,
+    p_description:description,p_lines:lines,p_idempotency_key:idempotencyKey
+  });
+  await auditInsert_(ctx.orgId,ctx.memberId,'ACCOUNTING_MANUAL_JOURNAL_POSTED',{
+    entryId:result&&result.entry_id||'',entryNumber:result&&result.entry_number||0,entryDate:entryDate,description:description
+  });
+  return result||{success:true};
 }
 
 /* Owner-managed payment details. Provider secrets are deliberately not stored in this table. */
