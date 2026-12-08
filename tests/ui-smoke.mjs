@@ -232,7 +232,7 @@ try {
     "quick-start tiles must be present for a new business");
   const contrastRatio = (a,b) => {
     const rgb = value => {
-      const m = value.match(/rgba?\\((\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?),\\s*(\\d+(?:\\.\\d+)?)/);
+      const m = value.match(/rgba?\((\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?)/);
       if (!m) return null;
       return m.slice(1,4).map(Number).map(v => {
         v /= 255; return v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
