@@ -135,3 +135,41 @@ grant all on public.accounting_organisation_settings, public.accounting_event_te
 comment on table public.accounting_event_templates is 'Multi-line accounting templates. Disabled until each business verifies its chart and opening balances.';
 comment on column public.accounting_organisation_settings.automatic_posting_enabled is 'Always false by default; enable only after opening balances and mappings are reviewed.';
 comment on table public.accounting_statement_lines is 'Imported bank and mobile-money statement lines for accountant-led reconciliation; import does not create or alter journals.';
+
+-- Enforce organisation boundaries for cash-account mappings and imported reconciliation rows.
+create or replace function public.mf_validate_accounting_cash_account()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+declare account_org uuid;
+begin
+  select organisation_id into account_org from public.accounting_accounts
+    where id=new.account_id and is_active=true;
+  if account_org is distinct from new.organisation_id then
+    raise exception 'Cash account must point to an active ledger account in the same business';
+  end if;
+  return new;
+end $$;
+drop trigger if exists mf_validate_accounting_cash_account on public.accounting_cash_accounts;
+create trigger mf_validate_accounting_cash_account
+before insert or update of organisation_id,account_id on public.accounting_cash_accounts
+for each row execute function public.mf_validate_accounting_cash_account();
+
+create or replace function public.mf_validate_accounting_statement_line()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+declare import_org uuid; journal_org uuid;
+begin
+  select organisation_id into import_org from public.accounting_statement_imports where id=new.import_id;
+  if import_org is distinct from new.organisation_id then
+    raise exception 'Statement line must belong to the same business as its import';
+  end if;
+  if new.matched_journal_entry_id is not null then
+    select organisation_id into journal_org from public.journal_entries where id=new.matched_journal_entry_id;
+    if journal_org is distinct from new.organisation_id then
+      raise exception 'Matched journal must belong to the same business';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists mf_validate_accounting_statement_line on public.accounting_statement_lines;
+create trigger mf_validate_accounting_statement_line
+before insert or update of organisation_id,import_id,matched_journal_entry_id on public.accounting_statement_lines
+for each row execute function public.mf_validate_accounting_statement_line();
