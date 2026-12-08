@@ -6871,11 +6871,28 @@ function renderTutorial(){
         return "<p>"+lines.join("<br>")+"</p>";
       }).join("");
     }
+    function findManuDestination(question) {
+      const q=String(question||"").toLowerCase();
+      const asksLocation=/(where|which (page|screen|section)|how do i|how can i|take me|open|go to|find|i need to|i want to)/.test(q);
+      if(!asksLocation)return null;
+      const routes=[
+        {page:"sale",label:"Sell",terms:["make a sale","record a sale","sell a product","checkout","cashier","checkout","selling","scan a product","scan item"]},
+        {page:"inventory",label:"Stock",terms:["stock","inventory","product","add item","new item","barcode","reorder","low stock","supplier stock"]},
+        {page:"expense",label:"Expenses",terms:["expense","spending","money spent","record cost","business cost","petty cash"]},
+        {page:"salesActivity",label:"Sales",terms:["sales history","past sale","previous sale","daily sales","transactions","receipt","refund","sales report"]},
+        {page:"team",label:"Staff",terms:["staff","employee","team member","worker","employee code","access code","invite staff","remove staff"]},
+        {page:"accounting",label:"Accounts",terms:["accounting","ledger","ledgers","trial balance","profit and loss","profit & loss","balance sheet","cash flow","cashbook","accounts payable","accounts receivable","mpesa reconciliation","reconciliation"]},
+        {page:"audit",label:"Reports",terms:["report","audit","business performance","overview report","activity log"]},
+        {page:"overview",label:"Home",terms:["dashboard","business overview","summary","today overview","business performance overview"]}
+      ];
+      for(const route of routes)if(route.terms.some(term=>q.includes(term)))return route;
+      return null;
+    }
     function renderManu() {
       const messages=state.manuMessages||[];
       const transcript=messages.length?messages.map(function(m){
-        return '<div class="manu-message '+(m.role==="user"?"user":"assistant")+'">'+renderManuText(m.content)+(m.provider?'<div class="manu-meta">Answered by '+escapeHtml(m.provider)+'</div>':'')+'</div>';
-      }).join(""):'<div class="manu-empty"><strong>Ask Manu anything.</strong>Get clear explanations, practical ideas, help understanding business concepts, or answers to everyday questions.</div>';
+        return '<div class="manu-message '+(m.role==="user"?"user":"assistant")+'">'+renderManuText(m.content)+(m.actionPage?'<button class="btn secondary manu-go" type="button" onclick="navigate(\\''+m.actionPage+'\\')">Open '+escapeHtml(m.actionLabel||"section")+' →</button>':'')+(m.provider?'<div class="manu-meta">Answered by '+escapeHtml(m.provider)+'</div>':'')+'</div>';
+      }).join(""):'<div class="manu-empty"><strong>Ask Manu anything.</strong>Ask where to find a feature and Manu will show you the right screen, or ask a business question for a clear explanation.</div>';
       return '<div class="manu-shell">'+heading("Manu AI","Your simple assistant for questions, explanations and ideas.")+
         '<div class="manu-hero"><div class="manu-mark">✦</div><div><h2>Meet Manu</h2><p>Ask in your own words. Manu explains things clearly, step by step.</p></div></div>'+
         '<div class="manu-prompts"><button class="manu-prompt" type="button" onclick="useManuPrompt(\'Explain my profit and loss report\')">Explain a profit &amp; loss report</button><button class="manu-prompt" type="button" onclick="useManuPrompt(\'How can I manage stock better?\')">Manage stock better</button><button class="manu-prompt" type="button" onclick="useManuPrompt(\'Explain this in simple steps: \')">Explain something simply</button></div>'+
@@ -6890,9 +6907,22 @@ function renderTutorial(){
       const input=$("manuQuestion");if(!input||state.manuBusy)return;
       const question=input.value.trim();if(!question){notify("Type a question for Manu first.",true);return;}
       const history=(state.manuMessages||[]).slice(-8).map(function(m){return {role:m.role,content:m.content};});
-      state.manuMessages.push({role:"user",content:question});state.manuBusy=true;renderPage();
+      state.manuMessages.push({role:"user",content:question});
+      const destination=findManuDestination(question);
+      if(destination){
+        const accessible=!!document.querySelector('#navigation .nav-button[data-page="'+destination.page+'"]');
+        if(accessible){
+          state.manuMessages.push({role:"assistant",content:"You can do that in "+destination.label+". Choose the button below and I’ll take you there.",actionPage:destination.page,actionLabel:destination.label,provider:"App guide"});
+        }else{
+          state.manuMessages.push({role:"assistant",content:"That section is not available to your current staff account. Ask the business owner to check your access permissions.",provider:"App guide"});
+        }
+        renderPage();
+        return;
+      }
+      state.manuBusy=true;renderPage();
       try{
-        const result=await callServer("manuAsk",{question:question,history:history});
+        const appGuide="Muathime navigation: Home shows the business overview; Sell records a checkout; Stock manages products and inventory; Expenses records business spending; Sales shows sales activity and receipts; Staff manages team members; Accounts contains accounting reports and ledgers; Reports contains audit and activity reports. If the user asks where to find something, explain the relevant section and its navigation label. Do not claim to open screens unless a navigation action is provided.";
+        const result=await callServer("manuAsk",{question:question+"\\n\\nApp navigation reference: "+appGuide,history:history});
         state.manuMessages.push({role:"assistant",content:result.answer||"I couldn't prepare an answer. Please try again.",provider:result.provider||"Manu AI"});
       }catch(error){
         state.manuMessages.push({role:"assistant",content:error.message||"Manu is temporarily unavailable. Please try again."});
