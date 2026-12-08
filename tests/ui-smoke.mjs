@@ -145,6 +145,7 @@ try {
   assert.equal(await page.locator("html").getAttribute("data-mf-theme"), "light", "theme can be switched back to light");
 
   // Expanded theme regression matrix: header, navigation, dashboard cards, fields and theme state.
+  await page.evaluate(() => navigate("overview"));
   async function themeSnapshot() {
     return page.evaluate(() => {
       const pick = selector => {
