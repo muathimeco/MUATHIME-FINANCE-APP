@@ -32,6 +32,7 @@ destination="${BACKUP_S3_URI%/}/${host_tag}/"
 aws s3 cp "$encrypted" "$destination$(basename "$encrypted")" --only-show-errors
 aws s3 cp "$encrypted.sha256" "$destination$(basename "$encrypted").sha256" --only-show-errors
 
-# Verify that both objects exist remotely. This is an upload check, not a restore test.
-aws s3api head-object --bucket "$(printf '%s' "$destination" | sed -E 's#^s3://([^/]+)/.*#\1#')" --key "$(printf '%s' "$destination$(basename "$encrypted")" | sed -E 's#^s3://[^/]+/##')"
+# Verify the object is listed remotely. This checks upload visibility, not decryptability or restore.
+remote_object="$(aws s3 ls "$destination$(basename "$encrypted")" --only-show-errors)"
+test -n "$remote_object"
 printf 'Encrypted backup uploaded: %s\n' "$destination$(basename "$encrypted")"
