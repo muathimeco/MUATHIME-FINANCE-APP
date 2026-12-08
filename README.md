@@ -41,11 +41,20 @@ API health URL:
 
 A healthy response must include `configured: true`. This only confirms required environment variables exist; it does not replace live login and workflow tests.
 
-## Known verification limits
+## Verification and release checks
 
-The code and frontend syntax have been statically checked, the Edge Function is deployed, and the rate-limit table is protected by RLS. This environment cannot execute a real browser session or verify the Edge Function's live health response. Before switching real businesses over, test with a dedicated staging organisation: register, sign in, create a product, complete a test sale, verify stock and receipt, record an expense, test each role, revoke a member, and confirm the revoked session stops working.
+GitHub Actions now runs the following checks on updates to the main branch:
 
-Email digests need the optional Resend secrets above. Do not treat a missing email provider as a core checkout/login failure.
+- JavaScript syntax checks for every inline frontend script, the service worker and the Supabase Edge Function.
+- Browser smoke tests for the login screen, overview, sales, stock, expenses, sales history, staff, reports, accounting, Manu AI, mobile layout and uncaught browser errors.
+- CodeQL analysis for JavaScript and TypeScript.
+- A GitHub Pages build and deployment of the contents of `public/`.
+
+The latest frontend smoke run passed, the offline-first validation passed, and the Pages deployment completed successfully. The deployed Edge Function source matches the repository source. Recent Edge Function logs show successful health requests and no server-side 5xx responses.
+
+Automated tests use isolated fixtures; they do not sign in to a real business or create live sales. Before switching a real business over, run a staging check: sign in with a dedicated test CEO code, create a test product, complete a test sale, verify stock and receipt, record an expense, test each role, revoke a test member, and confirm the revoked session stops working. Do not use a real business's access code as a test credential.
+
+Email digests need the optional Resend secrets above. A missing email provider is not a core checkout/login failure.
 
 ## Legacy files
 
