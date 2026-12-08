@@ -80,12 +80,12 @@ resource "aws_iam_role_policy" "github_backup" {
     Statement = [
       {
         Effect = "Allow"
-        Action = ["s3:PutObject", "s3:AbortMultipartUpload"]
+        Action = ["s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
         Resource = "${aws_s3_bucket.backup.arn}/production/*"
       },
       {
         Effect = "Allow"
-        Action = ["s3:ListBucket"]
+        Action = ["s3:ListBucket", "s3:ListBucketMultipartUploads"]
         Resource = aws_s3_bucket.backup.arn
         Condition = { StringLike = { "s3:prefix" = ["production/*"] } }
       }
