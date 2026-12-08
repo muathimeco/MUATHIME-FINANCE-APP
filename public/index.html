@@ -3531,6 +3531,9 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
       members: [],
       audit: null,
       currentPage: "overview",
+      accountingReport: null,
+      accountingReportType: "overview",
+      accountingLoading: false,
       saleItems: [],
       selectedSaleProductId: "",
       saleSubmitting: false,
@@ -4301,6 +4304,7 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
         ["expense", "−", "Expenses", state.permissions.manageExpenses],
         ["salesActivity", "▣", "Sales", state.permissions.viewSalesActivity],
         ["team", "♙", "Staff", state.permissions.manageTeam],
+        ["accounting", "▦", "Accounts", state.permissions.viewFinance],
         ["audit", "=", "Reports", state.permissions.viewAudit],
       ];
       $("navigation").innerHTML = links.filter(function(link){ return link[3]; }).map(function(link) {
@@ -4341,6 +4345,10 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
         if (page === "closing") {
           try { state.dailyClose = await callServer("dailyCloseSummary"); }
           catch (error) { notify(error.message, true); return; }
+        }
+        if (page === "accounting") {
+          try { state.accountingReport = await callServer("getAccountingReport", { report: state.accountingReportType || "overview" }); }
+          catch (error) { state.accountingReport = null; notify(error.message, true); }
         }
         if (page === "overview" || page === "settings" || page === "sale") {
           try { await loadPairedDevices(false); }
@@ -4976,6 +4984,7 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
         credits: renderCredits,
         team: renderTeam,
         audit: renderAudit,
+        accounting: renderAccounting,
         salesActivity: renderSalesActivity,
         suppliers: renderSuppliers,
         codes: renderMyCodes,
@@ -6622,6 +6631,55 @@ function renderTutorial(){
     async function refreshSalesActivity() {
       try { state.salesActivity = await callServer("salesActivity"); renderPage(); }
       catch (error) { notify(error.message, true); }
+    }
+
+    function renderAccounting() {
+      const report = state.accountingReport || {};
+      const totals = report.totals || {};
+      const accounts = Array.isArray(report.accounts) ? report.accounts : [];
+      const entries = Array.isArray(report.entries) ? report.entries : [];
+      const type = state.accountingReportType || "overview";
+      const tabs = [["overview","Overview"],["trial_balance","Trial balance"],["profit_loss","Profit & loss"],["balance_sheet","Balance sheet"],["general_ledger","General ledger"]];
+      let body = "";
+      if (!state.accountingReport) {
+        body = '<div class="empty">Connect to the internet and refresh to load your accounting records.</div>';
+      } else if (type === "general_ledger") {
+        const lines = [];
+        entries.forEach(function(entry){ (entry.lines||[]).forEach(function(line){
+          lines.push({date:entry.date,number:entry.number,description:line.description||entry.description,account:(line.accountCode||"")+" "+(line.accountName||""),debit:Number(line.debit||0),credit:Number(line.credit||0)});
+        }); });
+        body = lines.length ? '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Journal</th><th>Account</th><th>Description</th><th>Debit</th><th>Credit</th></tr></thead><tbody>'+lines.map(function(line){return '<tr><td>'+escapeHtml(line.date)+'</td><td>'+escapeHtml(line.number)+'</td><td>'+escapeHtml(line.account)+'</td><td>'+escapeHtml(line.description)+'</td><td>'+formatMoney(line.debit)+'</td><td>'+formatMoney(line.credit)+'</td></tr>';}).join("")+'</tbody></table></div>' : '<div class="empty">No posted journal entries are available for this period.</div>';
+      } else {
+        let rows = accounts;
+        if (type === "profit_loss") rows = accounts.filter(function(a){return ["INCOME","COST_OF_SALES","EXPENSE"].includes(a.type);});
+        if (type === "balance_sheet") rows = accounts.filter(function(a){return ["ASSET","LIABILITY","EQUITY"].includes(a.type);});
+        body = rows.length ? '<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th><th>Debits</th><th>Credits</th><th>Balance</th></tr></thead><tbody>'+rows.map(function(a){return '<tr><td>'+escapeHtml(a.code)+'</td><td>'+escapeHtml(a.name)+'</td><td>'+escapeHtml(String(a.type||"").replaceAll("_"," "))+'</td><td>'+formatMoney(a.debits)+'</td><td>'+formatMoney(a.credits)+'</td><td>'+formatMoney(a.balance)+'</td></tr>';}).join("")+'</tbody></table></div>' : '<div class="empty">No posted accounting activity yet. Your chart of accounts is ready; operational transactions still need to be connected to the ledger.</div>';
+      }
+      const warning = '<div class="panel"><strong>Accounting setup in progress</strong><p class="tiny">These reports include posted ledger entries only. Existing sales, expenses, stock and supplier records have not yet been migrated into accounting journals. Do not use these figures as final financial statements until transaction posting and opening balances have been verified.</p></div>';
+      const selected = tabs.find(function(tab){return tab[0]===type;});
+      return heading("Accounts", "Your business books, kept automatically and reviewed here.") +
+        '<div class="quick-actions">'+tabs.map(function(tab){return '<button class="btn '+(type===tab[0]?"":"secondary")+'" onclick="loadAccountingReport(\\''+tab[0]+'\\')">'+tab[1]+'</button>';}).join("")+'</div>' +
+        '<div class="metrics">'+metric("Income",formatMoney(totals.income||0))+metric("Cost of sales",formatMoney(totals.costOfSales||0))+metric("Expenses",formatMoney(totals.expenses||0))+metric("Net profit",formatMoney(report.netProfit||0),Number(report.netProfit||0)>=0?"profit":"loss")+'</div>' +
+        '<div class="panel"><div class="panel-head"><div><h3>'+escapeHtml(selected?selected[1]:"Accounting report")+'</h3><p class="tiny">KES · '+escapeHtml(report.from||"—")+' to '+escapeHtml(report.to||"—")+'</p></div><button class="btn secondary" onclick="loadAccountingReport(\\''+type+'\\')">Refresh</button></div>'+body+'</div>' + warning;
+    }
+
+    async function loadAccountingReport(reportType) {
+      if (!state.permissions || !state.permissions.viewFinance) { notify("You do not have permission to view accounts.", true); return; }
+      state.accountingReportType = reportType || state.accountingReportType || "overview";
+      if (state.offlineMode || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+        notify("Accounting reports need an internet connection. Cached operational screens remain available.", true);
+        renderPage();
+        return;
+      }
+      state.accountingLoading = true;
+      try {
+        state.accountingReport = await callServer("getAccountingReport", { report: state.accountingReportType });
+      } catch (error) {
+        notify(error.message, true);
+      } finally {
+        state.accountingLoading = false;
+        renderPage();
+      }
     }
 
     function renderAudit() {
