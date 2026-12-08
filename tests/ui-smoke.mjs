@@ -79,6 +79,7 @@ try {
     state.offlineMode = false;
     state.currentPage = "accounting";
     state.accountingJournalOpen = false;
+    state.accountingReport = { success:true, report:"overview", from:"2026-01-01", to:"2026-12-08", accounts:[{id:"11111111-1111-4111-8111-111111111111",code:"1000",name:"Cash",type:"ASSET",normalBalance:"DEBIT",balance:0,debits:0,credits:0},{id:"22222222-2222-4222-8222-222222222222",code:"3000",name:"Capital",type:"EQUITY",normalBalance:"CREDIT",balance:0,debits:0,credits:0}], entries:[], totals:{income:0,costOfSales:0,expenses:0}, netProfit:0 };
     renderPage();
   });
   await main.getByRole("button", { name: "New journal" }).click();
@@ -90,7 +91,7 @@ try {
   await journalRows.nth(0).locator(".journal-debit").fill("100");
   await journalRows.nth(1).locator(".journal-credit").fill("99");
   await main.getByRole("button", { name: "Validate and post journal" }).click();
-  assert.match(await main.innerText(), /totals must balance exactly/, "Run 2: unbalanced journal must be rejected before posting");
+  assert.match(await page.locator("#toast").innerText(), /totals must balance exactly/, "Run 2: unbalanced journal must be rejected before posting");
   await journalRows.nth(1).locator(".journal-credit").fill("100");
   await page.evaluate(() => {
     window.__accountingServerCalls = 0;
@@ -105,7 +106,7 @@ try {
   await main.getByRole("button", { name: "Validate and post journal" }).click();
   await page.waitForTimeout(100);
   assert.equal(await page.evaluate(() => window.__accountingServerCalls), 1, "Run 3: balanced journal reaches the server exactly once");
-  assert.match(await main.innerText(), /closed accounting period/, "Run 3: server-side period rejection must be shown to the accountant");
+  assert.match(await page.locator("#toast").innerText(), /closed accounting period/, "Run 3: server-side period rejection must be shown to the accountant");
   assert.deepEqual(errors, [], "accounting error runs must not cause browser exceptions");
 
   await page.setViewportSize({ width: 390, height: 844 });
