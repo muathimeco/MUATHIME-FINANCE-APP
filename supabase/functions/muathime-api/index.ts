@@ -396,6 +396,7 @@ async function getAccountingSettings_(ctx){
 }
 async function saveAccountingSettings_(ctx,d){
   if(ctx.role!=='CEO')throw new Error('Only the business owner can approve automatic accounting posting.');
+  await getAccountingSettings_(ctx);
   d=d||{};
   const openingVerified=d.openingBalancesVerified===true;
   const automatic= d.automaticPostingEnabled===true;
