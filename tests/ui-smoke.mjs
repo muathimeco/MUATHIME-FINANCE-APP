@@ -24,7 +24,10 @@ try {
   await page.goto("http://127.0.0.1:4173/index.html", { waitUntil: "domcontentloaded" });
   await page.locator("#loginCode").waitFor({ state: "visible", timeout: 15000 });
   await page.locator("#loginPane button").first().waitFor({ state: "visible" });
-  assert.match(await page.locator(".auth-message").innerText(), /Run your shop\.\s*Keep it simple\./, "the sign-in screen should use the simpler shop-first message");
+  assert.equal(await page.locator("#loginPane h2").innerText(), "Sign in", "the login should use the short, simple heading");
+  assert.equal(await page.locator("#loginPane .form-heading p").innerText(), "Enter your access code to continue.", "the login helper text should stay short");
+  assert.equal(await page.locator("#loginButton").innerText(), "Sign in", "the login action should have a short label");
+  assert.equal(await page.locator(".auth-hero").count(), 0, "the previous split-screen login concept should be removed");
 
   await page.evaluate(() => {
     const s = eval("state");
