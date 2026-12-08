@@ -27,13 +27,11 @@ jobs:
           AWS_REGION: ${{ vars.AWS_REGION }}
         run: |
           set -eu
-          for name in DATABASE_URL AGE_RECIPIENT BACKUP_S3_URI AWS_ROLE_ARN AWS_REGION; do
-            eval 'value=${'"$name"'}'
-            if [ -z "$value" ]; then
-              echo "::error::Missing GitHub secret/variable: $name"
-              exit 1
-            fi
-          done
+          [ -n "$DATABASE_URL" ] || { echo "::error::Missing secret DATABASE_URL"; exit 1; }
+          [ -n "$AGE_RECIPIENT" ] || { echo "::error::Missing secret AGE_RECIPIENT"; exit 1; }
+          [ -n "$BACKUP_S3_URI" ] || { echo "::error::Missing secret BACKUP_S3_URI"; exit 1; }
+          [ -n "$AWS_ROLE_ARN" ] || { echo "::error::Missing secret AWS_ROLE_ARN"; exit 1; }
+          [ -n "$AWS_REGION" ] || { echo "::error::Missing variable AWS_REGION"; exit 1; }
 
       - uses: actions/checkout@v4
 
