@@ -291,6 +291,7 @@ async function api(sessionToken,action,payload){
     case 'dailyCloseSummary':return await dailyCloseSummary_(ctx);
     case 'getAccountingReport':return await getAccountingReport_(ctx,payload);
     case 'postManualJournal':return await postManualJournal_(ctx,payload);
+    case 'createAccountingAccount':return await createAccountingAccount_(ctx,payload);
     default:throw new Error('Unknown application action: '+action);
   }
 }
@@ -310,6 +311,33 @@ async function getAccountingReport_(ctx,d){
   });
   return result||{success:true,report:report,accounts:[],entries:[],totals:{}};
 }
+async function createAccountingAccount_(ctx,d){
+  if(ctx.role!=='CEO'&&ctx.role!=='ASSISTANT_CEO')throw new Error('Only the owner or authorised assistant CEO can add ledger accounts.');
+  d=d||{};
+  const code=cleanText_(d.code,20).toUpperCase();
+  const name=cleanText_(d.name,100);
+  const type=cleanText_(d.type,30).toUpperCase();
+  const normalBalance=['ASSET','COST_OF_SALES','EXPENSE'].includes(type)?'DEBIT':
+    ['LIABILITY','EQUITY','INCOME'].includes(type)?'CREDIT':'';
+  if(!/^[A-Z0-9][A-Z0-9.-]{1,19}$/.test(code))throw new Error('Use a unique account code with 2–20 letters or numbers.');
+  if(!name)throw new Error('Enter an account name.');
+  if(!normalBalance)throw new Error('Choose Asset, Liability, Equity, Income, Cost of sales or Expense.');
+  const existing=await sbOne_('accounting_accounts','select=id&organisation_id=eq.'+enc_(ctx.orgId)+'&account_code=eq.'+enc_(code)+'&limit=1');
+  if(existing)throw new Error('That account code is already in use in this business.');
+  const parentId=d.parentAccountId?uuidText_(d.parentAccountId,'parent account'):null;
+  if(parentId){
+    const parent=await sbOne_('accounting_accounts','select=id&organisation_id=eq.'+enc_(ctx.orgId)+'&id=eq.'+enc_(parentId)+'&is_active=eq.true');
+    if(!parent)throw new Error('Choose an active parent account from this business.');
+  }
+  const saved=await sbInsert_('accounting_accounts',{
+    organisation_id:ctx.orgId,parent_id:parentId,account_code:code,account_name:name,
+    account_type:type,normal_balance:normalBalance,is_system:false,is_active:true
+  });
+  const row=Array.isArray(saved)?saved[0]:saved;
+  await auditInsert_(ctx.orgId,ctx.memberId,'ACCOUNTING_ACCOUNT_CREATED',{accountId:row&&row.id||'',code:code,name:name,type:type});
+  return {success:true,account:row};
+}
+
 async function postManualJournal_(ctx,d){
   if(ctx.role!=='CEO'&&ctx.role!=='ASSISTANT_CEO')throw new Error('Only the owner or authorised assistant CEO can post manual journals.');
   d=d||{};
