@@ -2109,82 +2109,38 @@ body.dark .auth-card{background:#12242b!important;border-color:#29434a!important
     }
 
   
-    /* MUATHIME SINGLE SOURCE OF TRUTH — GLOBAL THEME TEXT
-   Theme is mirrored on <html> and <body> so every component uses one state. */
-:root[data-mf-theme="light"] {
-  color-scheme: light;
-  --mf-foreground: #000000;
-  --mf-input-foreground: #000000;
+    /* Theme state is shared by the page, forms and controls. Do not force a
+   single text colour onto every descendant: that made text disappear on cards,
+   buttons and inputs whose backgrounds use theme surfaces. */
+:root[data-mf-theme="light"] { color-scheme: light; }
+:root[data-mf-theme="dark"] { color-scheme: dark; }
+html[data-mf-theme="light"] body { color: var(--text); }
+html[data-mf-theme="dark"] body { color: var(--text); }
+html[data-mf-theme="light"] #application input,
+html[data-mf-theme="light"] #application select,
+html[data-mf-theme="light"] #application textarea {
+  color: var(--text) !important;
+  -webkit-text-fill-color: var(--text) !important;
 }
-:root[data-mf-theme="dark"] {
-  color-scheme: dark;
-  --mf-foreground: #ffffff;
-  --mf-input-foreground: #ffffff;
+html[data-mf-theme="dark"] #application input,
+html[data-mf-theme="dark"] #application select,
+html[data-mf-theme="dark"] #application textarea {
+  color: var(--text) !important;
+  -webkit-text-fill-color: var(--text) !important;
 }
-html[data-mf-theme="light"] body,
-html[data-mf-theme="light"] body *,
-html[data-mf-theme="light"] body *::before,
-html[data-mf-theme="light"] body *::after {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-mf-theme="dark"] body,
-html[data-mf-theme="dark"] body *,
-html[data-mf-theme="dark"] body *::before,
-html[data-mf-theme="dark"] body *::after {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
-}
-/* Keep text visible in the header, including Alerts, its counter, Theme and Sign out. */
-html[data-mf-theme="light"] #application #notificationButton,
-html[data-mf-theme="light"] #application #notificationButton *,
-html[data-mf-theme="light"] #application #themeButton,
-html[data-mf-theme="light"] #application #themeButton *,
-html[data-mf-theme="light"] #application #signOutButton,
-html[data-mf-theme="light"] #application #signOutButton *,
-html[data-mf-theme="light"] #application #organisationLabel,
-html[data-mf-theme="light"] #application #globalSearch,
-html[data-mf-theme="light"] #application #globalSearch::placeholder {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-  opacity: 1 !important;
-}
-html[data-mf-theme="dark"] #application #notificationButton,
-html[data-mf-theme="dark"] #application #notificationButton *,
-html[data-mf-theme="dark"] #application #themeButton,
-html[data-mf-theme="dark"] #application #themeButton *,
-html[data-mf-theme="dark"] #application #signOutButton,
-html[data-mf-theme="dark"] #application #signOutButton *,
-html[data-mf-theme="dark"] #application #organisationLabel,
-html[data-mf-theme="dark"] #application #globalSearch,
-html[data-mf-theme="dark"] #application #globalSearch::placeholder {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
-  opacity: 1 !important;
-}
-/* Form values and placeholder text must follow the selected theme too. */
-html[data-mf-theme="light"] input,
-html[data-mf-theme="light"] select,
-html[data-mf-theme="light"] textarea,
-html[data-mf-theme="light"] input::placeholder,
-html[data-mf-theme="light"] textarea::placeholder,
-html[data-mf-theme="light"] select option {
-  color: #000000 !important;
-  -webkit-text-fill-color: #000000 !important;
-}
-html[data-mf-theme="dark"] input,
-html[data-mf-theme="dark"] select,
-html[data-mf-theme="dark"] textarea,
-html[data-mf-theme="dark"] input::placeholder,
-html[data-mf-theme="dark"] textarea::placeholder,
-html[data-mf-theme="dark"] select option {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
+html[data-mf-theme="light"] #application input::placeholder,
+html[data-mf-theme="light"] #application textarea::placeholder,
+html[data-mf-theme="dark"] #application input::placeholder,
+html[data-mf-theme="dark"] #application textarea::placeholder {
+  color: var(--muted) !important;
+  -webkit-text-fill-color: var(--muted) !important;
 }
 #application #notificationButton,
 #application #themeButton,
 #application #signOutButton {
-  background-color: var(--surface) !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  -webkit-text-fill-color: var(--text) !important;
   border: 1px solid var(--border) !important;
   opacity: 1 !important;
 }
@@ -4026,22 +3982,41 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
     }
 
     function applyTheme(theme, persist) {
-      const dark = theme === "dark";
+      const dark = String(theme || "").toLowerCase() === "dark";
+      const value = dark ? "dark" : "light";
       document.body.classList.toggle("dark", dark);
       document.documentElement.classList.toggle("dark", dark);
-      document.body.dataset.mfTheme = dark ? "dark" : "light";
-      document.documentElement.dataset.mfTheme = dark ? "dark" : "light";
+      document.body.dataset.mfTheme = value;
+      document.documentElement.dataset.mfTheme = value;
+      const themeButton = $("themeButton");
+      if (themeButton) {
+        themeButton.textContent = dark ? "☀ Light mode" : "◐ Dark mode";
+        themeButton.setAttribute("aria-pressed", dark ? "true" : "false");
+      }
       if (persist !== false) {
-        storageSet("mf_theme", dark ? "dark" : "light");
+        storageSet("mf_theme", value);
+        // Keep the Settings preference and quick-toggle preference in sync.
+        try {
+          const preferences = JSON.parse(storageGet("mf_app_preferences", "{}")) || {};
+          preferences.theme = value;
+          storageSet("mf_app_preferences", JSON.stringify(preferences));
+        } catch (_) {}
       }
     }
 
     function toggleTheme() {
-      applyTheme(document.documentElement.dataset.mfTheme === "dark" ? "light" : "dark");
+      const current = document.documentElement.dataset.mfTheme ||
+        (document.body.classList.contains("dark") ? "dark" : "light");
+      applyTheme(current === "dark" ? "light" : "dark");
     }
 
-    let savedTheme = "light";
-    savedTheme = storageGet("mf_theme", "light") === "dark" ? "dark" : "light";
+    let savedTheme = storageGet("mf_theme", "");
+    if (savedTheme !== "dark" && savedTheme !== "light") {
+      try {
+        const preferences = JSON.parse(storageGet("mf_app_preferences", "{}")) || {};
+        savedTheme = preferences.theme === "dark" ? "dark" : "light";
+      } catch (_) { savedTheme = "light"; }
+    }
     applyTheme(savedTheme, false);
 
     async function fetchApi_(url, options) {
