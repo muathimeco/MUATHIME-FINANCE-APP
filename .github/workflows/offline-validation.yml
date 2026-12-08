@@ -1,5 +1,7 @@
 name: Validate offline-first changes
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
 permissions:
