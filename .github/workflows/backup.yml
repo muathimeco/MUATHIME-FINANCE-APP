@@ -38,7 +38,7 @@ jobs:
       - name: Install PostgreSQL client and age
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-client age
+          sudo apt-get install -y postgresql-client age awscli
 
       - name: Obtain short-lived AWS credentials through OIDC
         uses: aws-actions/configure-aws-credentials@v4
