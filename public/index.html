@@ -5264,7 +5264,7 @@ body.dark{--page:#eef1f5!important;--surface:#fff!important;--surface-soft:#e8ee
       return '<section class="panel parked-sales-panel"><div class="panel-head"><div><h3>Parked customer baskets</h3><p class="tiny">Saved on this device · resume when the customer is ready</p></div><span class="pill">'+rows.length+'/10</span></div>'+rows.map((row,index)=>{
         const label=String(row.customerName||"Walk-in customer");
         const total=Number(row.items.reduce((sum,item)=>sum+Number(item.qty||0)*Number(item.price||0),0));
-        return '<div class="settings-info-row"><div><strong>'+escapeHtml(label)+'</strong><div class="tiny">'+row.items.length+' product line(s) · '+escapeHtml(formatMoney(total))+' · '+escapeHtml(new Date(row.createdAt).toLocaleTimeString())+'</div></div><div class="row-actions"><button class="btn" onclick="resumeParkedSaleByIndex('+index+\')">Resume</button><button class="btn secondary" onclick="discardParkedSaleByIndex('+index+\')">Discard</button></div></div>';
+        return '<div class="settings-info-row"><div><strong>'+escapeHtml(label)+'</strong><div class="tiny">'+row.items.length+' product line(s) · '+escapeHtml(formatMoney(total))+' · '+escapeHtml(new Date(row.createdAt).toLocaleTimeString())+'</div></div><div class="row-actions"><button class="btn" onclick="resumeParkedSaleByIndex('+index+')">Resume</button><button class="btn secondary" onclick="discardParkedSaleByIndex('+index+')">Discard</button></div></div>';
       }).join("")+'</section>';
     }
     function resumeParkedSaleByIndex(index){const row=readParkedSales()[Number(index)];if(row)resumeParkedSale(row.id);}
