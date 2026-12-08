@@ -18,7 +18,7 @@ This is the production Supabase Edge Function used by the GitHub Pages frontend.
 - `POST { action: "recoverCeoCode", payload }`
 - `POST { action: "api", token, apiAction, payload }`
 
-Business actions include dashboard bootstrap, inventory, checkout, credits, repayments, expenses, shifts, team management, reports, audit, backup, suppliers, purchase orders, batches and logout.
+Business actions include dashboard bootstrap, inventory, checkout, credits, repayments, expenses, shifts, team management, reports, audit, backup, suppliers, purchase orders, batches, accounting reports and manual journal posting, and logout.
 
 ## Required Edge Function environment
 
@@ -48,3 +48,14 @@ Health URL:
 `https://vdzxrywggbnyuhjejlvt.supabase.co/functions/v1/muathime-api`
 
 A healthy response must include `configured: true`. This checks configuration only; complete a staging login, checkout, stock, expense and role-permission test before switching real users.
+
+## Kenya-first ERP accounting rollout
+
+The accounting module is being connected in controlled steps:
+
+- The existing chart of accounts and accounting periods are retained.
+- Ledger reports read posted journal entries only.
+- Manual journals are validated and posted atomically through a service-role-only database RPC.
+- Posted entries must balance, belong to an open accounting period, and cannot be edited or deleted; corrections use reversals.
+- The current POS history is not silently converted into opening balances or journals. Historical conversion and live auto-posting must be separately reconciled and verified before these statements are treated as complete accounts.
+- Kenyan defaults use KES and Africa/Nairobi. VAT, PAYE, NSSF, SHIF, housing levy and eTIMS settings must remain configurable and be checked against current KRA and statutory requirements before production tax filings.
