@@ -24,6 +24,7 @@ try {
   await page.goto("http://127.0.0.1:4173/index.html", { waitUntil: "domcontentloaded" });
   await page.locator("#loginCode").waitFor({ state: "visible", timeout: 15000 });
   await page.locator("#loginPane button").first().waitFor({ state: "visible" });
+  assert.match(await page.locator(".auth-message").innerText(), /Run your shop\.\s*Keep it simple\./, "the sign-in screen should use the simpler shop-first message");
 
   await page.evaluate(() => {
     const s = eval("state");
@@ -92,6 +93,16 @@ try {
   assert.match(await main.innerText(), /Ask Manu anything|Meet Manu/, "Manu AI screen should render");
   assert.ok(await main.locator("#manuQuestion").count() === 1, "Manu AI question box should be available");
   assert.ok(await main.getByRole("button", { name: "Ask Manu" }).count() === 1, "Manu AI send button should be available");
+
+  // A malformed or empty device-list response must become an empty list, not
+  // a misleading "Device already added" error or a JavaScript exception.
+  await page.evaluate(async () => {
+    const originalCallServer = window.callServer;
+    window.callServer = async action => action === "listPairedDevices" ? null : originalCallServer(action);
+    try { await loadPairedDevices(false); }
+    finally { window.callServer = originalCallServer; }
+  });
+  assert.equal(await page.evaluate(() => state.pairedDevices.length), 0, "a null device-list response should be handled safely");
 
   // Three progressively harder accountant error runs. These use an isolated UI fixture;
   // the third simulates the server rejecting a closed period / unavailable account.
