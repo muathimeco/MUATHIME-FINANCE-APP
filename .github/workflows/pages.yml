@@ -1,0 +1,107 @@
+name: Deploy Muathime Finance to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/**"
+      - "index.html"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: muathime-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate frontend and service worker syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.skip = False
+                  self.parts = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() != "script":
+                      return
+                  attrs = dict(attrs)
+                  self.active = True
+                  script_type = attrs.get("type", "").lower()
+                  self.skip = "src" in attrs or (script_type and script_type not in ("text/javascript", "application/javascript", "module"))
+                  self.parts = []
+
+              def handle_data(self, data):
+                  if self.active and not self.skip:
+                      self.parts.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.active:
+                      source = "".join(self.parts).strip()
+                      if source and not self.skip:
+                          self.scripts.append(source)
+                      self.active = False
+                      self.skip = False
+
+          parser = Scripts()
+          parser.feed(Path("public/index.html").read_text(encoding="utf-8"))
+          if not parser.scripts:
+              raise SystemExit("No inline application scripts found")
+          for index, source in enumerate(parser.scripts):
+              Path(f"/tmp/muathime-inline-{index}.js").write_text(source, encoding="utf-8")
+          print(f"Extracted {len(parser.scripts)} inline scripts")
+          PY
+
+          for script in /tmp/muathime-inline-*.js; do
+            node --check "$script"
+          done
+          node --check public/service-worker.js
+          test -f public/index.html
+          test -f public/manifest.webmanifest
+          test -f public/service-worker.js
+          test -f public/qrcode.js
+          test -f public/receipt.html
+          test -d public/icons
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the production app
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Publish Muathime Finance
+        id: deployment
+        uses: actions/deploy-pages@v4
