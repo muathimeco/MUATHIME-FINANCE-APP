@@ -145,6 +145,7 @@ try {
 
   // Offline run: cached reports remain readable and a balanced manual journal
   // is saved to the durable outbox, never falsely labelled as posted.
+  await context.setOffline(true);
   await page.evaluate(async () => {
     state.user.id = "ui-test-member";
     state.organisation.id = "ui-test";
@@ -167,8 +168,12 @@ try {
   assert.match(await page.locator("#toast").innerText(), /pending sync and is NOT posted/, "offline journal must be clearly marked pending");
   assert.equal(await page.evaluate(async () => (await readAllOfflineActions()).filter(x => x.action === "postManualJournal").length), 1, "offline journal must be stored in the durable outbox");
 
-  // Reconnection run: server confirms the journal once, then cached ledgers refresh.
+  // Reconnection run: suppress the automatic online-login listener in this isolated
+  // fixture, then reconnect and explicitly exercise the real outbox synchronizer.
+  await page.evaluate(() => { window.__savedTestToken=state.token; state.token=""; });
+  await context.setOffline(false);
   await page.evaluate(async () => {
+    state.token=window.__savedTestToken;
     state.offlineMode = false;
     window.__accountingServerCalls = 0;
     window.callServer = async (action, payload) => {
