@@ -6891,7 +6891,7 @@ function renderTutorial(){
     function renderManu() {
       const messages=state.manuMessages||[];
       const transcript=messages.length?messages.map(function(m){
-        return '<div class="manu-message '+(m.role==="user"?"user":"assistant")+'">'+renderManuText(m.content)+(m.actionPage?'<button class="btn secondary manu-go" type="button" onclick="navigate(\\''+m.actionPage+'\\')">Open '+escapeHtml(m.actionLabel||"section")+' →</button>':'')+(m.provider?'<div class="manu-meta">Answered by '+escapeHtml(m.provider)+'</div>':'')+'</div>';
+        return '<div class="manu-message '+(m.role==="user"?"user":"assistant")+'">'+renderManuText(m.content)+(m.actionPage?'<button class="btn secondary manu-go" type="button" onclick="navigate(&quot;'+m.actionPage+'&quot;)">Open '+escapeHtml(m.actionLabel||"section")+' →</button>':'')+(m.provider?'<div class="manu-meta">Answered by '+escapeHtml(m.provider)+'</div>':'')+'</div>';
       }).join(""):'<div class="manu-empty"><strong>Ask Manu anything.</strong>Ask where to find a feature and Manu will show you the right screen, or ask a business question for a clear explanation.</div>';
       return '<div class="manu-shell">'+heading("Manu AI","Your simple assistant for questions, explanations and ideas.")+
         '<div class="manu-hero"><div class="manu-mark">✦</div><div><h2>Meet Manu</h2><p>Ask in your own words. Manu explains things clearly, step by step.</p></div></div>'+
