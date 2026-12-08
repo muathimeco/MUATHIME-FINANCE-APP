@@ -3625,6 +3625,8 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
       accountingReport: null,
       accountingReportCache: {},
       accountingReportSavedAt: 0,
+      accountingSettings: null,
+      accountingExceptions: [],
       accountingReportType: "overview",
       accountingAccountFilterId: "",
       accountingLedgerLabel: "",
@@ -3793,6 +3795,7 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
           state.accountingReportCache={};types.forEach((type,index)=>state.accountingReportCache[type]=reports[index]);
           state.accountingReport=state.accountingReportCache[state.accountingReportType]||state.accountingReportCache.overview;
           state.accountingReportSavedAt=Date.now();
+          try{const accountingSetup=await callServer("getAccountingSettings");state.accountingSettings=accountingSetup.settings||null;state.accountingExceptions=Array.isArray(accountingSetup.exceptions)?accountingSetup.exceptions:[];}catch(_){}
         }
         if(synced){
           saveOfflineSnapshot();
@@ -3807,7 +3810,7 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
       }
     }
     function buildOfflineSnapshot(){
-      return {savedAt:Date.now(),user:state.user,organisation:state.organisation,statistics:state.statistics||{},dailySummary:state.dailySummary||null,products:Array.isArray(state.products)?state.products:[],credits:Array.isArray(state.credits)?state.credits:[],permissions:state.permissions||{},promotionSettings:state.promotionSettings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0},paymentSettings:state.paymentSettings||null,activeShift:state.activeShift||null,batches:Array.isArray(state.batches)?state.batches:[],stocktakeHistory:Array.isArray(state.stocktakeHistory)?state.stocktakeHistory:[],supplierData:state.supplierData||null,dailyClose:state.dailyClose||null,members:Array.isArray(state.members)?state.members:[],audit:state.audit||null,myActivity:state.myActivity||null,salesActivity:state.salesActivity||null,myCodes:state.myCodes||null,pairedDevices:Array.isArray(state.pairedDevices)?state.pairedDevices:[],accountingReportCache:state.accountingReportCache||{},accountingReportSavedAt:state.accountingReportSavedAt||0};
+      return {savedAt:Date.now(),user:state.user,organisation:state.organisation,statistics:state.statistics||{},dailySummary:state.dailySummary||null,products:Array.isArray(state.products)?state.products:[],credits:Array.isArray(state.credits)?state.credits:[],permissions:state.permissions||{},promotionSettings:state.promotionSettings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0},paymentSettings:state.paymentSettings||null,activeShift:state.activeShift||null,batches:Array.isArray(state.batches)?state.batches:[],stocktakeHistory:Array.isArray(state.stocktakeHistory)?state.stocktakeHistory:[],supplierData:state.supplierData||null,dailyClose:state.dailyClose||null,members:Array.isArray(state.members)?state.members:[],audit:state.audit||null,myActivity:state.myActivity||null,salesActivity:state.salesActivity||null,myCodes:state.myCodes||null,pairedDevices:Array.isArray(state.pairedDevices)?state.pairedDevices:[],accountingReportCache:state.accountingReportCache||{},accountingReportSavedAt:state.accountingReportSavedAt||0,accountingSettings:state.accountingSettings||null,accountingExceptions:Array.isArray(state.accountingExceptions)?state.accountingExceptions:[]};
     }
     function saveOfflineSnapshot(){
       if(!state.token||storageGet("mf_token","")!==state.token)return;
@@ -3823,7 +3826,7 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
       if(!snapshot){try{snapshot=await offlineDbReadSnapshot();}catch(_){}}
       if(!snapshot||!snapshot.user||!snapshot.organisation||!storageGet("mf_token",""))return false;
       state.token=storageGet("mf_token","");
-      state.user=snapshot.user;state.organisation=snapshot.organisation;state.statistics=snapshot.statistics||{};state.accountingReportCache=snapshot.accountingReportCache&&typeof snapshot.accountingReportCache==="object"?snapshot.accountingReportCache:{};state.accountingReport=state.accountingReportCache.overview||null;state.accountingReportSavedAt=Number(snapshot.accountingReportSavedAt||0);state.dailySummary=snapshot.dailySummary||null;
+      state.user=snapshot.user;state.organisation=snapshot.organisation;state.statistics=snapshot.statistics||{};state.accountingReportCache=snapshot.accountingReportCache&&typeof snapshot.accountingReportCache==="object"?snapshot.accountingReportCache:{};state.accountingReport=state.accountingReportCache.overview||null;state.accountingReportSavedAt=Number(snapshot.accountingReportSavedAt||0);state.accountingSettings=snapshot.accountingSettings||null;state.accountingExceptions=Array.isArray(snapshot.accountingExceptions)?snapshot.accountingExceptions:[];state.dailySummary=snapshot.dailySummary||null;
       state.products=Array.isArray(snapshot.products)?snapshot.products:[];state.credits=Array.isArray(snapshot.credits)?snapshot.credits:[];state.permissions=snapshot.permissions||{};state.promotionSettings=snapshot.promotionSettings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0};state.paymentSettings=snapshot.paymentSettings||null;state.activeShift=snapshot.activeShift||null;state.batches=Array.isArray(snapshot.batches)?snapshot.batches:[];state.stocktakeHistory=Array.isArray(snapshot.stocktakeHistory)?snapshot.stocktakeHistory:[];state.supplierData=snapshot.supplierData||null;state.dailyClose=snapshot.dailyClose||null;state.members=Array.isArray(snapshot.members)?snapshot.members:[];state.audit=snapshot.audit||null;state.myActivity=snapshot.myActivity||null;state.salesActivity=snapshot.salesActivity||null;state.myCodes=snapshot.myCodes||null;state.pairedDevices=Array.isArray(snapshot.pairedDevices)?snapshot.pairedDevices:[];
       state.offlineMode=true;state.currentPage="overview";
       try{await readAllOfflineActions();await readAllOfflineSalesQueue();}catch(_){}
@@ -4460,7 +4463,10 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
             const reports=await Promise.all(types.map(type=>callServer("getAccountingReport",{report:type})));
             state.accountingReportCache={};types.forEach((type,index)=>state.accountingReportCache[type]=reports[index]);
             state.accountingReport=state.accountingReportCache[state.accountingReportType]||state.accountingReportCache.overview;
-            state.accountingReportSavedAt=Date.now();saveOfflineSnapshot();
+            state.accountingReportSavedAt=Date.now();
+            const accountingSetup=await callServer("getAccountingSettings");
+            state.accountingSettings=accountingSetup.settings||null;state.accountingExceptions=Array.isArray(accountingSetup.exceptions)?accountingSetup.exceptions:[];
+            saveOfflineSnapshot();
           } catch (error) { if(!state.accountingReport)state.accountingReport=null;notify(error.message,true); }
         }
         if (page === "overview" || page === "settings" || page === "sale") {
@@ -6821,6 +6827,10 @@ function renderTutorial(){
       const reportTitle=state.accountingLedgerLabel||(selected?selected[1]:"Accounting report");
       const pendingJournalCount=readOfflineActionsMirror().filter(function(item){return item&&item.action==="postManualJournal"&&item.organisationId===(state.organisation&&(state.organisation.id||state.organisation.organisationId));}).length;
       const offlineSavedLabel=state.accountingReportSavedAt?new Date(state.accountingReportSavedAt).toLocaleString():"Not saved on this device";
+      const accountingSettings=state.accountingSettings||{automaticPostingEnabled:false,openingBalancesVerified:false};
+      const canConfigureAccounting=state.user&&state.user.role==="CEO";
+      const exceptionPanel=state.accountingExceptions.length?'<div class="notice"><strong>Posting needs attention</strong><ul>'+state.accountingExceptions.map(function(x){return '<li>'+escapeHtml(x.sourceType||x.source_type)+' · '+escapeHtml(x.errorMessage||x.error_message)+'</li>';}).join("")+'</ul><p class="tiny">These source transactions remain saved. Correct the setup, then ask an accountant to post the missing journal safely.</p></div>':'<p class="tiny">No automatic-posting exceptions are currently recorded.</p>';
+      const automationPanel='<div class="panel"><h3>Automatic bookkeeping</h3><p class="tiny">When enabled, new sales, expenses, customer repayments, received purchase orders and refunds create balanced journals automatically. Existing history is never silently backdated.</p><p><strong>Opening balances:</strong> '+(accountingSettings.openingBalancesVerified?'Verified by owner':'Not yet verified')+' · <strong>Automatic posting:</strong> '+(accountingSettings.automaticPostingEnabled?'On':'Off')+'</p>'+(canConfigureAccounting?'<label class="remember-row"><input id="accountingOpeningVerified" type="checkbox" '+(accountingSettings.openingBalancesVerified?'checked':'')+'> <span>I have reconciled and verified the opening balances against the previous books and bank/cash balances.</span></label><label class="remember-row"><input id="accountingAutoPosting" type="checkbox" '+(accountingSettings.automaticPostingEnabled?'checked':'')+'> <span>Automatically post future operational transactions to the general ledger.</span></label><button class="btn" onclick="saveAccountingSetup()">Save accounting setup</button>':'<p class="tiny">Only the business owner can approve automatic posting.</p>')+exceptionPanel+'</div>';
       const journalOptions = accounts.map(function(a){return '<option value="'+escapeHtml(a.id)+'">'+escapeHtml(a.code+' — '+a.name)+'</option>';}).join("");
       const accountPanel = state.accountingAccountOpen && type === "chart_of_accounts" ? '<div class="panel"><div class="panel-head"><div><h3>Add ledger account</h3><p class="tiny">Create an account for this business. Normal balance is set automatically.</p></div><button class="btn secondary" onclick="toggleAccountingAccount(false)">Close</button></div><div class="form-grid"><label>Account code<input id="newAccountCode" maxlength="20" placeholder="e.g. 1015"></label><label>Account name<input id="newAccountName" maxlength="100" placeholder="e.g. M-Pesa Till"></label><label>Account type<select id="newAccountType"><option value="ASSET">Asset</option><option value="LIABILITY">Liability</option><option value="EQUITY">Equity</option><option value="INCOME">Income</option><option value="COST_OF_SALES">Cost of sales</option><option value="EXPENSE">Expense</option></select></label></div><button class="btn" onclick="submitAccountingAccount()">Save account</button></div>' : '';
       const journalPanel = state.accountingJournalOpen ? '<div class="panel"><div class="panel-head"><div><h3>New journal entry</h3><p class="tiny">Enter equal total debits and credits. Posted journals cannot be edited; correct them with a reversal.</p></div><button class="btn secondary" onclick="toggleAccountingJournal(false)">Close</button></div><label>Description</label><input id="journalDescription" maxlength="240" placeholder="e.g. Monthly bank charges"><label>Entry date</label><input id="journalDate" type="date" value="'+new Date().toISOString().slice(0,10)+'"><div id="journalLines">'+[0,1].map(function(i){return accountingJournalLineHtml(i,journalOptions);}).join("")+'</div><div class="quick-actions"><button class="btn secondary" onclick="addAccountingJournalLine()">Add line</button><span id="journalBalance" class="tiny">Debits: KES 0.00 · Credits: KES 0.00 · Difference: KES 0.00</span><button class="btn" onclick="submitAccountingJournal()">Validate and post journal</button></div></div>' : '';
@@ -6828,7 +6838,7 @@ function renderTutorial(){
         '<div class="quick-actions">'+tabs.map(function(tab){return '<button class="btn '+(type===tab[0]?"":"secondary")+'" onclick="loadAccountingReport(\''+tab[0]+'\')">'+tab[1]+'</button>';}).join("")+'<button class="btn" onclick="toggleAccountingJournal(true)">New journal</button>'+(type==="chart_of_accounts"?'<button class="btn" onclick="toggleAccountingAccount(true)">Add account</button>':'')+'</div>' +
         '<div class="panel"><strong>Quick ledgers</strong><p class="tiny">Open a specific control account. These are general-ledger views, not separate customer-by-customer or supplier-by-supplier statements.</p><div class="quick-actions">'+ledgerShortcuts.map(function(item){return '<button class="btn secondary" onclick="openAccountingLedger(\''+item[0]+'\',\''+item[1]+'\')">'+item[1]+'</button>';}).join("")+'</div></div>' +
         '<div class="metrics">'+metric("Income",formatMoney(totals.income||0))+metric("Cost of sales",formatMoney(totals.costOfSales||0))+metric("Expenses",formatMoney(totals.expenses||0))+metric("Net profit",formatMoney(report.netProfit||0),Number(report.netProfit||0)>=0?"profit":"loss")+'</div>' +
-        '<div class="panel"><div class="panel-head"><div><h3>'+escapeHtml(reportTitle)+'</h3><p class="tiny">KES · '+escapeHtml(report.from||"—")+' to '+escapeHtml(report.to||"—")+'</p></div><button class="btn secondary" onclick="loadAccountingReport(\''+type+'\')">Refresh</button></div><div class="quick-actions"><label>From <input id="accountingFrom" type="date" value="'+escapeHtml(report.from||"")+'"></label><label>To <input id="accountingTo" type="date" value="'+escapeHtml(report.to||"")+'"></label><button class="btn secondary" onclick="applyAccountingDateFilter()">Apply dates</button></div>'+body+'</div>' + accountPanel + journalPanel + warning + accountantTips;
+        '<div class="panel"><div class="panel-head"><div><h3>'+escapeHtml(reportTitle)+'</h3><p class="tiny">KES · '+escapeHtml(report.from||"—")+' to '+escapeHtml(report.to||"—")+'</p></div><button class="btn secondary" onclick="loadAccountingReport(\''+type+'\')">Refresh</button></div><div class="quick-actions"><label>From <input id="accountingFrom" type="date" value="'+escapeHtml(report.from||"")+'"></label><label>To <input id="accountingTo" type="date" value="'+escapeHtml(report.to||"")+'"></label><button class="btn secondary" onclick="applyAccountingDateFilter()">Apply dates</button></div>'+body+'</div>' + automationPanel + accountPanel + journalPanel + warning + accountantTips;
     }
 
     function toggleAccountingAccount(open) { state.accountingAccountOpen=Boolean(open); renderPage(); }
@@ -6911,6 +6921,19 @@ function renderTutorial(){
         }
       } catch (error) { notify(error.message, true); }
       finally { state.accountingLoading = false; renderPage(); }
+    }
+    async function saveAccountingSetup(){
+      if(state.offlineMode||(typeof navigator!=="undefined"&&navigator.onLine===false)){notify("Connect to the internet to save accounting controls.",true);return;}
+      const opening=document.getElementById("accountingOpeningVerified")?.checked===true;
+      const automatic=document.getElementById("accountingAutoPosting")?.checked===true;
+      try{
+        const result=await callServer("saveAccountingSettings",{openingBalancesVerified:opening,automaticPostingEnabled:automatic});
+        state.accountingSettings={...(state.accountingSettings||{}),...(result.settings||{})};
+        const refreshed=await callServer("getAccountingSettings");
+        state.accountingSettings=refreshed.settings||state.accountingSettings;
+        state.accountingExceptions=Array.isArray(refreshed.exceptions)?refreshed.exceptions:[];
+        saveOfflineSnapshot();notify("Accounting controls saved.");renderPage();
+      }catch(error){notify(error.message||"Accounting controls could not be saved.",true);}
     }
     function openAccountingLedger(code,label){
       const report=state.accountingReportCache?.overview||state.accountingReport||{};
