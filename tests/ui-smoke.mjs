@@ -287,6 +287,7 @@ try {
   });
   for (const mode of ["light","dark"]) {
     await page.evaluate(value => applyTheme(value),mode);
+    await page.waitForTimeout(250); // let the CSS colour transitions settle before measuring contrast
     const snap=await highlightedSnapshot();
     assert.notEqual(snap.navBg,"rgba(0, 0, 0, 0)","sidebar must have a real surface in "+mode);
     console.log("THEME_SIDEBAR_SNAPSHOT "+mode+" "+JSON.stringify({navBg:snap.navBg,navItems:snap.navItems}));
