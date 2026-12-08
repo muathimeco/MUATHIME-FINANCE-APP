@@ -7,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#171126",
-  "theme_color": "#171126",
+  "background_color": "#0e3158",
+  "theme_color": "#0e3158",
   "icons": [
     {
       "src": "./icons/muathime-192.svg",
