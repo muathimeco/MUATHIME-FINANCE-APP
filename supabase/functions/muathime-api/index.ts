@@ -1127,7 +1127,10 @@ Deno.serve(async req=>{
  if(req.method==="GET")return apiResponse({ok:true,service:"muathime-api",version:MF.VERSION,configured:Boolean(APP_URL&&APP_KEY&&APP_PEPPER),aiProviders:{gemini:Boolean(GEMINI_API_KEY),groq:Boolean(GROQ_API_KEY)},missing:[!APP_URL?"SUPABASE_URL":null,!APP_KEY?"SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)":null,!APP_PEPPER?"MUATHIME_CODE_PEPPER":null].filter(Boolean)},200,origin);
  if(req.method!=="POST")return apiResponse({error:"Method not allowed."},405,origin);
  if(!APP_URL||!APP_KEY||!APP_PEPPER)return apiResponse({error:"Finance API is not configured. Add the missing Edge Function secrets shown by the health check."},503,origin);
+ let actionForLog="unknown",subActionForLog="";
  try{const body=await readJsonBody_(req,1048576);let result;
+  actionForLog=cleanText_(body&&body.action,60)||"unknown";
+  subActionForLog=cleanText_(body&&body.apiAction,60);
   const clientIp=req.headers.get("cf-connecting-ip")||"unknown";
   if(body.action==="registerOrganisation")result=await registerOrganisation(body.payload||{},clientIp);
   else if(body.action==="requestCodeRecovery")result=await requestCodeRecovery_(body.payload||{},clientIp);
@@ -1141,6 +1144,8 @@ Deno.serve(async req=>{
   return apiResponse(result,200,origin);
  }catch(error){
   const rawMessage=error instanceof Error?error.message:"Request failed.";
+  // Record only the action and error, never the access code, session token, or request body.
+  console.error("muathime_api_request_failed",JSON.stringify({action:actionForLog,subAction:subActionForLog,message:rawMessage}));
   const internalDatabaseError=/database (?:request|operation) failed|postgrest|sqlstate|duplicate key value violates|violates (?:unique|foreign key|check) constraint|relation .+ does not exist|column .+ does not exist|permission denied for (?:table|relation|function)|schema cache/i.test(rawMessage);
   const message=internalDatabaseError?"Muathime could not complete this request. Please try again. If it continues, contact the business owner.":rawMessage;
   let status=internalDatabaseError?500:400;
