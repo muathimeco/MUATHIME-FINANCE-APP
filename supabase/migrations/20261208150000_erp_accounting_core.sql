@@ -142,7 +142,7 @@ declare
   v_accounts jsonb;
   v_entries jsonb;
   v_totals jsonb;
-  v_from date := coalesce(p_from, date_trunc('year', current_date)::date);
+  v_from date := case when p_report in ('trial_balance','balance_sheet') then coalesce(p_from, date '1900-01-01') else coalesce(p_from, date_trunc('year', current_date)::date) end;
   v_to date := coalesce(p_to, current_date);
 begin
   if p_organisation_id is null then raise exception 'Business is required'; end if;
@@ -168,6 +168,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
     'id',id,'code',account_code,'name',account_name,'type',account_type,'normalBalance',normal_balance,
     'debits',debits,'credits',credits,
+    'debitBalance',greatest(debits-credits,0),'creditBalance',greatest(credits-debits,0),
     'balance',case when normal_balance='DEBIT' then debits-credits else credits-debits end
   ) order by account_code),'[]'::jsonb)
   into v_accounts from balances;
@@ -229,3 +230,12 @@ revoke all on function public.mf_post_manual_journal(uuid,uuid,date,text,jsonb,t
 grant execute on function public.mf_post_manual_journal(uuid,uuid,date,text,jsonb,text) to service_role;
 revoke all on function public.mf_accounting_report(uuid,text,date,date,uuid) from public, anon, authenticated;
 grant execute on function public.mf_accounting_report(uuid,text,date,date,uuid) to service_role;
+
+-- Existing operational SECURITY DEFINER RPCs are called only by the authenticated
+-- Muathime Edge Function using the server-side service role. Remove direct API execution.
+revoke all on function public.mf_close_shift(uuid,uuid,numeric,text) from public, anon, authenticated;
+grant execute on function public.mf_close_shift(uuid,uuid,numeric,text) to service_role;
+revoke all on function public.mf_open_shift(uuid,uuid,numeric,text) from public, anon, authenticated;
+grant execute on function public.mf_open_shift(uuid,uuid,numeric,text) to service_role;
+revoke all on function public.mf_stocktake_adjust(uuid,uuid,uuid,numeric,text,text,text,numeric) from public, anon, authenticated;
+grant execute on function public.mf_stocktake_adjust(uuid,uuid,uuid,numeric,text,text,text,numeric) to service_role;
