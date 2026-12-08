@@ -329,8 +329,8 @@ async function manuAsk_(ctx,d){
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
       let response;
       try{
-        response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(GEMINI_MODEL)+':generateContent?key='+encodeURIComponent(GEMINI_API_KEY),{
-          method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+        response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(GEMINI_MODEL)+':generateContent',{
+          method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_API_KEY},signal:controller.signal,
           body:JSON.stringify({systemInstruction:{parts:[{text:systemPrompt}]},contents:contents,generationConfig:{temperature:0.45,maxOutputTokens:1400}})
         });
       }finally{clearTimeout(timer);}
