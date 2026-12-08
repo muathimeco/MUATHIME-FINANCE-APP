@@ -32,13 +32,15 @@ try {
   await page.evaluate(() => {
     const s = eval("state");
     s.token = "UI-TEST-ONLY";
-    s.user = { name: "Test Owner", role: "owner" };
+    s.user = { id: "ui-test-member", name: "Test Owner", role: "CEO" };
     s.organisation = { id: "ui-test", name: "Test Shop", category: "Business", currency: "KES" };
     s.permissions = {
       viewFinance: true, manageInventory: true, manageTeam: true, makeSales: true,
       viewSalesActivity: true, manageExpenses: true, viewAudit: true, createDeniSale: true
     };
     s.statistics = { sales: 1200, expenses: 300, profit: 900 };
+    s.accountingSettings = { automaticPostingEnabled: false, openingBalancesVerified: false };
+    s.accountingExceptions = [];
     s.accountingReport = {
       success: true, report: "overview", from: "2026-01-01", to: "2026-12-08",
       accounts: [
@@ -158,6 +160,8 @@ try {
   });
   assert.equal(await page.evaluate(() => state.offlineMode), true, "offline mode must remain active before journal submission");
   assert.match(await main.innerText(), /Quick ledgers/, "accounting screen should expose quick control-ledger links");
+  assert.equal(await main.locator("#accountingOpeningVerified").count(), 1, "the owner should see the opening-balance verification control");
+  assert.equal(await main.locator("#accountingAutoPosting").count(), 1, "the owner should see the automatic-posting control");
   await main.getByRole("button", { name: "New journal" }).click();
   await main.locator("#journalDescription").fill("Offline test journal");
   await main.locator("#journalDate").fill("2026-12-08");
@@ -179,12 +183,19 @@ try {
     window.callServer = async (action, payload) => {
       if (action === "postManualJournal") { window.__accountingServerCalls++; return { success: true, duplicate: false }; }
       if (action === "getAccountingReport") return { success: true, report: payload.report, from: "2026-01-01", to: "2026-12-08", accounts: state.accountingReport.accounts, entries: [], totals: {}, netProfit: 0 };
+      if (action === "saveAccountingSettings") return { success: true, settings: { openingBalancesVerified: true, automaticPostingEnabled: true } };
+      if (action === "getAccountingSettings") return { success: true, settings: { openingBalancesVerified: true, automaticPostingEnabled: true }, exceptions: [] };
       throw new Error("Unexpected sync action: " + action);
     };
     await syncOfflineActions();
   });
   assert.equal(await page.evaluate(() => window.__accountingServerCalls), 1, "reconnection must post the queued journal exactly once");
   assert.equal(await page.evaluate(async () => (await readAllOfflineActions()).filter(x => x.action === "postManualJournal").length), 0, "confirmed journal must be removed from the pending queue");
+  await main.locator("#accountingOpeningVerified").check();
+  await main.locator("#accountingAutoPosting").check();
+  await main.getByRole("button", { name: "Save accounting setup" }).click();
+  await page.waitForTimeout(50);
+  assert.equal(await page.evaluate(() => state.accountingSettings.automaticPostingEnabled), true, "the owner accounting setup should save successfully");
   assert.deepEqual(errors, [], "offline accounting and reconnection must not cause browser exceptions");
 
   await page.setViewportSize({ width: 390, height: 844 });
