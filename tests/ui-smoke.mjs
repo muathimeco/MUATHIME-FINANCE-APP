@@ -64,7 +64,8 @@ try {
     ["salesActivity", "body"],
     ["team", "body"],
     ["audit", "body"],
-    ["accounting", "body"]
+    ["accounting", "body"],
+    ["manu", "body"]
   ];
   for (const [route, selector] of routes) {
     await page.evaluate(routeName => navigate(routeName), route);
@@ -72,6 +73,11 @@ try {
     assert.ok((await main.innerText()).trim().length > 20, route + " screen must not be blank");
     if (route === "sale") await main.locator(selector).waitFor({ state: "visible" });
   }
+
+  await page.evaluate(() => navigate("manu"));
+  assert.match(await main.innerText(), /Ask Manu anything|Meet Manu/, "Manu AI screen should render");
+  assert.ok(await main.locator("#manuQuestion").count() === 1, "Manu AI question box should be available");
+  assert.ok(await main.getByRole("button", { name: "Ask Manu" }).count() === 1, "Manu AI send button should be available");
 
   // Three progressively harder accountant error runs. These use an isolated UI fixture;
   // the third simulates the server rejecting a closed period / unavailable account.
@@ -119,7 +125,7 @@ try {
   }));
   assert.ok(dimensions.page <= dimensions.viewport + 2, "mobile page should not overflow horizontally: " + JSON.stringify(dimensions));
   assert.deepEqual(errors, [], "browser runtime errors: " + errors.join("; "));
-  console.log("PASS: login screen, overview, sales, stock, expenses, sales history, staff, reports, accounting, mobile layout, no page errors.");
+  console.log("PASS: login screen, overview, sales, stock, expenses, sales history, staff, reports, accounting, Manu AI, mobile layout, no page errors.");
   await context.close();
 } finally {
   await browser.close();
