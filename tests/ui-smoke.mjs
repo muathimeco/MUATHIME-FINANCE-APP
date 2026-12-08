@@ -289,6 +289,7 @@ try {
     await page.evaluate(value => applyTheme(value),mode);
     const snap=await highlightedSnapshot();
     assert.notEqual(snap.navBg,"rgba(0, 0, 0, 0)","sidebar must have a real surface in "+mode);
+    console.log("THEME_SIDEBAR_SNAPSHOT "+mode+" "+JSON.stringify({navBg:snap.navBg,navItems:snap.navItems}));
     assert.ok(snap.navItems.length>=5,"sidebar navigation items must render in "+mode);
     for(const item of snap.navItems){
       assert.ok(item.text.length>0,"sidebar labels must not be blank");
