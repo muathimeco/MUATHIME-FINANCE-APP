@@ -144,6 +144,81 @@ try {
   await page.locator("#themeButton").click();
   assert.equal(await page.locator("html").getAttribute("data-mf-theme"), "light", "theme can be switched back to light");
 
+  // Expanded theme regression matrix: header, navigation, dashboard cards, fields and theme state.
+  async function themeSnapshot() {
+    return page.evaluate(() => {
+      const pick = selector => {
+        const el = document.querySelector(selector);
+        if (!el) return null;
+        const cs = getComputedStyle(el);
+        return { bg: cs.backgroundColor, fg: cs.color, border: cs.borderColor };
+      };
+      return {
+        htmlTheme: document.documentElement.dataset.mfTheme,
+        bodyTheme: document.body.dataset.mfTheme,
+        bodyDark: document.body.classList.contains("dark"),
+        header: pick("#application .app-header"),
+        headerBrand: pick("#application .app-header .brand"),
+        headerButton: pick("#themeButton"),
+        sidebar: pick("#navigation"),
+        navItem: pick("#navigation .nav-button"),
+        activeNav: pick("#navigation .nav-button.active"),
+        panel: pick("#mainContent .panel"),
+        metric: pick("#mainContent .metric"),
+        field: pick("#mainContent input, #mainContent select, #mainContent textarea")
+      };
+    });
+  }
+  for (const expected of ["light", "dark", "light", "dark"]) {
+    await page.evaluate(value => applyTheme(value), expected);
+    const snap = await themeSnapshot();
+    assert.equal(snap.htmlTheme, expected, "html theme attribute must match " + expected);
+    assert.equal(snap.bodyTheme, expected, "body theme attribute must match " + expected);
+    assert.equal(snap.bodyDark, expected === "dark", "body class must match " + expected);
+    for (const key of ["header","headerBrand","headerButton","sidebar","navItem","activeNav","panel","metric"]) {
+      assert.ok(snap[key], key + " must exist in " + expected + " mode");
+      assert.notEqual(snap[key].fg, snap[key].bg, key + " foreground must differ from its background in " + expected + " mode");
+      assert.notEqual(snap[key].bg, "rgba(0, 0, 0, 0)", key + " must have an explicit surface in " + expected + " mode");
+    }
+    assert.notEqual(snap.header.bg, snap.sidebar.bg, "header and sidebar should use explicit surfaces");
+    if (snap.field) assert.notEqual(snap.field.fg, snap.field.bg, "form controls must remain readable in " + expected + " mode");
+  }
+  // Theme must survive a full page reload and keep the settings selector in sync.
+  await page.evaluate(() => applyTheme("dark"));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#loginCode").waitFor({ state: "visible" });
+  assert.equal(await page.locator("html").getAttribute("data-mf-theme"), "dark", "dark mode must persist across reload");
+  await page.evaluate(() => applyTheme("light"));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#loginCode").waitFor({ state: "visible" });
+  assert.equal(await page.locator("html").getAttribute("data-mf-theme"), "light", "light mode must persist across reload");
+  await page.evaluate(() => {
+    const s = eval("state");
+    s.token = "UI-TEST-ONLY";
+    s.user = { id: "ui-test-member", name: "Test Owner", role: "CEO" };
+    s.organisation = { id: "ui-test", name: "Test Shop", category: "Business", currency: "KES" };
+    s.permissions = { viewFinance:true, manageInventory:true, manageTeam:true, makeSales:true, viewSalesActivity:true, manageExpenses:true, viewAudit:true, createDeniSale:true };
+    s.statistics = { sales:1200, expenses:300, profit:900 };
+    s.products = [{ id:"p1", name:"Test Sugar", sku:"TEST-001", qty:20, price:100, cost:70, reorderAt:3, category:"Grocery" }];
+    s.members=[];s.credits=[];s.saleItems=[];s.batches=[];s.stocktakeHistory=[];
+    s.supplierData={suppliers:[],orders:[]};s.salesActivity=[];s.audit=null;s.pairedDevices=[];
+    s.customerDisplayIds=[];s.paymentSettings={receiveMethods:[]};s.promotionSettings={enabled:false,discountType:"PERCENT",discountValue:0,version:0};
+    s.offlineMode=true;s.currentPage="overview";
+    document.getElementById("authentication").classList.add("hidden");
+    document.getElementById("application").classList.remove("hidden");
+    buildNavigation();renderPage();
+  });
+  await page.locator("#mainContent .panel").first().waitFor({state:"visible"});
+  for (const mode of ["light","dark"]) {
+    await page.evaluate(value => applyTheme(value),mode);
+    const snap=await themeSnapshot();
+    assert.equal(snap.htmlTheme,mode);
+    assert.notEqual(snap.headerBrand.fg,snap.headerBrand.bg,"header brand text must be readable in "+mode);
+    assert.notEqual(snap.activeNav.fg,snap.activeNav.bg,"active navigation text must be readable in "+mode);
+    assert.notEqual(snap.panel.fg,snap.panel.bg,"dashboard panel text must be readable in "+mode);
+  }
+  console.log("PASS: theme matrix (4 toggles), theme persistence (2 reloads), header/sidebar/dashboard/form contrast.");
+
   const routes = [
     ["sale", "#saleProductSearch"],
     ["inventory", "body"],
