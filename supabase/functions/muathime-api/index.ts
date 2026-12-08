@@ -21,7 +21,7 @@ const Utilities={getUuid:()=>crypto.randomUUID(),DigestAlgorithm:{SHA_256:"SHA-2
 const UrlFetchApp={fetch:async(url,opt={})=>{const headers=new Headers(opt.headers||{});if(opt.contentType&&!headers.has("Content-Type"))headers.set("Content-Type",opt.contentType);const r=await fetch(url,{method:String(opt.method||"get").toUpperCase(),headers,body:opt.payload===undefined?undefined:String(opt.payload)}),body=await r.text();return {getResponseCode:()=>r.status,getContentText:()=>body};}};
 const RESEND_API_KEY=ENV("RESEND_API_KEY"), EMAIL_FROM=ENV("EMAIL_FROM");
 const GEMINI_API_KEY=ENV("GEMINI_API_KEY"), GROQ_API_KEY=ENV("GROQ_API_KEY");
-const GEMINI_MODEL=ENV("GEMINI_MODEL","gemini-2.5-flash"), GROQ_MODEL=ENV("GROQ_MODEL","llama-3.3-70b-versatile");
+const GEMINI_MODEL=ENV("GEMINI_MODEL","gemini-3.8-flash"), GROQ_MODEL=ENV("GROQ_MODEL","openai/gpt-oss-120b");
 const MailApp={sendEmail:async(to,subject,body)=>{
  if(!RESEND_API_KEY||!EMAIL_FROM)throw new Error("Email digests are not configured. Set RESEND_API_KEY and EMAIL_FROM in the Supabase Edge Function secrets, then try again.");
  const response=await fetch("https://api.resend.com/emails",{
@@ -349,7 +349,7 @@ async function manuAsk_(ctx,d){
       try{
         response=await fetch('https://api.groq.com/openai/v1/chat/completions',{
           method:'POST',headers:{'Authorization':'Bearer '+GROQ_API_KEY,'Content-Type':'application/json'},signal:controller.signal,
-          body:JSON.stringify({model:GROQ_MODEL,messages:messages,temperature:0.45,max_tokens:1400})
+          body:JSON.stringify({model:GROQ_MODEL,messages:messages,temperature:0.45,max_completion_tokens:1400})
         });
       }finally{clearTimeout(timer);}
       const data=await response.json().catch(()=>({}));
