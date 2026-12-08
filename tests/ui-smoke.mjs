@@ -137,7 +137,7 @@ try {
   await page.evaluate(() => navigate("settings"));
   assert.equal(await page.locator("#prefTheme").inputValue(), "dark", "Settings must reflect the quick-toggle theme");
   await page.locator("#prefTheme").selectOption("light");
-  await page.locator("button.settings-save").click();
+  await page.getByRole("button", { name: "Save appearance" }).click();
   assert.equal(await page.locator("html").getAttribute("data-mf-theme"), "light", "saving light theme in Settings must apply immediately");
   await page.locator("#themeButton").click();
   assert.equal(await page.locator("html").getAttribute("data-mf-theme"), "dark", "quick toggle must work after saving Settings");
