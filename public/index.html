@@ -4795,6 +4795,73 @@ body:not(.dark) #application #mainContent .mf-setup-panel .quick-actions button.
       });
     }
 
+    function syncHighlightedDashboardTheme() {
+      const dark = document.documentElement.dataset.mfTheme === "dark";
+      const palette = dark
+        ? {nav:"#243443", text:"#f3f6f9", active:"#15565a", icon:"#344b5e", iconText:"#ffffff",
+           welcome:"#243b50", tile:"#30485a", tileBorder:"#60798b", tileIcon:"#15565a"}
+        : {nav:"#ffffff", text:"#172b3c", active:"#dceaf5", icon:"#eaf0f4", iconText:"#173a5b",
+           welcome:"#ffffff", tile:"#ffffff", tileBorder:"#cbd5df", tileIcon:"#eaf0f4"};
+      const important = (el, name, value) => {
+        if (el) el.style.setProperty(name, value, "important");
+      };
+      const nav = $("navigation");
+      if (nav) {
+        important(nav,"background-color",palette.nav);
+        important(nav,"color",palette.text);
+        important(nav,"border-color",dark?"#4a6071":"#d2dce4");
+        nav.querySelectorAll(".nav-button").forEach(button => {
+          const active=button.classList.contains("active");
+          const labelColor=dark?"#f3f6f9":(active?"#123b5d":"#172b3c");
+          important(button,"background-color",active?palette.active:"transparent");
+          important(button,"color",labelColor);
+          important(button,"-webkit-text-fill-color",labelColor);
+          important(button,"opacity","1");
+          const label=button.querySelector("small");
+          important(label,"color",labelColor);
+          important(label,"-webkit-text-fill-color",labelColor);
+          const icon=button.querySelector("span");
+          important(icon,"background-color",palette.icon);
+          important(icon,"color",palette.iconText);
+          important(icon,"-webkit-text-fill-color",palette.iconText);
+          if(active){
+            important(icon,"background-color",dark?"#167f83":"#c5dced");
+            important(icon,"color",dark?"#ffffff":"#123b5d");
+            important(icon,"-webkit-text-fill-color",dark?"#ffffff":"#123b5d");
+          }
+        });
+      }
+      const welcome=document.querySelector("#mainContent .welcome-strip");
+      if(welcome){
+        important(welcome,"background-color",palette.welcome);
+        important(welcome,"background-image",dark?"linear-gradient(115deg,#1c3448,#29465a)":"linear-gradient(115deg,#eaf0f4,#ffffff)");
+        important(welcome,"color",palette.text);
+        important(welcome,"border-color",dark?"#526b7d":"#d2dce4");
+        welcome.querySelectorAll("*").forEach(el=>{
+          const isMark=el.classList&&el.classList.contains("welcome-mark");
+          important(el,"color",isMark?"#ffffff":palette.text);
+          important(el,"-webkit-text-fill-color",isMark?"#ffffff":palette.text);
+          important(el,"opacity","1");
+          if(isMark) important(el,"background-color",dark?"#167f83":"#123b5d");
+        });
+      }
+      document.querySelectorAll("#mainContent .mf-setup-panel .quick-actions .action-tile").forEach(tile=>{
+        important(tile,"background-color",palette.tile);
+        important(tile,"background-image","none");
+        important(tile,"color",palette.text);
+        important(tile,"-webkit-text-fill-color",palette.text);
+        important(tile,"border-color",palette.tileBorder);
+        important(tile,"opacity","1");
+        tile.querySelectorAll("*").forEach(el=>{
+          const isIcon=el.classList&&el.classList.contains("action-icon");
+          important(el,"color",isIcon?palette.iconText:palette.text);
+          important(el,"-webkit-text-fill-color",isIcon?palette.iconText:palette.text);
+          important(el,"opacity","1");
+          if(isIcon) important(el,"background-color",palette.tileIcon);
+        });
+      });
+    }
+
     function applyTheme(theme, persist) {
       const dark = String(theme || "").toLowerCase() === "dark";
       const value = dark ? "dark" : "light";
@@ -4802,6 +4869,7 @@ body:not(.dark) #application #mainContent .mf-setup-panel .quick-actions button.
       document.documentElement.classList.toggle("dark", dark);
       document.body.dataset.mfTheme = value;
       document.documentElement.dataset.mfTheme = value;
+      syncHighlightedDashboardTheme();
       const themeButton = $("themeButton");
       if (themeButton) {
         themeButton.textContent = dark ? "☀ Light mode" : "◐ Dark mode";
@@ -5211,6 +5279,7 @@ body:not(.dark) #application #mainContent .mf-setup-panel .quick-actions button.
         return `<button class="nav-button ${link[0] === state.currentPage ? "active" : ""}"
           onclick="navigate('${link[0]}')" data-page="${link[0]}" aria-label="${link[2]}" title="${link[2]}"><span aria-hidden="true">${link[1]}</span><small>${link[2]}</small></button>`;
       }).join("");
+      syncHighlightedDashboardTheme();
     }
 
     async function navigate(page) {
@@ -5914,6 +5983,7 @@ body:not(.dark) #application #mainContent .mf-setup-panel .quick-actions button.
           throw new Error("This screen returned no content. Your business data is unchanged; reload Muathime or open another section.");
         }
         main.innerHTML = (state.offlineMode ? '<div class="offline-mode-banner" role="status"><strong>Offline mode</strong><span>Cached workspace data · eligible changes save locally and sync when internet returns</span></div>' : "") + renderedContent;
+        syncHighlightedDashboardTheme();
         saveOfflineSnapshot();
         requestAnimationFrame(function () { main.classList.add("is-entering"); });
       } catch (error) {
