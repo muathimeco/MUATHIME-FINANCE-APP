@@ -50,6 +50,8 @@ jobs:
           grep -q "case 'stocktake'" supabase/functions/muathime-api/index.ts
           grep -q 'mf_stocktake_adjust' supabase/functions/muathime-api/index.ts
           grep -q 'function recordStocktake' public/index.html
+          grep -q 'const devices=r&&Array.isArray(r.devices)?r.devices:\[\]' public/index.html
+          ! grep -q 'reading length' public/index.html
           grep -q 'STK-' public/index.html
           grep -q "case 'recordSupplierPayment'" supabase/functions/muathime-api/index.ts
           grep -q 'mf_record_supplier_payment' supabase/functions/muathime-api/index.ts
