@@ -41,6 +41,32 @@ API health URL:
 
 A healthy response must include `configured: true`. This only confirms required environment variables exist; it does not replace live login and workflow tests.
 
+## Accounting and ledgers
+
+Muathime's accounting workspace includes a chart of accounts, double-entry journals, General Ledger, Trial Balance, Profit & Loss, Balance Sheet, and quick control-account views for cash, bank, mobile money, customer receivables, inventory, supplier payables, tax, fixed assets, payroll liabilities, loans and equity.
+
+New businesses receive a standard 29-account chart, a current-year open accounting period, and accounting settings in the same database transaction as workspace creation. Existing workspaces were given the missing sales-returns account and safe default accounting settings.
+
+### Automatic double-entry posting
+
+The database posts future events to balanced journals when the owner has verified opening balances and enabled automatic posting. Covered events are:
+- Completed sales, including split tenders, customer credit and cost of goods sold.
+- Recorded expenses, including split payment methods.
+- Customer credit repayments.
+- Received purchase orders and supplier payables.
+- Supplier payments.
+- Refunds, tax reversals and returned stock cost reversals.
+
+Automatic posting is deliberately **off by default**. It must not silently treat a new business as having zero opening balances or backdate historical transactions. The owner should first reconcile and enter opening balances, verify the chart and active period, then approve automatic posting. Transactions with missing product costs or invalid accounting setup remain recorded operationally and are listed as posting exceptions rather than generating misleading profit figures.
+
+### Offline accounting
+
+The last synchronized accounting reports are saved in the device's offline workspace snapshot. Manual journals can be prepared and queued while offline; they are clearly marked **pending** and are not treated as posted until the server confirms them. When the device reconnects, the outbox submits the journal with an idempotency key and refreshes the reports. A browser cache is not a substitute for a server-posted ledger or a verified backup.
+
+### Important accounting boundaries
+
+Quick ledger shortcuts are control-account views, not yet full party-level customer/supplier statements. Bank-statement matching, a fixed-asset register with depreciation schedules, payroll calculations, budgets, cash-flow forecasting, tax-return filing and formal period-lock workflows still require dedicated modules. Do not use unreconciled reports as signed financial statements or tax returns.
+
 ## Verification and release checks
 
 GitHub Actions now runs the following checks on updates to the main branch:
