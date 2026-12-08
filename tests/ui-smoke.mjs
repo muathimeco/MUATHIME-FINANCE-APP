@@ -105,6 +105,21 @@ try {
   await main.locator(".welcome-strip").waitFor({ state: "visible" });
   assert.match(await main.innerText(), /Business control centre/);
   assert.ok(await main.locator(".metric").count() >= 2, "overview metrics should render");
+  const desktopGeometry = await page.evaluate(() => ({
+    shell: document.querySelector("#application > .page-shell").getBoundingClientRect().width,
+    content: document.querySelector("#mainContent").getBoundingClientRect().width,
+    navPosition: getComputedStyle(document.querySelector("#navigation")).position
+  }));
+  assert.ok(desktopGeometry.content > desktopGeometry.shell * .55, "desktop dashboard must use the available workspace width");
+  assert.notEqual(desktopGeometry.navPosition, "fixed", "desktop navigation must stay in the page sidebar, not float over content");
+
+  await page.evaluate(() => navigate("manu"));
+  await main.locator(".manu-hero").waitFor({ state: "visible" });
+  assert.ok(await main.locator(".manu-chat").count() === 1, "Manu AI chat must render");
+  assert.ok(await main.locator(".manu-compose textarea").isVisible(), "Manu AI composer must remain usable");
+  const manuTheme = await main.locator(".manu-hero").evaluate(el => getComputedStyle(el).backgroundImage);
+  assert.match(manuTheme, /gradient/, "Manu AI should retain its distinct modern visual treatment");
+  await page.evaluate(() => navigate("overview"));
 
   // Dark mode must switch the palette, retain readable surface text and persist
   // the same preference for both the header toggle and Settings screen.
