@@ -55,7 +55,8 @@ try {
     ["expense", "body"],
     ["salesActivity", "body"],
     ["team", "body"],
-    ["audit", "body"]
+    ["audit", "body"],
+    ["accounting", "body"]
   ];
   for (const [route, selector] of routes) {
     await page.evaluate(routeName => navigate(routeName), route);
@@ -74,7 +75,7 @@ try {
   }));
   assert.ok(dimensions.page <= dimensions.viewport + 2, "mobile page should not overflow horizontally: " + JSON.stringify(dimensions));
   assert.deepEqual(errors, [], "browser runtime errors: " + errors.join("; "));
-  console.log("PASS: login screen, overview, sales, stock, expenses, sales history, staff, reports, mobile layout, no page errors.");
+  console.log("PASS: login screen, overview, sales, stock, expenses, sales history, staff, reports, accounting, mobile layout, no page errors.");
   await context.close();
 } finally {
   await browser.close();
