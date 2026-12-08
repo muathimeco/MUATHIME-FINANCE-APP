@@ -3623,7 +3623,11 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
       audit: null,
       currentPage: "overview",
       accountingReport: null,
+      accountingReportCache: {},
+      accountingReportSavedAt: 0,
       accountingReportType: "overview",
+      accountingAccountFilterId: "",
+      accountingLedgerLabel: "",
       accountingLoading: false,
       accountingJournalOpen: false,
       accountingAccountOpen: false,
@@ -3726,7 +3730,7 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
     async function syncOfflineActions(){
       if(offlineActionsSyncBusy||!state.token||!state.user||!state.organisation||state.offlineMode||!navigator.onLine)return;
       offlineActionsSyncBusy=true;
-      let synced=0,refreshInventory=false,refreshSuppliers=false,refreshSummary=false,refreshShifts=false,refreshSettings=false;
+      let synced=0,refreshInventory=false,refreshSuppliers=false,refreshSummary=false,refreshShifts=false,refreshSettings=false,refreshAccounting=false;
       try{
         const orgId=state.organisation.id||state.organisation.organisationId||"",memberId=state.user.id||"";
         let actions=(await readAllOfflineActions()).filter(x=>x.organisationId===orgId&&x.memberId===memberId);
@@ -3766,6 +3770,7 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
             if(row.action==="openShift"&&result.activeShift){state.activeShift=result.activeShift;refreshShifts=true;}
             if(row.action==="closeShift"){state.activeShift=null;refreshShifts=true;}
             if(["savePromotionSettings","savePaymentSettings"].includes(row.action))refreshSettings=true;
+            if(["postManualJournal","createAccountingAccount"].includes(row.action))refreshAccounting=true;
             if(row.action==="expense"){const pending=JSON.parse(storageGet("mf_pending_expenses_v1","[]"));storageSet("mf_pending_expenses_v1",JSON.stringify(pending.filter(x=>x.clientTxId!==row.clientTxId)));}
             if(["createPurchaseOrder","recordSupplierPayment","receivePurchaseOrder","saveSupplier"].includes(row.action))refreshSuppliers=true;
             if(row.action==="receivePurchaseOrder")refreshInventory=true;
@@ -3782,6 +3787,13 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
         }
         if(refreshShifts){try{state.dailyClose=await callServer("dailyCloseSummary");state.activeShift=state.dailyClose.activeShift||null;}catch(_){}}
         if(refreshSettings){try{const p=await callServer("getPromotionSettings");state.promotionSettings=p.settings||state.promotionSettings;}catch(_){}try{const p=await callServer("getPaymentSettings");state.paymentSettings=p.settings||state.paymentSettings;}catch(_){}}
+        if(refreshAccounting){
+          const types=["overview","trial_balance","profit_loss","balance_sheet","general_ledger"];
+          const reports=await Promise.all(types.map(type=>callServer("getAccountingReport",{report:type})));
+          state.accountingReportCache={};types.forEach((type,index)=>state.accountingReportCache[type]=reports[index]);
+          state.accountingReport=state.accountingReportCache[state.accountingReportType]||state.accountingReportCache.overview;
+          state.accountingReportSavedAt=Date.now();
+        }
         if(synced){
           saveOfflineSnapshot();
           notify(synced+" offline item"+(synced===1?"":"s")+" synchronized in the original transaction order.");
@@ -3795,7 +3807,7 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
       }
     }
     function buildOfflineSnapshot(){
-      return {savedAt:Date.now(),user:state.user,organisation:state.organisation,statistics:state.statistics||{},dailySummary:state.dailySummary||null,products:Array.isArray(state.products)?state.products:[],credits:Array.isArray(state.credits)?state.credits:[],permissions:state.permissions||{},promotionSettings:state.promotionSettings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0},paymentSettings:state.paymentSettings||null,activeShift:state.activeShift||null,batches:Array.isArray(state.batches)?state.batches:[],stocktakeHistory:Array.isArray(state.stocktakeHistory)?state.stocktakeHistory:[],supplierData:state.supplierData||null,dailyClose:state.dailyClose||null,members:Array.isArray(state.members)?state.members:[],audit:state.audit||null,myActivity:state.myActivity||null,salesActivity:state.salesActivity||null,myCodes:state.myCodes||null,pairedDevices:Array.isArray(state.pairedDevices)?state.pairedDevices:[]};
+      return {savedAt:Date.now(),user:state.user,organisation:state.organisation,statistics:state.statistics||{},dailySummary:state.dailySummary||null,products:Array.isArray(state.products)?state.products:[],credits:Array.isArray(state.credits)?state.credits:[],permissions:state.permissions||{},promotionSettings:state.promotionSettings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0},paymentSettings:state.paymentSettings||null,activeShift:state.activeShift||null,batches:Array.isArray(state.batches)?state.batches:[],stocktakeHistory:Array.isArray(state.stocktakeHistory)?state.stocktakeHistory:[],supplierData:state.supplierData||null,dailyClose:state.dailyClose||null,members:Array.isArray(state.members)?state.members:[],audit:state.audit||null,myActivity:state.myActivity||null,salesActivity:state.salesActivity||null,myCodes:state.myCodes||null,pairedDevices:Array.isArray(state.pairedDevices)?state.pairedDevices:[],accountingReportCache:state.accountingReportCache||{},accountingReportSavedAt:state.accountingReportSavedAt||0};
     }
     function saveOfflineSnapshot(){
       if(!state.token||storageGet("mf_token","")!==state.token)return;
@@ -3811,7 +3823,7 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
       if(!snapshot){try{snapshot=await offlineDbReadSnapshot();}catch(_){}}
       if(!snapshot||!snapshot.user||!snapshot.organisation||!storageGet("mf_token",""))return false;
       state.token=storageGet("mf_token","");
-      state.user=snapshot.user;state.organisation=snapshot.organisation;state.statistics=snapshot.statistics||{};state.dailySummary=snapshot.dailySummary||null;
+      state.user=snapshot.user;state.organisation=snapshot.organisation;state.statistics=snapshot.statistics||{};state.accountingReportCache=snapshot.accountingReportCache&&typeof snapshot.accountingReportCache==="object"?snapshot.accountingReportCache:{};state.accountingReport=state.accountingReportCache.overview||null;state.accountingReportSavedAt=Number(snapshot.accountingReportSavedAt||0);state.dailySummary=snapshot.dailySummary||null;
       state.products=Array.isArray(snapshot.products)?snapshot.products:[];state.credits=Array.isArray(snapshot.credits)?snapshot.credits:[];state.permissions=snapshot.permissions||{};state.promotionSettings=snapshot.promotionSettings||{enabled:false,discountType:"PERCENT",discountValue:0,version:0};state.paymentSettings=snapshot.paymentSettings||null;state.activeShift=snapshot.activeShift||null;state.batches=Array.isArray(snapshot.batches)?snapshot.batches:[];state.stocktakeHistory=Array.isArray(snapshot.stocktakeHistory)?snapshot.stocktakeHistory:[];state.supplierData=snapshot.supplierData||null;state.dailyClose=snapshot.dailyClose||null;state.members=Array.isArray(snapshot.members)?snapshot.members:[];state.audit=snapshot.audit||null;state.myActivity=snapshot.myActivity||null;state.salesActivity=snapshot.salesActivity||null;state.myCodes=snapshot.myCodes||null;state.pairedDevices=Array.isArray(snapshot.pairedDevices)?snapshot.pairedDevices:[];
       state.offlineMode=true;state.currentPage="overview";
       try{await readAllOfflineActions();await readAllOfflineSalesQueue();}catch(_){}
@@ -4443,8 +4455,13 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
           catch (error) { notify(error.message, true); return; }
         }
         if (page === "accounting") {
-          try { state.accountingReport = await callServer("getAccountingReport", { report: state.accountingReportType || "overview" }); }
-          catch (error) { state.accountingReport = null; notify(error.message, true); }
+          try {
+            const types=["overview","trial_balance","profit_loss","balance_sheet","general_ledger"];
+            const reports=await Promise.all(types.map(type=>callServer("getAccountingReport",{report:type})));
+            state.accountingReportCache={};types.forEach((type,index)=>state.accountingReportCache[type]=reports[index]);
+            state.accountingReport=state.accountingReportCache[state.accountingReportType]||state.accountingReportCache.overview;
+            state.accountingReportSavedAt=Date.now();saveOfflineSnapshot();
+          } catch (error) { if(!state.accountingReport)state.accountingReport=null;notify(error.message,true); }
         }
         if (page === "overview" || page === "settings" || page === "sale") {
           try { await loadPairedDevices(false); }
@@ -6848,31 +6865,52 @@ function renderTutorial(){
       if(!description||!entryDate){notify("Enter a description and date.",true);return;}
       if(lines.length<2||lines.some(function(x){return !x.accountId||x.debit<0||x.credit<0||((x.debit>0)===(x.credit>0));})||debit<=0||Math.round(debit*100)!==Math.round(credit*100)){notify("Every line needs one positive debit or credit, and the totals must balance exactly.",true);return;}
       const idempotencyKey=(crypto.randomUUID?crypto.randomUUID():"MFJ-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+      const payload={description:description,entryDate:entryDate,lines:lines,idempotencyKey:idempotencyKey};
       try {
-        const result=await callServer("postManualJournal",{description:description,entryDate:entryDate,lines:lines,idempotencyKey:idempotencyKey});
+        if(state.offlineMode||(typeof navigator!=="undefined"&&navigator.onLine===false)){
+          await queueOfflineAction("postManualJournal",payload,idempotencyKey);
+          notify("Journal saved on this device. It is pending sync and is NOT posted to the official ledger yet.");
+          state.accountingJournalOpen=false;renderPage();return;
+        }
+        const result=await callServer("postManualJournal",payload);
         notify(result&&result.duplicate?"This journal was already posted.":"Journal posted successfully.");
         state.accountingJournalOpen=false;
         await loadAccountingReport(state.accountingReportType);
       } catch(error) { notify(error.message||"The journal could not be posted.",true); }
     }
 
-    async function loadAccountingReport(reportType,fromDate,toDate) {
+    async function loadAccountingReport(reportType,fromDate,toDate,accountId,displayLabel) {
       if (!state.permissions || !state.permissions.viewFinance) { notify("You do not have permission to view accounts.", true); return; }
       state.accountingReportType = reportType || state.accountingReportType || "overview";
-      if (state.offlineMode || (typeof navigator !== "undefined" && navigator.onLine === false)) {
-        notify("Accounting reports need an internet connection. Cached operational screens remain available.", true);
-        renderPage();
-        return;
+      state.accountingAccountFilterId=accountId||"";
+      state.accountingLedgerLabel=displayLabel||"";
+      const offline=state.offlineMode||(typeof navigator!=="undefined"&&navigator.onLine===false);
+      if(offline){
+        const cached=(state.accountingReportCache||{})[state.accountingReportType]||state.accountingReportCache?.overview||state.accountingReport;
+        if(!cached){notify("No saved accounting report is available on this device yet. Connect once to save your books for offline viewing.",true);renderPage();return;}
+        state.accountingReport=cached;
+        if(accountId)state.accountingReport={...cached,entries:(cached.entries||[]).map(e=>({...e,lines:(e.lines||[]).filter(line=>line.accountId===accountId)})).filter(e=>e.lines.length)};
+        else state.accountingReport=cached;
+        renderPage();return;
       }
       state.accountingLoading = true;
       try {
-        state.accountingReport = await callServer("getAccountingReport", { report: state.accountingReportType, from: fromDate||null, to: toDate||null });
-      } catch (error) {
-        notify(error.message, true);
-      } finally {
-        state.accountingLoading = false;
-        renderPage();
-      }
+        const result=await callServer("getAccountingReport",{report:state.accountingReportType,from:fromDate||null,to:toDate||null,accountId:accountId||null});
+        state.accountingReport=result;
+        if(!accountId&&(!fromDate&&!toDate)){
+          state.accountingReportCache=state.accountingReportCache||{};
+          state.accountingReportCache[state.accountingReportType]=result;
+          state.accountingReportSavedAt=Date.now();
+          saveOfflineSnapshot();
+        }
+      } catch (error) { notify(error.message, true); }
+      finally { state.accountingLoading = false; renderPage(); }
+    }
+    function openAccountingLedger(code,label){
+      const report=state.accountingReportCache?.overview||state.accountingReport||{};
+      const account=(report.accounts||[]).find(a=>String(a.code)===String(code));
+      if(!account){notify("The "+label+" account ("+code+") is not configured in this business yet.",true);return;}
+      loadAccountingReport("general_ledger",undefined,undefined,account.id,label);
     }
 
     function renderAudit() {
