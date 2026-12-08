@@ -6658,9 +6658,9 @@ function renderTutorial(){
       const warning = '<div class="panel"><strong>Accounting setup in progress</strong><p class="tiny">These reports include posted ledger entries only. Existing sales, expenses, stock and supplier records have not yet been migrated into accounting journals. Do not use these figures as final financial statements until transaction posting and opening balances have been verified.</p></div>';
       const selected = tabs.find(function(tab){return tab[0]===type;});
       return heading("Accounts", "Your business books, kept automatically and reviewed here.") +
-        '<div class="quick-actions">'+tabs.map(function(tab){return '<button class="btn '+(type===tab[0]?"":"secondary")+'" onclick="loadAccountingReport(\\''+tab[0]+'\\')">'+tab[1]+'</button>';}).join("")+'</div>' +
+        '<div class="quick-actions">'+tabs.map(function(tab){return '<button class="btn '+(type===tab[0]?"":"secondary")+'" onclick="loadAccountingReport(\''+tab[0]+'\')">'+tab[1]+'</button>';}).join("")+'</div>' +
         '<div class="metrics">'+metric("Income",formatMoney(totals.income||0))+metric("Cost of sales",formatMoney(totals.costOfSales||0))+metric("Expenses",formatMoney(totals.expenses||0))+metric("Net profit",formatMoney(report.netProfit||0),Number(report.netProfit||0)>=0?"profit":"loss")+'</div>' +
-        '<div class="panel"><div class="panel-head"><div><h3>'+escapeHtml(selected?selected[1]:"Accounting report")+'</h3><p class="tiny">KES · '+escapeHtml(report.from||"—")+' to '+escapeHtml(report.to||"—")+'</p></div><button class="btn secondary" onclick="loadAccountingReport(\\''+type+'\\')">Refresh</button></div>'+body+'</div>' + warning;
+        '<div class="panel"><div class="panel-head"><div><h3>'+escapeHtml(selected?selected[1]:"Accounting report")+'</h3><p class="tiny">KES · '+escapeHtml(report.from||"—")+' to '+escapeHtml(report.to||"—")+'</p></div><button class="btn secondary" onclick="loadAccountingReport(\''+type+'\')">Refresh</button></div>'+body+'</div>' + warning;
     }
 
     async function loadAccountingReport(reportType) {
