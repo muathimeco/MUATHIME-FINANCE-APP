@@ -267,7 +267,7 @@ try {
     const navBg=getComputedStyle(nav).backgroundColor;
     const navItems=[...nav.querySelectorAll(".nav-button")].filter(el=>el.offsetParent!==null).map(el=>{
       const cs=getComputedStyle(el), label=el.querySelector("small")||el;
-      return {text:(label.innerText||"").trim(),fg:getComputedStyle(label).color,bg:cs.backgroundColor,opacity:Number(cs.opacity)};
+      return {text:(label.innerText||"").trim(),fg:getComputedStyle(label).color,bg:cs.backgroundColor,opacity:Number(cs.opacity),inline:label.getAttribute("style"),buttonInline:el.getAttribute("style")};
     });
     const welcomeTitle=welcome?.querySelector("h2");
     const welcomeMuted=welcome?.querySelector(".muted");
