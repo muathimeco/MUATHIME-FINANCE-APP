@@ -188,7 +188,7 @@ begin
   into v_entries
   from (
     select e0.* from public.journal_entries e0
-    where p_report='general_ledger' and e0.organisation_id=p_organisation_id and e0.status='POSTED'
+    where e0.organisation_id=p_organisation_id and e0.status='POSTED'
       and e0.entry_date between v_from and v_to
       and (p_report <> 'general_ledger' or p_account_id is null or exists (
         select 1 from public.journal_lines l0 where l0.journal_entry_id=e0.id and l0.account_id=p_account_id
@@ -230,3 +230,12 @@ revoke all on function public.mf_post_manual_journal(uuid,uuid,date,text,jsonb,t
 grant execute on function public.mf_post_manual_journal(uuid,uuid,date,text,jsonb,text) to service_role;
 revoke all on function public.mf_accounting_report(uuid,text,date,date,uuid) from public, anon, authenticated;
 grant execute on function public.mf_accounting_report(uuid,text,date,date,uuid) to service_role;
+
+-- Existing operational SECURITY DEFINER RPCs are called only by the authenticated
+-- Muathime Edge Function using the server-side service role. Remove direct API execution.
+revoke all on function public.mf_close_shift(uuid,uuid,numeric,text) from public, anon, authenticated;
+grant execute on function public.mf_close_shift(uuid,uuid,numeric,text) to service_role;
+revoke all on function public.mf_open_shift(uuid,uuid,numeric,text) from public, anon, authenticated;
+grant execute on function public.mf_open_shift(uuid,uuid,numeric,text) to service_role;
+revoke all on function public.mf_stocktake_adjust(uuid,uuid,uuid,numeric,text,text,text,numeric) from public, anon, authenticated;
+grant execute on function public.mf_stocktake_adjust(uuid,uuid,uuid,numeric,text,text,text,numeric) to service_role;
