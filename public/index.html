@@ -4108,7 +4108,116 @@ body[data-mf-theme="light"] #application #mainContent .mf-setup-panel .quick-act
 html:not([data-mf-theme="dark"]) #application #mainContent .mf-setup-panel .quick-actions .action-icon{
  background:#eaf0f4!important;color:#123b5d!important;-webkit-text-fill-color:#123b5d!important
 }
-</style></head>
+</style>
+<style id="muathime-highlighted-dashboard-final">
+/* Final targeted fix for the exact dashboard elements marked in the user's screenshot. */
+/* Sidebar: force readable labels, icons and menu surfaces in both themes. */
+html.dark body.dark #application #navigation,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #navigation{
+  background:#243443!important;color:#f7fafc!important;border-right:1px solid #4a6071!important;
+}
+html:not(.dark) body:not(.dark) #application #navigation,
+html[data-mf-theme="light"] body[data-mf-theme="light"] #application #navigation{
+  background:#fff!important;color:#172b3c!important;border-right:1px solid #d2dce4!important;
+}
+#application #navigation button.nav-button,
+#application #navigation button.nav-button small,
+#application #navigation button.nav-button span{
+  opacity:1!important;visibility:visible!important;text-shadow:none!important;
+  font-weight:700!important;filter:none!important;
+}
+html.dark body.dark #application #navigation button.nav-button,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #navigation button.nav-button{
+  background:transparent!important;color:#f3f6f9!important;
+  -webkit-text-fill-color:#f3f6f9!important;
+}
+html.dark body.dark #application #navigation button.nav-button small,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #navigation button.nav-button small{
+  color:#f3f6f9!important;-webkit-text-fill-color:#f3f6f9!important;
+}
+html.dark body.dark #application #navigation button.nav-button span,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #navigation button.nav-button span{
+  background:#344b5e!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+}
+html.dark body.dark #application #navigation button.nav-button.active,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #navigation button.nav-button.active{
+  background:#15565a!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+}
+html.dark body.dark #application #navigation button.nav-button.active span,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #navigation button.nav-button.active span{
+  background:#167f83!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+}
+html:not(.dark) body:not(.dark) #application #navigation button.nav-button,
+html[data-mf-theme="light"] body[data-mf-theme="light"] #application #navigation button.nav-button{
+  background:transparent!important;color:#172b3c!important;-webkit-text-fill-color:#172b3c!important;
+}
+html:not(.dark) body:not(.dark) #application #navigation button.nav-button small,
+html[data-mf-theme="light"] body[data-mf-theme="light"] #application #navigation button.nav-button small{
+  color:#172b3c!important;-webkit-text-fill-color:#172b3c!important;
+}
+html:not(.dark) body:not(.dark) #application #navigation button.nav-button span,
+html[data-mf-theme="light"] body[data-mf-theme="light"] #application #navigation button.nav-button span{
+  background:#eaf0f4!important;color:#173a5b!important;-webkit-text-fill-color:#173a5b!important;
+}
+html:not(.dark) body:not(.dark) #application #navigation button.nav-button.active,
+html[data-mf-theme="light"] body[data-mf-theme="light"] #application #navigation button.nav-button.active{
+  background:#dceaf5!important;color:#123b5d!important;-webkit-text-fill-color:#123b5d!important;
+}
+/* Workspace banner: no washed-out white banner or pale-on-white text in dark mode. */
+html.dark body.dark #application #mainContent .welcome-strip,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #mainContent .welcome-strip{
+  background:#243b50!important;background-image:linear-gradient(115deg,#1c3448,#29465a)!important;
+  color:#f7fafc!important;border:1px solid #526b7d!important;box-shadow:none!important;
+}
+html.dark body.dark #application #mainContent .welcome-strip *,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #mainContent .welcome-strip *{
+  color:#f3f6f9!important;-webkit-text-fill-color:#f3f6f9!important;
+  opacity:1!important;text-shadow:none!important;
+}
+html.dark body.dark #application #mainContent .welcome-strip .welcome-mark,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #mainContent .welcome-strip .welcome-mark{
+  background:#167f83!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+}
+html:not(.dark) body:not(.dark) #application #mainContent .welcome-strip,
+html[data-mf-theme="light"] body[data-mf-theme="light"] #application #mainContent .welcome-strip{
+  background:#fff!important;background-image:linear-gradient(115deg,#eaf0f4,#fff)!important;
+  color:#172b3c!important;border:1px solid #d2dce4!important;
+}
+html:not(.dark) body:not(.dark) #application #mainContent .welcome-strip *,
+html[data-mf-theme="light"] body[data-mf-theme="light"] #application #mainContent .welcome-strip *{
+  color:#172b3c!important;-webkit-text-fill-color:#172b3c!important;opacity:1!important;
+}
+/* Quick-start: the setup tiles themselves must not remain white in dark mode. */
+html.dark body.dark #application #mainContent .mf-setup-panel .quick-actions > button.action-tile,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #mainContent .mf-setup-panel .quick-actions > button.action-tile{
+  background:#30485a!important;background-image:none!important;color:#f7fafc!important;
+  -webkit-text-fill-color:#f7fafc!important;border:1px solid #60798b!important;
+  box-shadow:none!important;opacity:1!important;
+}
+html.dark body.dark #application #mainContent .mf-setup-panel .quick-actions > button.action-tile *,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #mainContent .mf-setup-panel .quick-actions > button.action-tile *{
+  color:#f7fafc!important;-webkit-text-fill-color:#f7fafc!important;opacity:1!important;
+}
+html.dark body.dark #application #mainContent .mf-setup-panel .quick-actions > button.action-tile .action-icon,
+html[data-mf-theme="dark"] body[data-mf-theme="dark"] #application #mainContent .mf-setup-panel .quick-actions > button.action-tile .action-icon{
+  background:#15565a!important;color:#fff!important;-webkit-text-fill-color:#fff!important;
+}
+html:not(.dark) body:not(.dark) #application #mainContent .mf-setup-panel .quick-actions > button.action-tile,
+html[data-mf-theme="light"] body[data-mf-theme="light"] #application #mainContent .mf-setup-panel .quick-actions > button.action-tile{
+  background:#fff!important;background-image:none!important;color:#172b3c!important;
+  -webkit-text-fill-color:#172b3c!important;border:1px solid #cbd5df!important;
+}
+html:not(.dark) body:not(.dark) #application #mainContent .mf-setup-panel .quick-actions > button.action-tile *,
+html[data-mf-theme="light"] body[data-mf-theme="light"] #application #mainContent .mf-setup-panel .quick-actions > button.action-tile *{
+  color:#172b3c!important;-webkit-text-fill-color:#172b3c!important;opacity:1!important;
+}
+html:not(.dark) body:not(.dark) #application #mainContent .mf-setup-panel .quick-actions > button.action-tile .action-icon,
+html[data-mf-theme="light"] body[data-mf-theme="light"] #application #mainContent .mf-setup-panel .quick-actions > button.action-tile .action-icon{
+  background:#eaf0f4!important;color:#123b5d!important;-webkit-text-fill-color:#123b5d!important;
+}
+</style>
+
+</head>
 
 <body>
   <div id="mfStartupScreen" class="mf-startup-screen" role="status" aria-label="Opening Muathime Finance"><div class="mf-startup-inner"><div class="mf-startup-halo"></div><div class="mf-startup-logo"><img class="mf-startup-icon" src="./icons/muathime-512.svg" alt="Muathime logo"></div><div class="mf-startup-wordmark">MUATHIME</div><div class="mf-startup-subtitle">FINANCE WORKSPACE</div><div class="mf-startup-line"><i></i></div><div class="mf-startup-caption">Your business, in sync.</div></div></div>
