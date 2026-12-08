@@ -3474,44 +3474,58 @@ body.dark #application #mainContent .pos-product-card>span:not(.pos-product-icon
 }
 </style>
 
+<style id="muathime-simple-login">
+/* Minimal Muathime sign-in: replace the previous split hero concept. */
+#authentication.auth-shell{min-height:100svh;display:flex;align-items:flex-start;justify-content:center;padding:clamp(24px,8vh,76px) 16px 32px;background:#f1f3f5!important}
+#authentication .auth-card{display:block;width:min(100%,390px);min-height:0;border:1px solid #d8dee5;border-radius:5px;background:#fff!important;box-shadow:0 3px 14px rgba(20,35,50,.07)!important;overflow:visible;animation:none}
+#authentication .auth-content{display:block;padding:26px 26px 18px;color:#17283d}
+#authentication .auth-simple-brand{display:flex;align-items:center;gap:10px;padding-bottom:20px;margin-bottom:22px;border-bottom:1px solid #e3e8ed;color:#173b63;font-size:17px;font-weight:900;letter-spacing:.09em}
+#authentication .auth-simple-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #173b63;background:#173b63;color:#fff;font-size:19px;font-weight:900}
+#authentication .tabs{display:flex;gap:0;margin:0 0 24px;padding:0;border:0;border-bottom:1px solid #dce2e8;border-radius:0;background:transparent}
+#authentication .tab{flex:1;padding:10px 8px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:#667587;font-size:13px;box-shadow:none}
+#authentication .tab.active{border-bottom-color:#173b63;background:transparent;color:#173b63;box-shadow:none}
+#authentication .form-heading{margin:0 0 20px}
+#authentication .form-heading h2{margin:0 0 6px;color:#17283d;font-size:25px;letter-spacing:-.025em;font-weight:800}
+#authentication .form-heading p{margin:0;color:#637184;font-size:13px}
+#authentication label{margin:13px 0 6px;color:#26394e;font-size:12px;font-weight:800;letter-spacing:.025em}
+#authentication input:not([type=checkbox]),#authentication select{min-height:46px;padding:11px 12px;border:1px solid #bdc8d3;border-radius:3px;background:#fff;color:#17283d;font-size:16px;box-shadow:none}
+#authentication input:focus,#authentication select:focus{border-color:#173b63;outline:2px solid rgba(23,59,99,.12);box-shadow:none}
+#authentication .remember-row{display:flex;align-items:center;gap:8px;margin:13px 0;color:#526174;font-size:12px;font-weight:500;letter-spacing:0}
+#authentication .remember-row input{width:16px;height:16px;margin:0;accent-color:#173b63}
+#authentication .auth-submit{min-height:47px;margin:15px 0 5px;border:1px solid #173b63;border-radius:3px;background:#173b63;color:#fff;font-size:14px;font-weight:800;box-shadow:none}
+#authentication .auth-submit:hover{filter:brightness(1.08);transform:none}
+#authentication .recovery-link{display:block;width:100%;padding:10px 4px;border:0;background:transparent;color:#24527e;font-size:12px;text-align:center}
+#authentication .connection-card{margin-top:15px;padding:10px;border:1px solid #e0e5ea;border-radius:3px;background:#f7f9fb}
+#authentication .auth-footnote{margin-top:12px;color:#788596;font-size:11px;line-height:1.5}
+#authentication .auth-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-top:12px;border-top:1px solid #e3e8ed;color:#718092;font-size:10px}
+#authentication .auth-bottom button{border:0;background:transparent;color:#53667a;font-size:11px}
+#authentication .notice,#authentication .recovery-panel{border-radius:3px}
+#authentication .hidden{display:none!important}
+#publicAbout{max-width:760px!important;padding:10px 12px 30px!important}
+#publicAbout>.panel{border-radius:4px!important;box-shadow:none!important}
+@media(max-width:480px){#authentication.auth-shell{padding:18px 12px 24px}#authentication .auth-content{padding:22px 18px 16px}#authentication .auth-card{width:100%}}
+</style>
 </head>
 
 <body>
   <div id="mfStartupScreen" class="mf-startup-screen" role="status" aria-label="Opening Muathime Finance"><div class="mf-startup-inner"><div class="mf-startup-halo"></div><div class="mf-startup-logo"><img class="mf-startup-icon" src="./icons/muathime-512.svg" alt="Muathime logo"></div><div class="mf-startup-wordmark">MUATHIME</div><div class="mf-startup-subtitle">FINANCE WORKSPACE</div><div class="mf-startup-line"><i></i></div><div class="mf-startup-caption">Your business, in sync.</div></div></div>
   <section id="authentication" class="auth-shell">
   <div class="auth-card">
-    <aside class="auth-hero">
-      <div class="auth-brand">
-        <div class="brand-mark">M</div>
-        <div><div class="brand">MUATHIME</div><div class="brand-sub">FINANCE WORKSPACE</div></div>
-      </div>
-      <div class="auth-message">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> YOUR SHOP, MADE SIMPLE</div>
-        <h1>Run your shop.<br><em>Keep it simple.</em></h1>
-        <p>Sell products, check stock, record expenses and manage staff in one simple place.</p>
-      </div>
-      <div class="auth-hero-bottom">
-        <div class="hero-rule"></div>
-        <div class="hero-foot"><span>SALES</span><span>INVENTORY</span><span>FINANCE</span><span>TEAM</span></div>
-        <div class="hero-caption">The simple way to run the day.</div>
-      </div>
-      <div class="auth-orb auth-orb-one"></div><div class="auth-orb auth-orb-two"></div>
-    </aside>
+
     <main class="auth-content">
-      <div class="auth-mobile-brand"><div class="brand-mark">M</div><div><div class="brand">MUATHIME</div><div class="brand-sub">FINANCE WORKSPACE</div></div></div>
-      <div class="auth-topline"><span>SECURE WORKSPACE</span><button class="btn secondary mf-install-compact" type="button" onclick="downloadApp()" aria-label="Download or install Muathime">↓ Download</button></div>
+      <div class="auth-simple-brand"><span class="auth-simple-mark">M</span><span>MUATHIME</span></div>
       <div class="tabs" role="tablist" aria-label="Account access">
         <button id="loginTab" class="tab active" type="button" onclick="showAuth('login\')">Sign in</button>
         <button id="registerTab" class="tab" type="button" onclick="showAuth('register\')">Create workspace</button>
       </div>
       <div id="loginPane">
-        <div class="form-heading"><div class="eyebrow light-eyebrow">WELCOME BACK</div><h2>Welcome back.<br>Let’s get selling.</h2><p class="muted">Sign in to run your shop. To connect a customer screen, use the option below.</p></div>
-        <label for="loginCode">PERSONAL ACCESS CODE</label>
-        <input id="loginCode" class="code-input" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" autocorrect="off" placeholder="CEO-XXXXXXXXXX" autocomplete="current-password" aria-describedby="loginCodeHelp" onkeydown="if(event.key==='Enter') signIn()">
-        <p id="loginCodeHelp" class="tiny">Use the code assigned to you by your organisation.</p>
-        <label class="remember-row"><input id="rememberMe" type="checkbox"> <span>Keep me signed in on this device (your access code is never saved)</span></label>
-        <button id="loginButton" class="btn full auth-submit" type="button" onclick="window.signIn()">Sign in to Muathime <span aria-hidden="true">→</span></button>
-        <button class="recovery-link device-login-toggle" type="button" onclick="toggleLoginDevicePair()">Connect with a device code instead</button>
+        <div class="form-heading"><h2>Sign in</h2><p class="muted">Enter your access code to continue.</p></div>
+        <label for="loginCode">ACCESS CODE</label>
+        <input id="loginCode" class="code-input" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" autocorrect="off" placeholder="Enter your access code" autocomplete="current-password" aria-describedby="loginCodeHelp" onkeydown="if(event.key==='Enter') signIn()">
+        
+        <label class="remember-row"><input id="rememberMe" type="checkbox"> <span>Keep me signed in</span></label>
+        <button id="loginButton" class="btn full auth-submit" type="button" onclick="window.signIn()">Sign in</button>
+        <button class="recovery-link device-login-toggle" type="button" onclick="toggleLoginDevicePair()">Connect with a device code</button>
         <div id="loginDevicePairPanel" class="hidden recovery-panel device-login-panel">
           <h3>Connect this device</h3><p class="muted">Enter the one-time code generated by a signed-in Muathime user. You do not need their personal access code.</p>
           <label for="loginDevicePairCode">8-DIGIT DEVICE CODE</label><input id="loginDevicePairCode" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="00000000" onkeydown="if(event.key==='Enter') pairDeviceFromLogin()">
