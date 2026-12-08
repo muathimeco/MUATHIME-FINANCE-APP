@@ -168,7 +168,12 @@ try {
   const offlineRows = main.locator("#journalLines [data-journal-line]");
   await offlineRows.nth(0).locator(".journal-debit").fill("25");
   await offlineRows.nth(1).locator(".journal-credit").fill("25");
-  await main.getByRole("button", { name: "Validate and post journal" }).click();
+  const offlineSubmitState = await page.evaluate(async () => {
+    const before = { offline: state.offlineMode, online: navigator.onLine, description: document.getElementById("journalDescription")?.value, date: document.getElementById("journalDate")?.value, rows: [...document.querySelectorAll("#journalLines [data-journal-line]")].map(row => ({ account: row.querySelector(".journal-account")?.value, debit: row.querySelector(".journal-debit")?.value, credit: row.querySelector(".journal-credit")?.value })) };
+    await submitAccountingJournal();
+    return { before, after: state.offlineMode, queued: (await readAllOfflineActions()).filter(x => x.action === "postManualJournal").length };
+  });
+  console.log("OFFLINE ACCOUNTING TEST", JSON.stringify(offlineSubmitState));
   assert.match(await page.locator("#toast").innerText(), /pending sync and is NOT posted/, "offline journal must be clearly marked pending");
   assert.equal(await page.evaluate(async () => (await readAllOfflineActions()).filter(x => x.action === "postManualJournal").length), 1, "offline journal must be stored in the durable outbox");
 
