@@ -330,11 +330,10 @@ try {
     mainLeft: document.querySelector("#mainContent").getBoundingClientRect().left,
     navRight: document.querySelector("#navigation").getBoundingClientRect().right
   }));
-  assert.match(desktopLayout.columns, /208px|20[0-9]px|21[0-9]px/, "desktop must retain a dedicated left navigation column");
+  assert.match(desktopLayout.columns, /220px/, "desktop must retain a dedicated left navigation column");
   assert.ok(desktopLayout.mainLeft >= desktopLayout.navRight, "desktop sidebar must not overlap the workspace");
   assert.equal(desktopGeometry.navPosition, "sticky", "desktop sidebar must follow the page scroll without covering content");
   assert.equal(desktopLayout.navTop, "14px", "desktop sidebar must remain near the top of the viewport while scrolling");
-  assert.match(desktopLayout.columns, /220px/, "desktop sidebar must retain its dedicated navigation column");
 
   await page.evaluate(() => navigate("manu"));
   await main.locator(".manu-hero").waitFor({ state: "visible" });
