@@ -164,6 +164,7 @@ try {
   // unknown UUID as a new product, not reject it as a missing existing row.
   await page.evaluate(() => {
     state.products=[];
+    state.offlineMode=false;
     window.__productSaveCalls=[];
     window.callServer=async function(action,payload) {
       window.__productSaveCalls.push({action:action,payload:payload||{}});
@@ -184,6 +185,7 @@ try {
   assert.ok(newProductCall.payload.id,"new products must carry their client-generated ID");
   assert.equal(newProductCall.payload.qty,"9000","new product opening stock must be retained");
   assert.equal(await page.evaluate(()=>state.products[0]?.sku),"NEW-ITEM-900","new product barcode must be retained");
+  await page.evaluate(()=>{state.offlineMode=true;});
 
   await page.evaluate(() => {
     state.permissions = window.__savedPermissions;
