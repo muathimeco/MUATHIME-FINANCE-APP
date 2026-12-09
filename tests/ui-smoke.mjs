@@ -33,6 +33,8 @@ assert.ok(sourceHtml.includes('id="saleQuantity" type="number" min="0.001" max="
   "checkout must enforce the server's one-million-unit limit and maximum three-decimal precision");
 assert.ok(apiSource.includes("qty:quantityNumber_(x.qty,'Quantity',0.001,1000000)"),
   "customer display must support fractional stock units");
+  assert.ok(apiSource.includes("restoreStatus:'NOT_IMPLEMENTED'") && sourceHtml.includes("not a verified restore"),
+  "workspace exports must never be described as tested disaster-recovery backups");
 assert.ok(apiSource.includes("const sales=await readRows_('sales'") &&
   apiSource.includes("const saleItems=await readRows_('sale_items'") &&
   apiSource.includes("const journalEntries=await readRows_('journal_entries'") &&
