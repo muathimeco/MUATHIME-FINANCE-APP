@@ -6,11 +6,24 @@ import vm from "node:vm";
 const sourceHtml = fs.readFileSync("public/index.html", "utf8");
 const apiSource = fs.readFileSync("supabase/functions/muathime-api/index.ts", "utf8");
 const checkoutMigration = fs.readFileSync("supabase/migrations/20261209103948_harden_checkout_payment_methods_and_private_table_grants.sql", "utf8");
+const productImageMigration = fs.readFileSync("supabase/migrations/20261209130000_product_image_storage.sql", "utf8");
+assert.ok(productImageMigration.includes("add column if not exists image_path text") && productImageMigration.includes("'product-images'") && /\\n  true,/.test(productImageMigration), "product photo migration must add a product image path and a public read-only image bucket");
 assert.ok(apiSource.includes("if(existingProduct){") && !apiSource.includes("if(d.id&&!existingProduct)throw new Error('Product not found.')"),
   "new client-generated product IDs must be allowed to create products");
 assert.ok(apiSource.includes("if(canViewFinance)patch.cost_price=cost;"),
   "non-finance inventory roles must never overwrite a product's real cost with a redacted zero");
-assert.ok(apiSource.includes("return await readJsonBody_(req,isManu?22000000:1048576,bodyStream)") &&
+assert.ok(apiSource.includes("p_expected_quantity:expected"),"stock corrections must pass the expected old quantity to the atomic database function");
+assert.ok(!apiSource.includes("Stock correction from product editor"),"product-editor stock corrections must use a database-approved reason");
+assert.ok(apiSource.includes("async function uploadProductImage_") && apiSource.includes("requirePermission_(ctx,'manageInventory')"),"product photo uploads must be authenticated and permission checked server-side");
+assert.ok(apiSource.includes("product-images/") && apiSource.includes("image_path:path"),"product photos must be stored as organisation-scoped objects and linked to the product");
+assert.ok(apiSource.includes("MF_PRODUCT_PHOTO_IP_") && apiSource.includes("isProductImage?2200000"),"product photo uploads must be size-limited and rate-limited before body buffering");
+
+assert.ok(apiSource.includes('GROQ_MODEL=ENV("GROQ_FAST_MODEL","llama-3.1-8b-instant")') &&
+  apiSource.includes("},10000,'Groq');") && apiSource.includes("},attachmentData?45000:12000,'Gemini');"),
+  "Manu text requests must use a fast default model and bounded provider timeouts");
+assert.ok(apiSource.includes("slice(-6)") && apiSource.includes("max_completion_tokens:850"),
+  "Manu must send shorter chat history and request concise answers to reduce latency");
+assert.ok(apiSource.includes("return await readJsonBody_(req,isManu?22000000:isProductImage?2200000:1048576,bodyStream)") &&
   apiSource.includes("await requireSession_(tokenMatch[1])"),
   "large Manu uploads must use the larger body limit only after early session validation");
 assert.ok(apiSource.includes("if(!clientTxId)throw new Error('A refund reference is required."),
@@ -28,10 +41,13 @@ assert.ok(checkoutMigration.includes("Bank Transfer") && checkoutMigration.inclu
   checkoutMigration.includes("REVOKE ALL PRIVILEGES ON TABLE public.accounting_posting_exceptions"),
   "checkout method validation and private table grants must remain hardened");
 assert.ok(sourceHtml.includes('id="saleQuantity" type="number" min="0.001" max="1000000"') &&
-  sourceHtml.includes("quantity > 1000000"),
-  "the sales quantity control must match the server's one-million-unit transaction limit");
+  sourceHtml.includes("quantity > 1000000") &&
+  sourceHtml.includes("Math.abs(quantity - Math.round(quantity * 1000) / 1000) > 1e-9"),
+  "checkout must enforce the server's one-million-unit limit and maximum three-decimal precision");
 assert.ok(apiSource.includes("qty:quantityNumber_(x.qty,'Quantity',0.001,1000000)"),
   "customer display must support fractional stock units");
+  assert.ok(apiSource.includes("restoreStatus:'NOT_IMPLEMENTED'") && sourceHtml.includes("not a verified restore"),
+  "workspace exports must never be described as tested disaster-recovery backups");
 assert.ok(apiSource.includes("const sales=await readRows_('sales'") &&
   apiSource.includes("const saleItems=await readRows_('sale_items'") &&
   apiSource.includes("const journalEntries=await readRows_('journal_entries'") &&
@@ -108,6 +124,29 @@ try {
   assert.match(await page.locator("#registerPane").innerText(), /CEO-TEST-CODE/, "workspace creation must display the generated owner code");
   await page.unrouteAll({ behavior: "wait" });
 
+  // Regional number formatting must support organisation locales without
+  // changing the explicit ISO currency code shown to the cashier.
+  const regionalMoney = await page.evaluate(() => {
+    const s = eval("state");
+    const previous = s.organisation;
+    s.organisation = { id:"locale-test", name:"Locale Test", currency:"EUR", locale:"de-DE" };
+    const value = eval("formatMoney(1234.5)");
+    s.organisation = previous;
+    return value;
+  });
+  assert.match(regionalMoney, /^EUR\s/);
+  assert.match(regionalMoney, /1\.234,50/, "European number formatting should use the configured locale");
+  const asianMoney = await page.evaluate(() => {
+    const s = eval("state");
+    const previous = s.organisation;
+    s.organisation = { id:"locale-test", name:"Locale Test", currency:"INR", locale:"en-IN" };
+    const value = eval("formatMoney(1234567.5)");
+    s.organisation = previous;
+    return value;
+  });
+  assert.match(asianMoney, /^INR\s/);
+  assert.match(asianMoney, /12,34,567\.50/, "Indian number grouping should follow the configured locale");
+
   await page.evaluate(() => {
     const s = eval("state");
     s.token = "UI-TEST-ONLY";
@@ -153,6 +192,55 @@ try {
 
   const main = page.locator("#mainContent");
 
+  // M-Pesa payment poster must show method-specific labels and account details.
+  const paybillPoster = await page.evaluate(() => renderPaymentPoster("KES 1,250.00", [
+    {type:"PAYBILL",number:"1234567",accountReference:"INV-204",instructions:"Use invoice number"}
+  ], "Test Shop", "PAYBILL"));
+  assert.match(paybillPoster, /LIPA NA/);
+  assert.match(paybillPoster, /PAYBILL NUMBER/);
+  assert.match(paybillPoster, /INV-204/);
+  assert.equal((paybillPoster.match(/class="mpesa-digit"/g)||[]).length, 7,
+    "Paybill number should be displayed as seven separate readable digit boxes");
+  const tillPoster = await page.evaluate(() => renderPaymentPoster("KES 900.00", [
+    {type:"TILL",number:"456789",recipientName:"Test Shop"}
+  ], "Test Shop", "TILL"));
+  assert.match(tillPoster, /BUY GOODS TILL NUMBER/);
+  assert.match(tillPoster, /BUSINESS NAME/);
+  assert.equal((tillPoster.match(/class="mpesa-digit"/g)||[]).length, 6,
+    "Till number should be displayed as six separate readable digit boxes");
+
+  // The Help screen must explain the main workspace modules in plain language.
+  await page.evaluate(() => { state.currentPage = "help"; renderPage(); });
+  assert.match(await main.innerText(), /Help & feature guide/);
+  assert.match(await main.innerText(), /How Accounts works/);
+  assert.match(await main.innerText(), /Customer credit/);
+  assert.match(await main.innerText(), /What Muathime does not do yet/);
+  await page.evaluate(() => { state.currentPage = "download"; renderPage(); });
+  assert.equal(await main.getByRole("button", { name: "Create organisation folder" }).count(), 1,
+    "the owner must have an organisation folder export action");
+  assert.match(await main.innerText(), /manual export, not live folder synchronisation/);
+  await page.evaluate(() => { state.currentPage = "overview"; renderPage(); });
+
+  // The customer balance must remain visually fixed on payment retry screens.
+  const retryMotion = await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.id = "localCustomerDisplay";
+    document.querySelector("#application").appendChild(host);
+    host.innerHTML = '<section class="customer-payment-retry"><div class="retry-symbol">↻</div><div class="customer-balance-due"><span>BALANCE NEEDED TO PAY</span><strong>KES 1,250.00</strong></div><div class="retry-progress"><i></i></div></section>';
+    const result = [".customer-payment-retry", ".retry-symbol", ".retry-progress i", ".customer-balance-due", ".customer-balance-due strong"].map(selector => {
+      const style = getComputedStyle(host.querySelector(selector));
+      return {selector, animation:style.animationName, transform:style.transform, transition:style.transition};
+    });
+    host.remove();
+    return result;
+  });
+  for (const item of retryMotion) {
+    assert.equal(item.animation, "none", "customer balance retry display must not animate: " + item.selector);
+    assert.equal(item.transform, "none", "customer balance retry display must not move: " + item.selector);
+    assert.equal(item.transition, "none", "customer balance retry display must not transition: " + item.selector);
+  }
+
+
   // Editing an existing item must never resubmit its stale stock quantity.
   // Non-finance roles must not see or overwrite the hidden unit cost.
   await page.evaluate(() => {
@@ -165,6 +253,7 @@ try {
     window.callServer = async function(action,payload) {
       window.__productSaveCalls.push({action:action,payload:payload||{}});
       if(action==="updateProductDetails") return {success:true,products:state.products};
+      if(action==="stocktake"){state.products[0].qty=payload.countedQuantity;return {success:true,products:state.products,history:[]};}
       if(action==="batches") return [];
       throw new Error("Unexpected product test action: "+action);
     };
@@ -172,19 +261,27 @@ try {
     editProduct("edit-product");
   });
   assert.equal(await main.locator("#productCost").count(),0,"non-finance inventory roles must not see unit cost");
-  assert.equal(await main.locator("#productQty").isDisabled(),true,"editing a product must not allow stock to be silently overwritten");
-  assert.match(await main.locator("#productQtyLabel").innerText(),/Physical stocktake/,"the edit screen must explain how to adjust stock");
+  assert.equal(await main.locator("#productQty").isDisabled(),false,"editing a product must allow a deliberate stock quantity correction");
+  assert.equal(await main.locator("#productCameraFile").count(),1,"product editor must offer camera photo capture");
+  assert.equal(await main.locator("#productLibraryFile").count(),1,"product editor must offer file/gallery photo selection");
+  assert.equal(await main.locator(".product-visual-grid").count(),1,"inventory search results must use visual product cards");
+  assert.match(await main.locator("#productQtyLabel").innerText(),/corrected physical quantity/i,"the edit screen must explain that stock changes are audited");
 
   assert.equal(await main.locator("thead th").filter({hasText:"Cost"}).count(),0,"non-finance inventory roles must not see the cost column");
   await main.locator("#productName").fill("Updated Name");
+  await main.locator("#productQty").fill("12000");
   await main.locator("#saveProductButton").click();
-  await page.waitForFunction(() => (window.__productSaveCalls||[]).length >= 2);
+  await page.waitForFunction(() => (window.__productSaveCalls||[]).length >= 3);
   const productEditCall = await page.evaluate(() => window.__productSaveCalls[0]);
-  assert.equal(productEditCall.action,"updateProductDetails","editing an item must use the quantity-preserving update endpoint");
+  const stockAdjustmentCall = await page.evaluate(() => window.__productSaveCalls.find(x=>x.action==="stocktake"));
+  assert.equal(productEditCall.action,"updateProductDetails","editing product details must use the quantity-preserving details endpoint");
   assert.equal(productEditCall.payload.sku,"KEEP-BARCODE-01","blank barcode edits must preserve the saved barcode");
-  assert.equal(Object.hasOwn(productEditCall.payload,"qty"),false,"product detail edits must not send stock quantity");
+  assert.equal(Object.hasOwn(productEditCall.payload,"qty"),false,"product details endpoint must not directly overwrite stock quantity");
   assert.equal(Object.hasOwn(productEditCall.payload.expected,"cost"),false,"redacted finance fields must not be used for offline conflict checks");
-  assert.equal(await page.evaluate(() => state.products[0].qty),10000,"editing product details must not change stock");
+  assert.equal(stockAdjustmentCall.payload.countedQuantity,12000,"the edited stock quantity must be saved through audited stocktake");
+  assert.equal(stockAdjustmentCall.payload.expectedQuantity,10000,"stock adjustment must guard against overwriting a newer count");
+  assert.equal(stockAdjustmentCall.payload.reason,"Opening balance / correction","product editor must send a reason accepted by the stocktake database constraint");
+  assert.equal(await page.evaluate(() => state.products[0].qty),12000,"the displayed stock must update after a successful audited count");
 
   // A new product gets a client-generated UUID. The server must treat an
   // unknown UUID as a new product, not reject it as a missing existing row.
@@ -255,9 +352,10 @@ try {
     mainLeft: document.querySelector("#mainContent").getBoundingClientRect().left,
     navRight: document.querySelector("#navigation").getBoundingClientRect().right
   }));
-  assert.match(desktopLayout.columns, /208px|20[0-9]px|21[0-9]px/, "desktop must retain a dedicated left navigation column");
+  assert.match(desktopLayout.columns, /220px/, "desktop must retain a dedicated left navigation column");
   assert.ok(desktopLayout.mainLeft >= desktopLayout.navRight, "desktop sidebar must not overlap the workspace");
-  assert.equal(desktopLayout.navTop, "88px", "desktop sidebar must remain sticky below the header");
+  assert.equal(desktopGeometry.navPosition, "sticky", "desktop sidebar must follow the page scroll without covering content");
+  assert.equal(desktopLayout.navTop, "14px", "desktop sidebar must remain near the top of the viewport while scrolling");
 
   await page.evaluate(() => navigate("manu"));
   await main.locator(".manu-hero").waitFor({ state: "visible" });
@@ -507,6 +605,7 @@ try {
     state.accountingReport = { success:true, report:"overview", from:"2026-01-01", to:"2026-12-08", accounts:[{id:"11111111-1111-4111-8111-111111111111",code:"1000",name:"Cash",type:"ASSET",normalBalance:"DEBIT",balance:0,debits:0,credits:0},{id:"22222222-2222-4222-8222-222222222222",code:"3000",name:"Capital",type:"EQUITY",normalBalance:"CREDIT",balance:0,debits:0,credits:0}], entries:[], totals:{income:0,costOfSales:0,expenses:0}, netProfit:0 };
     renderPage();
   });
+  assert.match(await main.innerText(), /Sales tax is currently recorded as zero/, "accounting reports must disclose that sales tax is not configured");
   await main.getByRole("button", { name: "New journal" }).click();
   await main.getByRole("button", { name: "Validate and post journal" }).click();
   assert.match(await page.locator("#toast").innerText(), /Enter a description and date\./, "Run 1: missing journal details must be rejected");
@@ -650,6 +749,19 @@ try {
   assert.equal(refundIds[0],refundIds[1],"a retry after a network interruption must reuse the same refund id");
   await page.evaluate(()=>{document.querySelector(".receipt-refund-box")?.remove();state.receiptCheckResult=null;state.refundAttempt=null;state.offlineMode=true;});
 
+
+  const motionSupport = await page.evaluate(() => ({
+    sidebarPosition: getComputedStyle(document.querySelector("#navigation")).position,
+    sidebarMaxHeight: getComputedStyle(document.querySelector("#navigation")).maxHeight,
+    metricAnimation: getComputedStyle(document.querySelector("#mainContent .metric"), "::after").animationName,
+    reducedMotionRule: Array.from(document.styleSheets).some(sheet => {
+      try { return Array.from(sheet.cssRules).some(rule => rule.conditionText && rule.conditionText.includes("prefers-reduced-motion")); }
+      catch (_) { return false; }
+    })
+  }));
+  assert.equal(motionSupport.sidebarPosition, "sticky", "desktop navigation must stick while the document scrolls");
+  assert.notEqual(motionSupport.metricAnimation, "none", "overview metrics should have a lightweight entrance/floating accent");
+  assert.ok(motionSupport.reducedMotionRule, "the interface must respect reduced-motion accessibility preferences");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { state.currentPage = "sale"; renderPage(); });

@@ -25,7 +25,7 @@
   <link rel="icon" type="image/svg+xml" href="./icons/muathime-192.svg">
   <link rel="apple-touch-icon" href="./icons/muathime-192.svg">
   <title>Muathime Finance | Business Management & POS System</title>
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Muathime Finance","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS, Windows, macOS","url":"https://muathimeco.github.io/MUATHIME-FINANCE-APP/","description":"A business management and point-of-sale workspace for sales, inventory, expenses, staff access and financial reporting."}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Muathime Finance","applicationCategory":"BusinessApplication","operatingSystem":"Web, Windows, macOS, Linux, Android, iOS, iPadOS","url":"https://muathimeco.github.io/MUATHIME-FINANCE-APP/","description":"A business management and point-of-sale workspace for sales, inventory, expenses, staff access and financial reporting."}</script>
 
   <style>
     :root {
@@ -2654,6 +2654,29 @@ html[data-mf-theme="dark"] #authentication .muted {
     @media(max-width:600px){.customer-display-page .payment-poster-methods{grid-template-columns:1fr}}
 
 
+    /* Give the sticky application header a real themed surface in both themes. */
+    #application .app-header { background:var(--surface)!important; border-bottom:1px solid var(--border); }
+
+    /* Clear, M-Pesa-style payment slip. Digits stay fixed; only the entrance animates. */
+    #application .mpesa-payment-slip,.customer-display-page .mpesa-payment-slip{overflow:hidden;border:1px solid #d5e5d8;border-radius:14px;background:#f7fbff!important;color:#101820!important;box-shadow:0 8px 24px rgba(12,42,25,.10);text-align:center;min-width:0;animation:mpesaSlipIn .24s ease-out both}
+    #application .mpesa-slip-head,.customer-display-page .mpesa-slip-head{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:clamp(13px,2vw,20px);background:#009b4a!important;color:#fff!important}
+    #application .mpesa-slip-brand,.customer-display-page .mpesa-slip-brand{font-size:clamp(20px,3vw,30px);font-weight:950;letter-spacing:.02em;color:#fff!important;-webkit-text-fill-color:#fff!important}
+    #application .mpesa-slip-brand b,.customer-display-page .mpesa-slip-brand b{color:#fff!important;-webkit-text-fill-color:#fff!important}
+    #application .mpesa-slip-caption,.customer-display-page .mpesa-slip-caption{font-size:10px;letter-spacing:.14em;font-weight:800;color:#eafff1!important;-webkit-text-fill-color:#eafff1!important}
+    #application .mpesa-slip-body,.customer-display-page .mpesa-slip-body{padding:clamp(14px,2.5vw,24px);background:#f7fbff!important;color:#101820!important}
+    #application .mpesa-slip-label,.customer-display-page .mpesa-slip-label{font-size:clamp(13px,1.7vw,18px);font-weight:900;color:#d32f36!important;-webkit-text-fill-color:#d32f36!important;margin:2px 0 12px;letter-spacing:.035em}
+    #application .mpesa-digit-row,.customer-display-page .mpesa-digit-row{display:flex;justify-content:center;gap:clamp(3px,.7vw,8px);flex-wrap:wrap;margin:0 auto 17px}
+    #application .mpesa-digit,.customer-display-page .mpesa-digit{display:grid;place-items:center;min-width:clamp(25px,4vw,45px);height:clamp(34px,5vw,52px);padding:0 3px;border:2px solid #3e9861;border-radius:2px;background:#fff!important;color:#101820!important;-webkit-text-fill-color:#101820!important;font-size:clamp(19px,3vw,34px);font-weight:950;line-height:1}
+    #application .mpesa-account-box,.customer-display-page .mpesa-account-box{display:block;width:min(100%,520px);margin:0 auto;padding:12px 10px;border:2px solid #3e9861;background:#fff!important;color:#101820!important;-webkit-text-fill-color:#101820!important;font-size:clamp(17px,2.5vw,25px);font-weight:950;overflow-wrap:anywhere}
+    #application .mpesa-slip-note,.customer-display-page .mpesa-slip-note{margin:12px 0 0;color:#344054!important;-webkit-text-fill-color:#344054!important;font-size:13px}
+    #application .mpesa-slip-foot,.customer-display-page .mpesa-slip-foot{margin:15px 0 0;padding-top:10px;border-top:1px solid #d7e2e8;color:#526273!important;-webkit-text-fill-color:#526273!important;font-size:11px;line-height:1.4}
+    #application .payment-poster.mpesa-style,.customer-display-page .payment-poster.mpesa-style{background:#f7fbff!important;color:#101820!important;padding:0;border:1px solid #d5e5d8;box-shadow:0 12px 30px rgba(12,42,25,.10)}
+    #application .payment-poster.mpesa-style>.mpesa-template-head,.customer-display-page .payment-poster.mpesa-style>.mpesa-template-head{background:#009b4a!important;padding:18px;color:#fff!important}
+    #application .payment-poster.mpesa-style>.payment-poster-kicker,#application .payment-poster.mpesa-style>.payment-poster-amount,#application .payment-poster.mpesa-style>.payment-poster-subtitle,#application .payment-poster.mpesa-style>.payment-poster-instructions,.customer-display-page .payment-poster.mpesa-style>.payment-poster-kicker,.customer-display-page .payment-poster.mpesa-style>.payment-poster-amount,.customer-display-page .payment-poster.mpesa-style>.payment-poster-subtitle,.customer-display-page .payment-poster.mpesa-style>.payment-poster-instructions{color:#101820!important;-webkit-text-fill-color:#101820!important;padding-left:18px;padding-right:18px}
+    #application .payment-poster.mpesa-style .payment-poster-methods,.customer-display-page .payment-poster.mpesa-style .payment-poster-methods{padding:0 14px 14px}
+    @keyframes mpesaSlipIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+    @media(prefers-reduced-motion:reduce){#application .mpesa-payment-slip,.customer-display-page .mpesa-payment-slip{animation:none!important}}
+
     .payment-details-manual{animation:paymentDetailsEnter .42s cubic-bezier(.2,.8,.2,1) both}
     .payment-details-manual .payment-poster{animation:paymentDetailsEnter .5s .06s both}
     @keyframes paymentDetailsEnter{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
@@ -3146,6 +3169,28 @@ th,td{padding:9px 8px}
 
 
 #customerDisplayRoot .customer-display-page,#application #localCustomerDisplay .customer-display-page{transition:none!important}
+/* Keep the customer balance display stable: no pulsing, sliding or moving progress. */
+#customerDisplayRoot .customer-payment-retry,
+#application #localCustomerDisplay .customer-payment-retry,
+#customerDisplayRoot .customer-payment-retry .retry-symbol,
+#application #localCustomerDisplay .customer-payment-retry .retry-symbol,
+#customerDisplayRoot .customer-payment-retry .retry-progress,
+#application #localCustomerDisplay .customer-payment-retry .retry-progress,
+#customerDisplayRoot .customer-payment-retry .retry-progress i,
+#application #localCustomerDisplay .customer-payment-retry .retry-progress i,
+#customerDisplayRoot .customer-balance-due,
+#application #localCustomerDisplay .customer-balance-due,
+#customerDisplayRoot .customer-balance-due strong,
+#application #localCustomerDisplay .customer-balance-due strong {
+  animation:none!important;
+  transition:none!important;
+  transform:none!important;
+}
+#customerDisplayRoot .customer-payment-retry .retry-progress i,
+#application #localCustomerDisplay .customer-payment-retry .retry-progress i {
+  width:100%!important;
+}
+
 </style>
 <script>
 (function () {
@@ -4902,6 +4947,143 @@ body[data-mf-theme="light"] #application .nav-button.active span{
 #customerDisplayRoot .customer-balance-due strong,
 #application #localCustomerDisplay .customer-balance-due strong{animation:none!important;transform:none!important;transition:none!important;position:static!important}
 </style>
+
+<style id="muathime-scroll-motion">
+/* Lightweight scroll-following navigation and restrained UI motion. */
+@media (min-width:1001px) {
+  #application .layout { display:grid !important; grid-template-columns:220px minmax(0,1fr) !important; align-items:start !important; gap:20px !important; }
+  #application #navigation.sidebar {
+    position:sticky !important; top:14px !important; align-self:start !important;
+    height:max-content !important; max-height:calc(100dvh - 28px) !important;
+    overflow-x:hidden !important; overflow-y:auto !important;
+    overscroll-behavior:contain !important; scrollbar-width:thin !important;
+  }
+  #application #mainContent { min-width:0 !important; }
+}
+/* Tablet and phone navigation remains in the normal page flow. */
+@media (min-width:651px) and (max-width:1000px) {
+  #application .layout { display:flex !important; flex-direction:column !important; align-items:stretch !important; }
+  #application #navigation.sidebar { position:relative !important; top:auto !important; max-height:none !important; overflow-x:auto !important; overflow-y:hidden !important; }
+}
+/* Animate only compositor-friendly properties; no large blur or layout loops. */
+#application #mainContent > .page-heading { animation:muathimeEnter .22s ease-out both; }
+#application #mainContent > .panel,
+#application #mainContent > .grid-two,
+#application #mainContent > .metrics,
+#application #mainContent > .dashboard-grid,
+#application #mainContent > .sale-layout { animation:muathimeEnter .26s ease-out both; }
+#application #mainContent .panel,
+#application #mainContent .metric,
+#application #mainContent .action-tile,
+#application #mainContent .pos-product-card {
+  transition:transform .16s ease-out, border-color .16s ease-out, box-shadow .16s ease-out;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  #application #mainContent .panel:hover,
+  #application #mainContent .metric:hover,
+  #application #mainContent .action-tile:hover,
+  #application #mainContent .pos-product-card:hover { transform:translateY(-2px); }
+  #application #navigation .nav-button:hover { transform:translateX(2px); }
+  #application #mainContent button:not(:disabled):hover { transform:translateY(-1px); }
+}
+#application #mainContent .metric { position:relative; overflow:hidden; }
+#application #mainContent .metric:after {
+  content:""; position:absolute; top:13px; right:14px; width:7px; height:7px;
+  border-radius:50%; background:var(--accent,#2878c8); opacity:.45;
+  pointer-events:none; animation:muathimeDrift 5.5s ease-in-out infinite;
+}
+#application #mainContent .metric:nth-child(2n):after { animation-delay:-2.7s; }
+#application #mainContent button,
+#application #navigation .nav-button { transition:transform .16s ease-out, background-color .16s ease-out, color .16s ease-out; }
+@keyframes muathimeEnter { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+@keyframes muathimeDrift { 0%,100% { transform:translateY(0); opacity:.28; } 50% { transform:translateY(-4px); opacity:.58; } }
+html.low-performance #application #mainContent *,
+html.low-performance #application #navigation * { animation:none !important; transition:none !important; }
+@media (prefers-reduced-motion:reduce) {
+  #application #mainContent *, #application #navigation * { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+}
+</style>
+
+<style>
+.product-photo-tools{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+.product-photo-preview{width:min(100%,360px);height:190px;border:1px dashed var(--border);border-radius:14px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--surface);color:var(--muted);margin:8px 0}
+.product-photo-preview img{width:100%;height:100%;object-fit:contain}.product-visual-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:14px}
+.product-visual-card{display:flex;flex-direction:column;text-align:left;overflow:hidden;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);padding:0;cursor:pointer;min-width:0;transition:transform .16s ease,border-color .16s ease}
+.product-visual-card:hover{transform:translateY(-2px);border-color:var(--accent)}.product-visual-image{height:165px;background:var(--surface-2,var(--surface));display:flex;align-items:center;justify-content:center;overflow:hidden}
+.product-visual-image img{width:100%;height:100%;object-fit:cover}.product-photo-placeholder{font-size:12px;color:var(--muted)}
+.product-visual-info{display:flex;flex-direction:column;gap:5px;padding:12px}.product-visual-info strong{font-size:15px;line-height:1.3}.product-visual-stock{font-size:12px}.product-visual-price{font-weight:800;font-size:16px;margin-top:3px}
+@media(max-width:600px){.product-visual-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.product-visual-image{height:130px}.product-visual-info{padding:9px}}
+@media(prefers-reduced-motion:reduce){.product-visual-card{transition:none}.product-visual-card:hover{transform:none}}
+</style>
+<style id="muathime-modern-pos-refresh">
+/* Muathime modern retail POS: calm surfaces, clear hierarchy, strong checkout focus. */
+:root{
+ --muathime-ink:#17252b;--muathime-muted:#68777c;--muathime-line:#e2e9e6;
+ --muathime-canvas:#f4f7f5;--muathime-card:#fff;--muathime-green:#087b50;
+ --muathime-green-dark:#075b3d;--muathime-green-soft:#e7f4ed;
+ --muathime-radius:17px;--muathime-shadow:0 5px 22px rgba(22,48,38,.055);
+}
+html,body{background:var(--muathime-canvas)!important;color:var(--muathime-ink)}
+#application{background:var(--muathime-canvas)!important;color:var(--muathime-ink)}
+#application .app-header{min-height:66px!important;padding:10px clamp(14px,2vw,28px)!important;background:rgba(255,255,255,.94)!important;backdrop-filter:blur(10px);border-bottom:1px solid var(--muathime-line)!important}
+#application .layout{gap:clamp(12px,1.7vw,24px)!important;padding:clamp(12px,1.8vw,24px)!important}
+#application #navigation.sidebar{background:#fff!important;border:1px solid var(--muathime-line)!important;border-radius:20px!important;padding:12px!important;box-shadow:var(--muathime-shadow)!important}
+#application #navigation .nav-button{border-radius:11px!important;min-height:43px!important;margin:2px 0!important;font-weight:650!important;transition:background .14s ease,color .14s ease,transform .14s ease!important}
+#application #navigation .nav-button.active{background:var(--muathime-green-soft)!important;color:var(--muathime-green-dark)!important;font-weight:800!important}
+#application #mainContent{min-width:0!important}
+#application #mainContent .page-heading{margin-bottom:18px!important}
+#application #mainContent .page-heading h1,#application #mainContent h1{font-size:clamp(23px,2.4vw,31px)!important;letter-spacing:-.035em!important;font-weight:850!important;color:var(--muathime-ink)!important}
+#application #mainContent .panel,#application #mainContent .metric,#application #mainContent .action-tile,
+#application #mainContent .dashboard-grid>*,#application #mainContent .sale-layout>*{
+ background:var(--muathime-card)!important;border:1px solid var(--muathime-line)!important;
+ border-radius:var(--muathime-radius)!important;box-shadow:var(--muathime-shadow)!important;
+}
+#application #mainContent .panel{padding:clamp(14px,1.8vw,22px)!important}
+#application #mainContent .metric{padding:18px!important;min-height:112px!important}
+#application #mainContent .metric strong,#application #mainContent .metric .value{font-size:clamp(23px,2.5vw,32px)!important;font-weight:850!important;letter-spacing:-.04em}
+#application #mainContent button.btn.primary,#application #mainContent button.primary,
+#application #mainContent .btn:not(.secondary){background:var(--muathime-green)!important;border-color:var(--muathime-green)!important;color:#fff!important;border-radius:11px!important;font-weight:750!important;min-height:42px}
+#application #mainContent button.btn.secondary,#application #mainContent .btn.secondary{border:1px solid var(--muathime-line)!important;border-radius:11px!important;background:#f8faf9!important;color:var(--muathime-ink)!important;font-weight:650!important;min-height:40px}
+#application #mainContent input,#application #mainContent select,#application #mainContent textarea{
+ border:1px solid #d8e2dd!important;border-radius:10px!important;min-height:42px!important;background:#fff!important;color:var(--muathime-ink)!important;box-shadow:none!important
+}
+#application #mainContent input:focus,#application #mainContent select:focus,#application #mainContent textarea:focus{
+ outline:3px solid rgba(8,123,80,.14)!important;border-color:var(--muathime-green)!important
+}
+#application #mainContent table{border-collapse:separate!important;border-spacing:0!important;width:100%}
+#application #mainContent thead th{background:#f4f8f6!important;color:#53645d!important;font-size:11px!important;text-transform:uppercase;letter-spacing:.055em;font-weight:800!important}
+#application #mainContent tbody td{border-bottom:1px solid #edf1ef!important;padding:12px 10px!important}
+#application #mainContent .sale-layout{gap:16px!important}
+#application #mainContent .pos-product-card{border-radius:14px!important;border:1px solid var(--muathime-line)!important;background:#fff!important}
+#application #mainContent .product-visual-card{border-radius:15px!important;box-shadow:0 3px 14px rgba(20,48,37,.05)!important}
+#application #mainContent .product-visual-image{background:#f2f6f3!important}
+#application #mainContent .product-visual-info{gap:7px!important}
+#application #mainContent .product-visual-price{color:var(--muathime-green-dark)!important}
+#application #mainContent .low-stock{color:#b54708!important}
+#application #mainContent .toast,#application #mainContent #toast{border-radius:12px!important}
+#application #mainContent .page-heading,.#application #mainContent .panel{min-width:0}
+#application #mainContent .panel h2,#application #mainContent .panel h3{letter-spacing:-.02em!important;font-weight:800!important}
+@media(max-width:650px){
+ #application .layout{padding:9px!important;gap:10px!important}
+ #application #navigation.sidebar{border-radius:14px!important;padding:7px!important}
+ #application #mainContent .panel{padding:13px!important}
+ #application #mainContent button{min-height:44px}
+ #application #mainContent input,#application #mainContent select{font-size:16px!important}
+}
+html[data-theme="dark"],html.dark,body.dark{--muathime-canvas:#101a18;--muathime-card:#172420;--muathime-ink:#e9f1ed;--muathime-muted:#a5b6ad;--muathime-line:#2b3b34;--muathime-green-soft:#163c2d;--muathime-shadow:0 6px 22px rgba(0,0,0,.16)}
+html[data-theme="dark"] #application,html.dark #application,body.dark #application{background:var(--muathime-canvas)!important;color:var(--muathime-ink)!important}
+html[data-theme="dark"] #application .app-header,html.dark #application .app-header,body.dark #application .app-header,
+html[data-theme="dark"] #application #navigation.sidebar,html.dark #application #navigation.sidebar,body.dark #application #navigation.sidebar,
+html[data-theme="dark"] #application #mainContent .panel,html.dark #application #mainContent .panel,body.dark #application #mainContent .panel,
+html[data-theme="dark"] #application #mainContent .metric,html.dark #application #mainContent .metric,body.dark #application #mainContent .metric{background:var(--muathime-card)!important;border-color:var(--muathime-line)!important}
+html[data-theme="dark"] #application #mainContent h1,html.dark #application #mainContent h1,body.dark #application #mainContent h1{color:var(--muathime-ink)!important}
+html[data-theme="dark"] #application #mainContent input,html.dark #application #mainContent input,body.dark #application #mainContent input,
+html[data-theme="dark"] #application #mainContent select,html.dark #application #mainContent select,body.dark #application #mainContent select,
+html[data-theme="dark"] #application #mainContent textarea,html.dark #application #mainContent textarea,body.dark #application #mainContent textarea{background:#101a17!important;color:#edf5f0!important;border-color:#34483e!important}
+html[data-theme="dark"] #application #mainContent .btn.secondary,html.dark #application #mainContent .btn.secondary,body.dark #application #mainContent .btn.secondary{background:#22312b!important;color:#edf5f0!important;border-color:#3b4d43!important}
+html[data-theme="dark"] #application #mainContent thead th,html.dark #application #mainContent thead th,body.dark #application #mainContent thead th{background:#203029!important;color:#c4d5cb!important}
+@media(prefers-reduced-motion:reduce){#application *{animation:none!important;transition:none!important}}
+</style>
 </head>
 
 <body>
@@ -5345,11 +5527,22 @@ body[data-mf-theme="light"] #application .nav-button.active span{
     }
 
     function formatMoney(value) {
-      const currency = state.organisation ? state.organisation.currency : "KES";
-      return currency + " " + Number(value || 0).toLocaleString("en-KE", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
+      const currency = state.organisation && state.organisation.currency
+        ? String(state.organisation.currency).trim().toUpperCase() : "KES";
+      const locale = state.organisation && state.organisation.locale
+        ? String(state.organisation.locale).trim() : "en-KE";
+      const amount = Number(value || 0);
+      const safeAmount = Number.isFinite(amount) ? amount : 0;
+      const options = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+      let formatted;
+      try {
+        // Keep the organisation's currency code explicit while respecting its
+        // regional number conventions (e.g. 1,234.50 or 1.234,50).
+        formatted = new Intl.NumberFormat(locale || "en-KE", options).format(safeAmount);
+      } catch (_) {
+        formatted = safeAmount.toLocaleString("en-KE", options);
+      }
+      return currency + " " + formatted;
     }
 
     function notify(message, isError) {
@@ -5909,6 +6102,7 @@ body[data-mf-theme="light"] #application .nav-button.active span{
         ["salesActivity", "▣", "Sales", state.permissions.viewSalesActivity],
         ["team", "♙", "Staff", state.permissions.manageTeam],
         ["manu", "✦", "Manu AI", true],
+        ["help", "?", "Help", true],
         ["accounting", "▦", "Accounts", state.permissions.viewFinance],
         ["audit", "=", "Reports", state.permissions.viewAudit],
       ];
@@ -6019,9 +6213,16 @@ body[data-mf-theme="light"] #application .nav-button.active span{
       if(!list.length)return '<section class="payment-poster mpesa-style"><div class="mpesa-template-head"><span class="mpesa-template-mark">M</span><span><strong>PAYMENT INSTRUCTIONS</strong><small>ASK THE CASHIER TO SELECT AN OPTION</small></span></div><div class="payment-poster-kicker">PAYMENT DETAILS</div><div class="payment-poster-subtitle">Please ask the cashier for the business payment option.</div></section>';
       const cards=list.map(m=>{
         const title=paymentMethodTitle(m);
-        const extra=m.type==="PAYBILL"?(m.accountReference?"Account / reference: "+m.accountReference:"Enter the account reference provided by the cashier"):m.recipientName||businessName||"";
+        const number=String(m.number||"").trim();
+        const extra=m.type==="PAYBILL"?(m.accountReference?"ACCOUNT NUMBER":"ACCOUNT / REFERENCE"):m.recipientName||businessName||"";
         const instruction=m.instructions||"";
-        return '<div class="payment-poster-method"><span class="provider-logo" style="--provider-color:'+escapeHtml(m.color||"#526273")+'"><b>'+escapeHtml(m.mark||title.slice(0,2))+'</b><small>'+escapeHtml(m.brand||"")+'</small></span><small>'+escapeHtml(title)+'</small><strong>'+escapeHtml(m.number||"")+'</strong>'+(extra?'<span>'+escapeHtml(extra)+'</span>':'')+(instruction?'<span>'+escapeHtml(instruction)+'</span>':'')+'</div>';
+        if(m.type==="PAYBILL"||m.type==="TILL"){
+          const digits=number.split("").map(ch=>'<span class="mpesa-digit">'+escapeHtml(ch)+'</span>').join("");
+          const label=m.type==="PAYBILL"?"PAYBILL NUMBER":"BUY GOODS TILL NUMBER";
+          const account=m.type==="PAYBILL"?(m.accountReference||"Enter your account number"):(m.recipientName||businessName||"Business name");
+          return '<div class="mpesa-payment-slip"><div class="mpesa-slip-head"><span class="mpesa-slip-brand">LIPA NA <b>M-PESA</b></span><span class="mpesa-slip-caption">PAYMENT INSTRUCTIONS</span></div><div class="mpesa-slip-body"><div class="mpesa-slip-label">'+label+'</div><div class="mpesa-digit-row">'+(digits||'<span class="mpesa-digit">—</span>')+'</div><div class="mpesa-slip-label">'+(m.type==="PAYBILL"?"ACCOUNT NUMBER":"BUSINESS NAME")+'</div><div class="mpesa-account-box">'+escapeHtml(account)+'</div>'+(instruction?'<p class="mpesa-slip-note">'+escapeHtml(instruction)+'</p>':'')+'<p class="mpesa-slip-foot">Confirm the business name and amount before completing payment.</p></div></div>';
+        }
+        return '<div class="payment-poster-method"><span class="provider-logo" style="--provider-color:'+escapeHtml(m.color||"#526273")+'"><b>'+escapeHtml(m.mark||title.slice(0,2))+'</b><small>'+escapeHtml(m.brand||"")+'</small></span><small>'+escapeHtml(title)+'</small><strong>'+escapeHtml(number)+'</strong>'+(extra?'<span>'+escapeHtml(extra)+'</span>':'')+(instruction?'<span>'+escapeHtml(instruction)+'</span>':'')+'</div>';
       }).join("");
       return '<section class="payment-poster mpesa-style"><div class="mpesa-template-head"><span class="mpesa-template-mark">M</span><span><strong>PAYMENT INSTRUCTIONS</strong><small>CONFIRM BEFORE YOU PAY</small></span></div><div class="payment-poster-kicker">AMOUNT TO PAY</div><div class="payment-poster-amount">'+escapeHtml(amountText)+'</div><div class="payment-poster-subtitle">'+(selectedType?'PAY USING THIS OPTION':'Choose one of the payment options below')+'</div><div class="payment-poster-methods">'+cards+'</div><div class="payment-poster-instructions">Check the business name and amount on your M-PESA screen before confirming. Keep your transaction message as proof of payment.</div></section>';
     }
@@ -6617,6 +6818,7 @@ body[data-mf-theme="light"] #application .nav-button.active span{
         team: renderTeam,
         audit: renderAudit,
         manu: renderManu,
+        help: renderHelp,
         accounting: renderAccounting,
         salesActivity: renderSalesActivity,
         suppliers: renderSuppliers,
@@ -6734,8 +6936,75 @@ body[data-mf-theme="light"] #application .nav-button.active span{
       return heading("Download Muathime", "Install the secure app experience on your device") +
         '<div class="download-hero panel"><div class="download-mark">M</div><div><span class="eyebrow">MUATHIME FINANCE</span><h2>Take your workspace with you.</h2><p class="muted">Install Muathime on your home screen for a dedicated, touch-friendly app window and a cached offline app shell.</p><button class="btn primary" type="button" onclick="downloadApp()">' + (installed ? "Already installed" : "Install Muathime") + '</button></div></div>' +
         '<div class="panel download-instructions"><h3>Install on ' + escapeHtml(platform) + '</h3><ol>' + steps.map(function(step){return '<li>' + escapeHtml(step) + '</li>';}).join("") + '</ol><p class="tiny">On iPhone and iPad, installation is completed through Safari Share. On Android and desktop, the browser may offer a direct install prompt.</p></div>' +
-        '<div class="panel"><h3>Offline availability</h3><p class="muted">The app shell can open without internet after it has been loaded once. A previously remembered account can reopen a recent, read-only dashboard snapshot. Live sales, stock changes, staff management, payments and synchronisation still require an internet connection.</p><p class="tiny">For security, never install or keep a remembered session on a shared or public device.</p></div>';
+        '<div class="panel"><h3>Operating system support</h3><p class="muted">Use Muathime on Windows, macOS, Linux, Android, iPhone and iPad through a supported modern browser. Installation options depend on the browser: Safari on Apple mobile devices, Chrome on Android, and supported Chromium browsers on desktop. A dedicated native installer (.exe, .dmg, .deb or mobile store app) is not available yet.</p><p class="tiny">If a device can run a modern browser with JavaScript and secure HTTPS, it can generally open the web app. Very old browsers and restricted devices may not support every feature.</p></div>' +
+        '<div class="panel"><h3>Offline availability</h3><p class="muted">The app shell can open without internet after it has been loaded once. A previously remembered account can reopen a recent, read-only dashboard snapshot. Eligible queued actions sync when internet returns; live sales, staff management, payment verification and many other workflows still need a connection.</p><p class="tiny">For security, never install or keep a remembered session on a shared or public device.</p></div>' +
+        (state.user&&state.user.role==="CEO" ? '<div class="panel"><h3>Organisation files</h3><p class="muted">Create a private Muathime folder containing your organisation profile and a dated workspace data export. On compatible desktop browsers you can choose a folder; other devices receive a ZIP folder download.</p><p class="tiny">This is a manual export, not live folder synchronisation or a tested restore. It excludes sign-in codes and sessions. Store it somewhere private.</p><button class="btn full" type="button" onclick="downloadOrganisationFolder()">Create organisation folder</button></div>' : '');
     }
+    async function downloadOrganisationFolder(){
+      if(state.organisationFolderBusy)return;
+      let directoryHandle=null;
+      try{
+        if(typeof window.showDirectoryPicker==="function")directoryHandle=await window.showDirectoryPicker({mode:"readwrite"});
+        state.organisationFolderBusy=true;
+        const button=document.querySelector('#mainContent button[onclick="downloadOrganisationFolder()"]');
+        if(button){button.disabled=true;button.textContent="Preparing organisation files…";}
+        const result=await callServer("exportBackup");
+        if(!result||!result.success||result.backupType!=="WORKSPACE_DATA_EXPORT")throw new Error("The organisation export was incomplete or unavailable.");
+        const orgName=String((result.organisation&&result.organisation.name)||state.organisation.name||"Business");
+        const safe=orgName.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,50)||"Business";
+        const stamp=new Date().toISOString().slice(0,10);
+        const folderName="Muathime - "+safe;
+        const exportName="workspace-export-"+stamp+".json";
+        const readme=[
+          "MUATHIME ORGANISATION FILES","Organisation: "+orgName,"Export date: "+stamp,"",
+          "This folder contains a manual workspace data export.",
+          "The live Supabase workspace remains the shared source of truth.",
+          "The app's offline queue and cache remain in this browser's private IndexedDB storage and sync only when supported and online.",
+          "This folder does not automatically sync between computers and is not a verified disaster-recovery restore.",
+          "Keep this folder private. It contains business and customer information.",
+          "Sign-in codes, live sessions and server secrets are intentionally excluded."
+        ].join("\n");
+        const files={
+          "README.txt":readme,
+          "Organisation/organisation.json":JSON.stringify(result.organisation||{},null,2),
+          ["Exports/"+exportName]:JSON.stringify(result,null,2),
+          "Documents/README.txt":"Place business documents here. This folder is a local copy only; it does not automatically upload or sync.",
+          "Offline Data/README.txt":"Offline cache and pending actions are held by Muathime in this browser. They are not included in this export. Synchronise pending actions before relying on the cloud workspace.",
+          "Updates/README.txt":"Muathime web app updates are delivered through the hosted application. This folder does not contain installers."
+        };
+        if(directoryHandle){
+          const root=await directoryHandle.getDirectoryHandle(folderName,{create:true});
+          for(const path of Object.keys(files)){
+            const parts=path.split("/");
+            let dir=root;
+            for(let i=0;i<parts.length-1;i++)dir=await dir.getDirectoryHandle(parts[i],{create:true});
+            const handle=await dir.getFileHandle(parts[parts.length-1],{create:true});
+            const writable=await handle.createWritable();
+            await writable.write(files[path]);
+            await writable.close();
+          }
+          notify("Organisation folder created. Keep it private; it is a manual export, not live sync or a tested restore.");
+        }else{
+          if(!window.JSZip)throw new Error("ZIP support is unavailable in this browser. Open Muathime in a modern browser and try again.");
+          const zip=new window.JSZip(),root=zip.folder(folderName);
+          Object.keys(files).forEach(path=>root.file(path,files[path]));
+          const blob=await zip.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:5}});
+          const url=URL.createObjectURL(blob),link=document.createElement("a");
+          link.href=url;link.download=folderName.replace(/\s+/g,"-").toLowerCase()+"-"+stamp+".zip";
+          document.body.appendChild(link);link.click();link.remove();
+          setTimeout(()=>URL.revokeObjectURL(url),30000);
+          notify("Organisation folder ZIP downloaded. It is a manual export, not live sync or a tested restore.");
+        }
+      }catch(error){
+        if(error&&error.name==="AbortError"){notify("Folder selection cancelled.");return;}
+        notify(error&&error.message?error.message:"Organisation files could not be created.",true);
+      }finally{
+        state.organisationFolderBusy=false;
+        const button=document.querySelector('#mainContent button[onclick="downloadOrganisationFolder()"]');
+        if(button){button.disabled=false;button.textContent="Create organisation folder";}
+      }
+    }
+
     function heading(title, description) {
       return `<div class="page-heading">
         <div><h2>${escapeHtml(title)}</h2>
@@ -7093,8 +7362,9 @@ body[data-mf-theme="light"] #application .nav-button.active span{
       const availableStock = product ? Number(product.qty) : NaN;
 
       if (!product || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000 ||
+          Math.abs(quantity - Math.round(quantity * 1000) / 1000) > 1e-9 ||
           !Number.isFinite(availableStock) || quantity > availableStock) {
-        notify("Enter a valid quantity that does not exceed the available stock.", true);
+        notify("Enter a valid quantity (up to 3 decimal places) that does not exceed the available stock.", true);
         return;
       }
 
@@ -7774,6 +8044,17 @@ function renderInventory() {
           <h3>Add / edit product</h3>
           <div class="form-grid">
             <div class="span-two"><label>Product name</label><input id="productName"></div>
+            <div class="span-two"><label>Product photo (optional)</label>
+              <div class="product-photo-tools">
+                <label class="btn secondary" for="productCameraFile">Take photo</label>
+                <input id="productCameraFile" class="visually-hidden" type="file" accept="image/*" capture="environment" onchange="handleProductPhotoPick(this)">
+                <label class="btn secondary" for="productLibraryFile">Choose from files</label>
+                <input id="productLibraryFile" class="visually-hidden" type="file" accept="image/*" onchange="handleProductPhotoPick(this)">
+              </div>
+              <div id="productPhotoPreview" class="product-photo-preview"><span>No product photo selected</span></div>
+              <p class="tiny">Take a picture with your phone or choose any image file. Muathime resizes it automatically for faster loading.</p>
+              <button id="removeProductPhotoButton" class="btn secondary hidden" type="button" onclick="removeProductPhoto()">Remove photo</button>
+            </div>
             <div><label>SKU / Barcode</label><div class="scan-row"><input id="productSku" placeholder="Enter or scan barcode"><button class="btn secondary" type="button" onclick="startCameraScanner('inventory\')">Use camera</button></div></div>
             <div><label id="productQtyLabel">Opening stock <span class="optional-label">OPTIONAL</span></label><input id="productQty" type="number" min="0" max="100000000" step="0.001" placeholder="Leave blank if not counted yet"></div>
             <div><label>Unit</label><input id="productUnit" list="productUnitOptions" maxlength="20" value="pcs" placeholder="pcs, kg, litre, metre"><datalist id="productUnitOptions"><option value="pcs"><option value="kg"><option value="g"><option value="litre"><option value="ml"><option value="metre"><option value="cm"><option value="pack"><option value="box"><option value="crate"><option value="dozen"><option value="bag"><option value="bottle"><option value="pair"><option value="service"></datalist></div>
@@ -7790,10 +8071,7 @@ function renderInventory() {
           <h3>Current stock</h3>
           <input id="inventorySearch" placeholder="Search products or SKU…" oninput="filterInventory()">
           <div class="tiny" id="inventoryCount">${products.length.toLocaleString()} products · showing up to 100 at a time</div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Product</th><th>SKU / Barcode</th><th>Stock</th><th>Alert at</th>${finance ? "<th>Cost</th>" : ""}<th>Price</th><th>Edit</th></tr></thead>
-            <tbody id="inventoryRows">${inventoryRows()}</tbody>
-          </table></div>
+          <div id="inventoryRows" class="product-visual-grid">${inventoryRows()}</div>
         </div>
         <div class="panel"><div class="panel-head"><h3>Batch & expiry tracker</h3><span class="pill">${(state.batches||[]).length} batches</span></div>
           <p class="tiny">Track batch numbers and expiry dates. Add batch details when saving a product or receiving stock.</p>
@@ -7852,17 +8130,53 @@ function renderInventory() {
     }
 
     function inventoryRows() {
-      const q = String(state.inventoryQuery || "").toLowerCase();
-      const filtered = state.products.filter(function (p) { return (p.name + " " + (p.sku || "")).toLowerCase().includes(q); });
-      return filtered.slice(0, 100).map(function (product) {
-              return `<tr><td>${escapeHtml(product.name)}</td><td>${escapeHtml(product.sku)}</td>
-                <td class="${product.qty <= product.reorderAt ? "low-stock" : ""}">${product.qty} ${escapeHtml(product.unit||"unit")}</td>
-                <td>${product.reorderAt} ${escapeHtml(product.unit||"unit")}</td>${state.permissions.viewFinance ? `<td>${formatMoney(product.cost)}</td>` : ""}
-                <td>${formatMoney(product.price)}</td>
-                <td><button class="btn secondary" onclick="editProduct('${product.id}\')">Edit</button></td></tr>`;
-            }).join("") + (filtered.length > 100 ? `<tr><td colspan="7" class="tiny">Showing 100 of ${filtered.length}. Search to narrow the list.</td></tr>` : "");
+      const q=String(state.inventoryQuery||"").trim().toLowerCase();
+      const filtered=(Array.isArray(state.products)?state.products:[]).filter(p=>(String(p.name||"")+" "+String(p.sku||"")).toLowerCase().includes(q));
+      return filtered.slice(0,100).map(product=>{
+        const photo=product.photoUrl?'<img loading="lazy" src="'+escapeHtml(product.photoUrl)+'" alt="'+escapeHtml(product.name)+' product photo">':'<div class="product-photo-placeholder">No photo yet</div>';
+        return '<button type="button" class="product-visual-card" onclick="editProduct(\''+escapeHtml(product.id)+'\')">'+
+          '<div class="product-visual-image">'+photo+'</div>'+
+          '<div class="product-visual-info"><strong>'+escapeHtml(product.name)+'</strong>'+
+          '<span class="tiny">SKU: '+escapeHtml(product.sku||"Not set")+'</span>'+
+          '<span class="product-visual-stock '+(Number(product.qty)<=Number(product.reorderAt)?"low-stock":"")+'">'+Number(product.qty||0).toLocaleString()+' '+escapeHtml(product.unit||"unit")+' in stock</span>'+
+          '<span class="product-visual-price">'+formatMoney(product.price)+'</span></div></button>';
+      }).join("")+(filtered.length>100?'<p class="tiny">Showing 100 of '+filtered.length+'. Search to narrow the list.</p>':"")||'<div class="empty">No matching products. Try another name or barcode.</div>';
     }
 
+    function handleProductPhotoPick(input){
+      const file=input&&input.files&&input.files[0];if(!file)return;
+      if(!/^image\/(jpeg|png|webp|heic|heif|gif)$/i.test(file.type||"")){notify("Choose a JPG, PNG, WebP or phone photo.",true);input.value="";return;}
+      if(file.size>20*1024*1024){notify("That photo is too large. Choose one under 20 MB.",true);input.value="";return;}
+      state.pendingProductPhoto=file;state.removeProductPhoto=false;
+      const preview=$("productPhotoPreview");
+      if(preview){const url=URL.createObjectURL(file);preview.innerHTML='<img src="'+url+'" alt="Selected product photo preview">';}
+      if($("removeProductPhotoButton"))$("removeProductPhotoButton").classList.remove("hidden");
+    }
+    function removeProductPhoto(){
+      state.pendingProductPhoto=null;state.removeProductPhoto=true;
+      ["productCameraFile","productLibraryFile"].forEach(id=>{if($(id))$(id).value="";});
+      const preview=$("productPhotoPreview");if(preview)preview.innerHTML='<span>No product photo selected</span>';
+      if($("removeProductPhotoButton"))$("removeProductPhotoButton").classList.add("hidden");
+    }
+    async function uploadPendingProductPhoto(productId){
+      const file=state.pendingProductPhoto;if(!file)return;
+      if(state.offlineMode||!navigator.onLine){notify("Product details were saved on this device. Reconnect to upload the photo.",true);return;}
+      let bitmap=null,canvas=null;
+      try{
+        bitmap=await createImageBitmap(file);
+        const scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
+        canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+        const ctx=canvas.getContext("2d",{alpha:false});ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.78));
+        if(!blob||blob.size>1400000)throw new Error("Photo compression failed. Choose a smaller image.");
+        const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Could not read the selected photo."));reader.readAsDataURL(blob);});
+        const data=String(dataUrl).split(",")[1]||"";
+        const result=await callServer("uploadProductImage",{productId:productId,data:data,mimeType:"image/jpeg"});
+        if(Array.isArray(result.products))state.products=result.products;
+        state.pendingProductPhoto=null;state.removeProductPhoto=false;
+        notify("Product photo saved.");
+      }finally{if(bitmap)bitmap.close();if(canvas){canvas.width=1;canvas.height=1;}}
+    }
     function filterInventory() {
       state.inventoryQuery = $("inventorySearch").value;
       $("inventoryRows").innerHTML = inventoryRows();
@@ -7878,10 +8192,14 @@ function renderInventory() {
 
       $("productName").value = product.name;
       $("productName").dataset.productId = product.id;
+      state.pendingProductPhoto=null;state.removeProductPhoto=false;
+      if($("productPhotoPreview"))$("productPhotoPreview").innerHTML=product.photoUrl?'<img src="'+escapeHtml(product.photoUrl)+'" alt="'+escapeHtml(product.name)+' product photo">':'<span>No product photo selected</span>';
+      if($("removeProductPhotoButton"))$("removeProductPhotoButton").classList.toggle("hidden",!product.photoUrl);
       $("productSku").value = product.sku;
       $("productQty").value = product.qty;
-      $("productQty").disabled = true;
-      if($("productQtyLabel"))$("productQtyLabel").textContent="Current stock · use Physical stocktake to change";
+      $("productQty").disabled = false;
+      $("productQty").dataset.originalQty = String(Number(product.qty||0));
+      if($("productQtyLabel"))$("productQtyLabel").textContent="Current stock · enter the corrected physical quantity";
       if($("productUnit"))$("productUnit").value=product.unit||"unit";
       $("productReorder").value = product.reorderAt;
       if($("productCost")) $("productCost").value = product.cost;
@@ -7918,23 +8236,50 @@ function renderInventory() {
       if(button){button.disabled=true;button.textContent="Saving item…";}
       try {
         const existing=state.products.find(p=>p.id===payload.id);
+        if((state.offlineMode||!navigator.onLine)&&(state.pendingProductPhoto||state.removeProductPhoto))throw new Error("Connect to the internet before saving or removing a product photo. Your product details have not been changed.");
         const details=existing?{id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs"),expected:{name:existing.name,sku:existing.sku||"",reorderAt:Number(existing.reorderAt||0),...(state.permissions.viewFinance?{cost:Number(existing.cost||0)}:{}),price:Number(existing.price||0),wholesalePrice:Number(existing.wholesalePrice||0),unit:existing.unit||"unit"}}:null;
+        const previousQty=existing?Number(existing.qty||0):0;
+        const requestedQty=String(payload.qty==null?"":payload.qty).trim();
+        const nextQty=requestedQty===""?previousQty:Number(requestedQty);
+        if(existing&&requestedQty!==""&&(!Number.isFinite(nextQty)||nextQty<0||nextQty>100000000||Math.round(nextQty*1000)!==nextQty*1000))throw new Error("Enter a valid stock quantity (0 to 100,000,000; up to 3 decimal places).");
+        const stockChanged=Boolean(existing&&requestedQty!==""&&Math.abs(nextQty-previousQty)>0.0000001);
         if(state.offlineMode||!navigator.onLine){
           if(existing){
             await queueOfflineAction("updateProductDetails",details,"PRODUCT-DETAILS-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));
+            if(stockChanged){
+              const stockPayload={productId:existing.id,countedQuantity:nextQty,reason:"Opening balance / correction",note:"Updated from Add / edit product",clientTxId:"STK-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)),expectedQuantity:previousQty};
+              await queueOfflineAction("stocktake",stockPayload,stockPayload.clientTxId);
+              existing.qty=nextQty;
+            }
             const {expected,...localDetails}=details;Object.assign(existing,localDetails);
-            saveOfflineSnapshot();notify("Product details saved locally. Stock quantity was preserved and the change is pending sync.",true);renderPage();refreshStockBadge();return;
+            saveOfflineSnapshot();notify(stockChanged?"Product details and stock quantity saved locally. Both changes are pending sync.":"Product details saved locally. Stock quantity was preserved. Changes are pending sync.",true);renderPage();refreshStockBadge();return;
           }
           await queueOfflineAction("saveProduct",payload);
           const local={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),qty:Number(payload.qty||0),reorderAt:Number(payload.reorderAt||0),cost:Number(state.permissions.viewFinance?payload.cost||0:0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs")};
           state.products.push(local);saveOfflineSnapshot();notify("New product saved locally. It will synchronize when internet returns.",true);renderPage();refreshStockBadge();return;
         }
-        const result = existing
-          ? await callServer("updateProductDetails", details)
-          : await callServer("saveProduct", payload);
-        state.products = result.products;
+        let result;
+        if(existing){
+          result=await callServer("updateProductDetails",details);
+          state.products=result.products||state.products;
+          if(stockChanged){
+            try{
+              const stockResult=await callServer("stocktake",{productId:existing.id,countedQuantity:nextQty,reason:"Opening balance / correction",note:"Updated from Add / edit product",clientTxId:"STK-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)),expectedQuantity:previousQty});
+              state.products=stockResult.products||state.products;
+              state.stocktakeHistory=stockResult.history||state.stocktakeHistory;
+            }catch(stockError){
+              try{state.products=await callServer("bootstrap").then(x=>x.products||state.products);}catch(_){}
+              throw new Error("Product details were saved, but the stock quantity was not changed: "+(stockError.message||"Please refresh and try again."));
+            }
+          }
+        }else{
+          result=await callServer("saveProduct",payload);
+          state.products=result.products||state.products;
+        }
+        if(state.pendingProductPhoto)await uploadPendingProductPhoto(payload.id);
+        else if(state.removeProductPhoto&&existing&&existing.photoUrl){const imageResult=await callServer("deleteProductImage",{productId:existing.id});state.products=imageResult.products||state.products;state.removeProductPhoto=false;}
         try { state.batches = await callServer("batches"); } catch (_) {}
-        notify("Inventory updated.");
+        notify(stockChanged?"Product details and stock quantity updated. The stock adjustment was recorded in the audit history.":"Inventory updated.");
         renderPage();
         refreshStockBadge();
       } catch (error) {
@@ -8286,6 +8631,28 @@ function tutorialOpenScreen(){
  const step=t.steps[Math.max(0,Math.min(t.steps.length-1,Number(state.tutorialIndex)||0))];navigate(step[4]);
 }
 function tutorialFinish(){navigate("overview");}
+function renderHelp(){
+ const cards=[
+  ["Home","Your business snapshot: sales, expenses, profit or loss, low-stock alerts and shortcuts.","overview","Owner and permitted staff"],
+  ["Sell","Create a checkout, scan or search products, set quantities, apply configured discounts, record split payments and issue a receipt.","sale","Cashier, manager and owner"],
+  ["Stock","Add or edit products, barcodes, prices and stock quantities. Record stock counts, batches and expiry dates. Product edits should not erase existing barcodes or stock.","inventory","Stock team, manager and owner"],
+  ["Expenses","Record money the business has spent, such as rent, transport, supplies or utilities. It records the payment; it does not send money.","expense","Permitted staff"],
+  ["Sales & receipts","Review recorded sales, find receipts, verify a receipt and process an authorised refund. A refund is recorded in Muathime; it does not itself send money back.","salesActivity","Based on staff permissions"],
+  ["Customer credit","Keep a customer balance, record purchases made on credit and record repayments. This is a business debt record, not a bank loan service.","credits","Owner and authorised roles"],
+  ["Suppliers & orders","Save supplier contacts, create purchase orders, receive goods into stock and track what is owed. Supplier payments are recorded, not transferred by Muathime.","suppliers","Inventory team; finance roles for costs and payments"],
+  ["Staff","Create employee access codes, assign roles, replace codes and revoke access. Removing access keeps the employee's past transaction history.","team","Owner"],
+  ["Accounts","See the chart of accounts, journal ledger, trial balance, profit and loss and balance sheet. These reports use posted, balanced journals—not unposted or unverified estimates.","accounting","Finance-authorised roles"],
+  ["Reports & audit","Review transaction activity and management records to help investigate who did what and when.","audit","Owner and authorised roles"],
+  ["Manu AI","Ask questions, get help finding screens, or upload supported documents and images for explanation. Manu advises; it does not post transactions or change settings.","manu","All signed-in users"],
+  ["Settings & customer display","Set appearance, language, payment instructions, customer display preferences and paired devices. Payment instructions do not mean Muathime has processed a payment.","settings","Owner for business-wide settings"],
+  ["Install & offline","Install Muathime as a web app where the browser supports it. The app shell and selected data can be available offline; not every workflow works without internet.","download","All signed-in users"]
+ ];
+ const cardHtml=cards.map(function(c){return '<section class="panel"><h3>'+escapeHtml(c[0])+'</h3><p class="muted">'+escapeHtml(c[1])+'</p><p class="tiny">Who can use it: '+escapeHtml(c[3])+'</p><button class="btn secondary" type="button" onclick="navigate(\''+c[2]+'\')">Open '+escapeHtml(c[0])+'</button></section>';}).join("");
+ return heading("Help & feature guide","A plain-language explanation of what each part of Muathime does.")+
+  '<div class="grid-two">'+cardHtml+'</div>'+
+  '<section class="panel"><h3>How Accounts works</h3><ul><li><strong>Chart of accounts:</strong> the list of money categories, such as cash, bank, stock, sales and expenses.</li><li><strong>Journal ledger:</strong> the detailed record showing where each transaction was debited and credited.</li><li><strong>Trial balance:</strong> checks that total debits equal total credits.</li><li><strong>Profit & loss:</strong> summarises income, cost of goods sold and expenses for a period.</li><li><strong>Balance sheet:</strong> shows assets, what the business owes and owner equity.</li><li><strong>Automatic bookkeeping:</strong> can post new eligible sales, expenses, repayments, received orders and refunds. The owner must verify opening balances and approve it first.</li><li><strong>Manual journal:</strong> for accountant-approved corrections or entries that are not generated by normal operations. Every journal must balance.</li></ul><p class="notice">Do not treat reports as final accounts until opening balances, transaction mappings and exceptions have been checked. Existing old transactions are not silently backdated.</p></section>'+
+  '<section class="panel"><h3>What Muathime does not do yet</h3><p class="muted">It does not automatically transfer or verify M-Pesa, card or bank payments; it does not yet provide a complete payroll engine, automated bank feeds, country-by-country tax filing, or a tested one-click disaster recovery restore. Do not use an export as proof that a restore has been tested.</p></section>';
+}
 function renderTutorial(){
  const language=readAppPreferences().tutorialLanguage||"en",t=MF_TUTORIAL_TEXT[language]||MF_TUTORIAL_TEXT.en;
  const index=Math.max(0,Math.min(t.steps.length-1,Number(state.tutorialIndex)||0)),step=t.steps[index];
@@ -8329,6 +8696,7 @@ function renderTutorial(){
         {page:"salesActivity",label:"Sales",terms:["sales history","past sale","previous sale","daily sales","transactions","receipt","refund","sales report","sales made","view sales","check a sale","cancel a sale"]},
         {page:"team",label:"Staff",terms:["staff","employee","team member","worker","employee code","access code","invite staff","remove staff","add employee","create employee","staff permissions","team access"]},
         {page:"accounting",label:"Accounts",terms:["accounting","ledger","ledgers","trial balance","profit and loss","profit & loss","balance sheet","cash flow","cashbook","accounts payable","accounts receivable","mpesa reconciliation","reconciliation","journal","chart of accounts","debtor","creditor","tax report"]},
+        {page:"help",label:"Help & feature guide",terms:["help","feature guide","explain features","what does this do","how does muathime work","how to use muathime","show me the guide"]},
         {page:"audit",label:"Reports",terms:["report","audit","business performance","overview report","activity log","who changed","who did what","user activity"]},
         {page:"overview",label:"Home",terms:["dashboard","business overview","summary","today overview","business performance overview","today's numbers","today numbers"]}
       ];
@@ -8430,7 +8798,7 @@ function renderTutorial(){
         const trialBalance = type === "trial_balance";
         body = rows.length ? '<div class="table-wrap"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th><th>'+(trialBalance?"Debit balance":"Debits")+'</th><th>'+(trialBalance?"Credit balance":"Credits")+'</th><th>Balance</th></tr></thead><tbody>'+rows.map(function(a){return '<tr><td>'+escapeHtml(a.code)+'</td><td>'+escapeHtml(a.name)+'</td><td>'+escapeHtml(String(a.type||"").replace(/_/g," "))+'</td><td>'+formatMoney(trialBalance?a.debitBalance:a.debits)+'</td><td>'+formatMoney(trialBalance?a.creditBalance:a.credits)+'</td><td>'+formatMoney(a.balance)+'</td></tr>';}).join("")+'</tbody></table></div>' : '<div class="empty">No posted accounting activity yet. Your chart of accounts is ready; operational transactions still need to be connected to the ledger.</div>';
       }
-      const warning = '<div class="panel"><strong>Bookkeeping status</strong><p class="tiny">Only posted, balanced journals appear in these accounting reports. Older sales, expenses and stock movements are not automatically backdated into the ledger. Confirm opening balances and posting rules before relying on financial statements.</p><p class="tiny">'+(state.offlineMode?'Offline copy · last saved '+escapeHtml(offlineSavedLabel)+' · new offline journals are pending until synchronized.':'Online · figures are read from the server ledger.')+'</p>'+(pendingJournalCount?'<p class="notice">'+pendingJournalCount+' journal entry/entries waiting to sync. They are not posted yet.</p>':'')+'</div>';
+      const warning = '<div class="panel"><strong>Bookkeeping status</strong><p class="tiny">Only posted, balanced journals appear in these accounting reports. Older sales, expenses and stock movements are not automatically backdated into the ledger. Confirm opening balances and posting rules before relying on financial statements.</p><p class="tiny"><strong>Tax status:</strong> Sales tax is currently recorded as zero. Tax rates and product tax categories are not configured. If this business must charge VAT or another sales tax, confirm the correct treatment and configure it before using these reports for tax reporting.</p><p class="tiny">'+(state.offlineMode?'Offline copy · last saved '+escapeHtml(offlineSavedLabel)+' · new offline journals are pending until synchronized.':'Online · figures are read from the server ledger.')+'</p>'+(pendingJournalCount?'<p class="notice">'+pendingJournalCount+' journal entry/entries waiting to sync. They are not posted yet.</p>':'')+'</div>';
       const accountantTips='<div class="panel"><h3>Accountant checks</h3><div class="grid-two"><div><strong>Every day</strong><ul><li>Count cash and compare it with the cashbook.</li><li>Match M-Pesa and bank receipts to statements.</li><li>Keep receipts for every expense and supplier payment.</li><li>Investigate cash shortages immediately.</li></ul></div><div><strong>Every week</strong><ul><li>Follow up overdue customer balances.</li><li>Reconcile supplier statements and stock differences.</li><li>Review discounts, refunds and unusual transactions.</li><li>Check negative stock and slow-moving items.</li></ul></div><div><strong>Every month</strong><ul><li>Reconcile every bank and mobile-money account.</li><li>Review VAT/tax records against valid supporting documents.</li><li>Record unpaid bills, prepayments and depreciation.</li><li>Review payroll, loans, owner drawings and interest.</li></ul></div><div><strong>Before closing</strong><ul><li>Confirm the trial balance balances.</li><li>Investigate suspense and cash differences.</li><li>Check receivables, payables and inventory valuations.</li><li>Back up records and lock the completed period.</li></ul></div></div><p class="tiny">Do not file tax returns or sign financial statements from unreconciled or incomplete records. Confirm local tax treatment with a qualified Kenyan accountant.</p></div>';
       const selected = tabs.find(function(tab){return tab[0]===type;});
       const reportTitle=state.accountingLedgerLabel||(selected?selected[1]:"Accounting report");
@@ -8799,7 +9167,7 @@ async function receivePurchaseOrderUi(id){
         let response;
         if(state.offlineMode||!navigator.onLine){
           const pendingActions=await readAllOfflineActions(),pendingSales=await readAllOfflineSalesQueue();
-          response={backupType:"LOCAL_OFFLINE_SNAPSHOT",createdAt:new Date().toISOString(),workspace:buildOfflineSnapshot(),pendingActions:pendingActions,pendingSales:pendingSales,notice:"This is a local device backup. It is not a server-confirmed or cloud backup."};
+          response={backupType:"LOCAL_OFFLINE_SNAPSHOT",createdAt:new Date().toISOString(),workspace:buildOfflineSnapshot(),pendingActions:pendingActions,pendingSales:pendingSales,restoreStatus:"NOT_IMPLEMENTED",notice:"This is a local device export. It is not a server-confirmed cloud backup or a tested restore."};
         }else{
           notify("Preparing your secure workspace backup…");
           response=await callServer("exportBackup");
@@ -8823,11 +9191,11 @@ async function receivePurchaseOrderUi(id){
           ? state.organisation.name : "muathime";
         const safeName = String(organisationName).replace(/[^a-z0-9_-]+/gi, "-").toLowerCase() || "muathime";
         link.href = objectUrl;
-        link.download = safeName + "-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        link.download = safeName + "-workspace-export-" + new Date().toISOString().slice(0, 10) + ".json";
         document.body.appendChild(link);
         link.click();
         link.remove();
-        notify(state.offlineMode||!navigator.onLine?"Local offline backup downloaded. It includes pending items and is not a cloud backup.":"Backup downloaded. Store a copy somewhere secure.");
+        notify(state.offlineMode||!navigator.onLine?"Local offline export downloaded. It includes pending items but is not a cloud backup or tested restore.":"Workspace data export downloaded. It is not a verified restore; keep the live workspace and a separate secure copy.");
       } catch (error) {
         notify(error && error.message ? error.message : "Backup could not be created.", true);
       } finally {
