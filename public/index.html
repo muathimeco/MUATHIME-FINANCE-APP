@@ -3144,6 +3144,8 @@ th,td{padding:9px 8px}
 @media(prefers-reduced-motion:reduce){#customerDisplayRoot .payment-details-reveal * ,#application #localCustomerDisplay .payment-details-reveal *{animation:none!important}}
 
 
+
+#customerDisplayRoot .customer-display-page,#application #localCustomerDisplay .customer-display-page{transition:none!important}
 </style>
 <script>
 (function () {
@@ -6894,7 +6896,7 @@ body[data-mf-theme="light"] #application .nav-button.active span{
         const id="PARK-"+(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2));
         rows.unshift({id,createdAt:new Date().toISOString(),items,customerName,customerPhone,memo});
         writeParkedSales(rows);
-        state.saleItems=[];state.selectedSaleProductId="";state.saleClientTxId="";
+        state.saleItems=[];state.saleCustomerNameDraft="";state.selectedSaleProductId="";state.saleClientTxId="";
         renderPage();updatePaymentInputs();syncCustomerDisplay();
         notify("Sale parked. Serve the next customer, then resume it from Parked customer baskets.");
       }catch(e){notify(e.message||"Could not park this sale.",true);}
@@ -7605,6 +7607,7 @@ body[data-mf-theme="light"] #application .nav-button.active span{
       state.receiptOpen = false;
       if(state.lastReceipt) state.archivedReceipt=JSON.parse(JSON.stringify(state.lastReceipt));
       state.saleItems = [];
+      state.saleCustomerNameDraft = "";
       state.selectedSaleProductId = "";
       state.saleClientTxId = "";
       state.lastReceipt = null;
