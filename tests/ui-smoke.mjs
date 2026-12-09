@@ -332,7 +332,9 @@ try {
   }));
   assert.match(desktopLayout.columns, /208px|20[0-9]px|21[0-9]px/, "desktop must retain a dedicated left navigation column");
   assert.ok(desktopLayout.mainLeft >= desktopLayout.navRight, "desktop sidebar must not overlap the workspace");
-  assert.equal(desktopLayout.navTop, "88px", "desktop sidebar must remain sticky below the header");
+  assert.equal(desktopGeometry.navPosition, "sticky", "desktop sidebar must follow the page scroll without covering content");
+  assert.equal(desktopLayout.navTop, "14px", "desktop sidebar must remain near the top of the viewport while scrolling");
+  assert.match(desktopLayout.columns, /220px/, "desktop sidebar must retain its dedicated navigation column");
 
   await page.evaluate(() => navigate("manu"));
   await main.locator(".manu-hero").waitFor({ state: "visible" });
@@ -726,6 +728,19 @@ try {
   assert.equal(refundIds[0],refundIds[1],"a retry after a network interruption must reuse the same refund id");
   await page.evaluate(()=>{document.querySelector(".receipt-refund-box")?.remove();state.receiptCheckResult=null;state.refundAttempt=null;state.offlineMode=true;});
 
+
+  const motionSupport = await page.evaluate(() => ({
+    sidebarPosition: getComputedStyle(document.querySelector("#navigation")).position,
+    sidebarMaxHeight: getComputedStyle(document.querySelector("#navigation")).maxHeight,
+    metricAnimation: getComputedStyle(document.querySelector("#mainContent .metric")).animationName,
+    reducedMotionRule: Array.from(document.styleSheets).some(sheet => {
+      try { return Array.from(sheet.cssRules).some(rule => rule.conditionText && rule.conditionText.includes("prefers-reduced-motion")); }
+      catch (_) { return false; }
+    })
+  }));
+  assert.equal(motionSupport.sidebarPosition, "sticky", "desktop navigation must stick while the document scrolls");
+  assert.notEqual(motionSupport.metricAnimation, "none", "overview metrics should have a lightweight entrance/floating accent");
+  assert.ok(motionSupport.reducedMotionRule, "the interface must respect reduced-motion accessibility preferences");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { state.currentPage = "sale"; renderPage(); });
