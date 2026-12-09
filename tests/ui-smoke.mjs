@@ -343,9 +343,9 @@ try {
   await page.evaluate(() => navigate("manu"));
   assert.match(await main.innerText(), /Ask Manu anything|Meet Manu/, "Manu AI screen should render");
   assert.ok(await main.locator("#manuQuestion").count() === 1, "Manu AI question box should be available");
-  assert.ok(await main.getByRole("button", { name: "Ask Manu" }).count() === 1, "Manu AI send button should be available");
+  assert.ok(await main.getByRole("button", { name: "Send" }).count() === 1, "Manu AI send button should be available");
   await main.locator("#manuQuestion").fill("Where can I add a product?");
-  await main.getByRole("button", { name: "Ask Manu" }).click();
+  await main.getByRole("button", { name: "Send" }).click();
   await main.getByRole("button", { name: "Open Stock →" }).waitFor({ state: "visible" });
   assert.match(await main.locator(".manu-message.assistant").last().innerText(), /You can do that in Stock/, "Manu should identify the correct app section");
   await main.getByRole("button", { name: "Open Stock →" }).click();
@@ -455,6 +455,36 @@ try {
   await page.waitForTimeout(50);
   assert.equal(await page.evaluate(() => state.accountingSettings.automaticPostingEnabled), true, "the owner accounting setup should save successfully");
   assert.deepEqual(errors, [], "offline accounting and reconnection must not cause browser exceptions");
+
+  // Sales checkout: customer name is a first-class field, not hidden in the
+  // collapsed extra-details disclosure. The explicit payment reveal animates,
+  // while a fresh sale amount is rendered without a stage animation.
+  await page.evaluate(() => { state.saleItems=[]; state.saleCustomerNameDraft=""; state.salePaymentDetailsVisible=false; state.currentPage="sale"; renderPage(); });
+  await main.locator("#saleCustomerName").waitFor({state:"visible"});
+  assert.equal(await main.locator("#saleCustomerName").evaluate(el=>el.closest("details")),null,
+    "customer name must be visible outside the collapsed extra-details section");
+  await main.locator("#saleCustomerName").fill("Jane Customer");
+  assert.equal(await page.evaluate(()=>state.saleCustomerNameDraft),"Jane Customer",
+    "customer name must be retained in the sale draft");
+  await page.evaluate(() => {
+    state.saleItems=[{id:"p1",name:"Test Sugar",qty:1,price:100,originalPrice:100,discountAmount:0}];
+    const box=document.createElement("div");box.id="localCustomerDisplay";document.body.appendChild(box);
+    syncCustomerDisplay();
+  });
+  await main.locator("#toggleSalePaymentDetails").click();
+  await page.waitForTimeout(80);
+  assert.ok(await page.locator("#localCustomerDisplay .payment-details-reveal").count()===1,
+    "Show Payment Details must reveal the payment panel with the dedicated animation class");
+  assert.equal(await page.locator("#localCustomerDisplay .payment-poster").evaluate(el=>getComputedStyle(el).animationName),
+    "mfPaymentReveal","payment instructions should animate only when explicitly revealed");
+  await page.evaluate(() => { state.salePaymentDetailsVisible=false; state.customerDisplayStage="amount"; syncCustomerDisplay(); });
+  await page.waitForTimeout(40);
+  assert.equal(await page.locator("#localCustomerDisplay .payment-poster").count(),0,
+    "payment details should be hidden when the cashier turns the control off");
+  await page.evaluate(() => {
+    state.saleItems=[];state.saleCustomerNameDraft="";state.salePaymentDetailsVisible=false;
+    document.getElementById("localCustomerDisplay")?.remove();syncCustomerDisplay();
+  });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { state.currentPage = "sale"; renderPage(); });
