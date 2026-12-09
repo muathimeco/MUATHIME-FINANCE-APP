@@ -731,7 +731,7 @@ try {
   const motionSupport = await page.evaluate(() => ({
     sidebarPosition: getComputedStyle(document.querySelector("#navigation")).position,
     sidebarMaxHeight: getComputedStyle(document.querySelector("#navigation")).maxHeight,
-    metricAnimation: getComputedStyle(document.querySelector("#mainContent .metric")).animationName,
+    metricAnimation: getComputedStyle(document.querySelector("#mainContent .metric"), "::after").animationName,
     reducedMotionRule: Array.from(document.styleSheets).some(sheet => {
       try { return Array.from(sheet.cssRules).some(rule => rule.conditionText && rule.conditionText.includes("prefers-reduced-motion")); }
       catch (_) { return false; }
