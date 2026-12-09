@@ -664,10 +664,10 @@ async function uploadProductImage_(ctx,d){
   if(sig&&!sig.every((v,i)=>binary[i]===v))throw new Error('The photo content does not match its file type.');
   if(mime==='image/webp'&&!(binary[0]===82&&binary[1]===73&&binary[2]===70&&binary[3]===70&&binary[8]===87&&binary[9]===69&&binary[10]===66&&binary[11]===80))throw new Error('The photo content does not match its file type.');
   const ext=mime==='image/jpeg'?'jpg':mime==='image/png'?'png':'webp',path=ctx.orgId+'/'+productId+'/'+crypto.randomUUID()+'.'+ext,cfg=sbConfig_();
-  const upload=await fetch(cfg.url+'/storage/v1/object/product-images/'+path,{method:'POST',headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key,'Content-Type':mime,'x-upsert':'false'},body:binary});
+  const upload=await fetch(cfg.url+'/storage/v1/object/product-images/'+path,{method:'POST',headers:{apikey:cfg.key,...(cfg.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+cfg.key}),'Content-Type':mime,'x-upsert':'false'},body:binary});
   if(!upload.ok)throw new Error('Photo upload failed ('+upload.status+'): '+(await upload.text()).slice(0,180));
   const saved=await sbPatch_('products','id=eq.'+enc_(productId)+'&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.ACTIVE',{image_path:path,updated_by:ctx.memberId,updated_at:nowIso_()});
-  if(!Array.isArray(saved)||!saved.length){await fetch(cfg.url+'/storage/v1/object/product-images/'+path,{method:'DELETE',headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key}}).catch(()=>{});throw new Error('Photo uploaded but could not be linked to the product. Please retry.');}
+  if(!Array.isArray(saved)||!saved.length){await fetch(cfg.url+'/storage/v1/object/product-images/'+path,{method:'DELETE',headers:{apikey:cfg.key,...(cfg.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+cfg.key})}}).catch(()=>{});throw new Error('Photo uploaded but could not be linked to the product. Please retry.');}
   if(product.image_path){
     const oldPath=String(product.image_path).split('/').map(encodeURIComponent).join('/');
     await fetch(cfg.url+'/storage/v1/object/product-images/'+oldPath,{method:'DELETE',headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key}}).catch(()=>{});
