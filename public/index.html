@@ -8067,8 +8067,9 @@ function renderInventory() {
       $("productName").dataset.productId = product.id;
       $("productSku").value = product.sku;
       $("productQty").value = product.qty;
-      $("productQty").disabled = true;
-      if($("productQtyLabel"))$("productQtyLabel").textContent="Current stock · use Physical stocktake to change";
+      $("productQty").disabled = false;
+      $("productQty").dataset.originalQty = String(Number(product.qty||0));
+      if($("productQtyLabel"))$("productQtyLabel").textContent="Current stock · enter the corrected physical quantity";
       if($("productUnit"))$("productUnit").value=product.unit||"unit";
       $("productReorder").value = product.reorderAt;
       if($("productCost")) $("productCost").value = product.cost;
@@ -8106,22 +8107,46 @@ function renderInventory() {
       try {
         const existing=state.products.find(p=>p.id===payload.id);
         const details=existing?{id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs"),expected:{name:existing.name,sku:existing.sku||"",reorderAt:Number(existing.reorderAt||0),...(state.permissions.viewFinance?{cost:Number(existing.cost||0)}:{}),price:Number(existing.price||0),wholesalePrice:Number(existing.wholesalePrice||0),unit:existing.unit||"unit"}}:null;
+        const previousQty=existing?Number(existing.qty||0):0;
+        const requestedQty=String(payload.qty==null?"":payload.qty).trim();
+        const nextQty=requestedQty===""?previousQty:Number(requestedQty);
+        if(existing&&requestedQty!==""&&(!Number.isFinite(nextQty)||nextQty<0||nextQty>100000000||Math.round(nextQty*1000)!==nextQty*1000))throw new Error("Enter a valid stock quantity (0 to 100,000,000; up to 3 decimal places).");
+        const stockChanged=Boolean(existing&&requestedQty!==""&&Math.abs(nextQty-previousQty)>0.0000001);
         if(state.offlineMode||!navigator.onLine){
           if(existing){
             await queueOfflineAction("updateProductDetails",details,"PRODUCT-DETAILS-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));
+            if(stockChanged){
+              const stockPayload={productId:existing.id,countedQuantity:nextQty,reason:"Stock correction from product editor",note:"Updated from Add / edit product",clientTxId:"STK-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)),expectedQuantity:previousQty};
+              await queueOfflineAction("stocktake",stockPayload,stockPayload.clientTxId);
+              existing.qty=nextQty;
+            }
             const {expected,...localDetails}=details;Object.assign(existing,localDetails);
-            saveOfflineSnapshot();notify("Product details saved locally. Stock quantity was preserved and the change is pending sync.",true);renderPage();refreshStockBadge();return;
+            saveOfflineSnapshot();notify(stockChanged?"Product details and stock quantity saved locally. Both changes are pending sync.":"Product details saved locally. Stock quantity was preserved. Changes are pending sync.",true);renderPage();refreshStockBadge();return;
           }
           await queueOfflineAction("saveProduct",payload);
           const local={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),qty:Number(payload.qty||0),reorderAt:Number(payload.reorderAt||0),cost:Number(state.permissions.viewFinance?payload.cost||0:0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs")};
           state.products.push(local);saveOfflineSnapshot();notify("New product saved locally. It will synchronize when internet returns.",true);renderPage();refreshStockBadge();return;
         }
-        const result = existing
-          ? await callServer("updateProductDetails", details)
-          : await callServer("saveProduct", payload);
-        state.products = result.products;
+        let result;
+        if(existing){
+          result=await callServer("updateProductDetails",details);
+          state.products=result.products||state.products;
+          if(stockChanged){
+            try{
+              const stockResult=await callServer("stocktake",{productId:existing.id,countedQuantity:nextQty,reason:"Stock correction from product editor",note:"Updated from Add / edit product",clientTxId:"STK-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)),expectedQuantity:previousQty});
+              state.products=stockResult.products||state.products;
+              state.stocktakeHistory=stockResult.history||state.stocktakeHistory;
+            }catch(stockError){
+              try{state.products=await callServer("bootstrap").then(x=>x.products||state.products);}catch(_){}
+              throw new Error("Product details were saved, but the stock quantity was not changed: "+(stockError.message||"Please refresh and try again."));
+            }
+          }
+        }else{
+          result=await callServer("saveProduct",payload);
+          state.products=result.products||state.products;
+        }
         try { state.batches = await callServer("batches"); } catch (_) {}
-        notify("Inventory updated.");
+        notify(stockChanged?"Product details and stock quantity updated. The stock adjustment was recorded in the audit history.":"Inventory updated.");
         renderPage();
         refreshStockBadge();
       } catch (error) {
