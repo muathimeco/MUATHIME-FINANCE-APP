@@ -8822,7 +8822,7 @@ async function receivePurchaseOrderUi(id){
         let response;
         if(state.offlineMode||!navigator.onLine){
           const pendingActions=await readAllOfflineActions(),pendingSales=await readAllOfflineSalesQueue();
-          response={backupType:"LOCAL_OFFLINE_SNAPSHOT",createdAt:new Date().toISOString(),workspace:buildOfflineSnapshot(),pendingActions:pendingActions,pendingSales:pendingSales,notice:"This is a local device backup. It is not a server-confirmed or cloud backup."};
+          response={backupType:"LOCAL_OFFLINE_SNAPSHOT",createdAt:new Date().toISOString(),workspace:buildOfflineSnapshot(),pendingActions:pendingActions,pendingSales:pendingSales,restoreStatus:"NOT_IMPLEMENTED",notice:"This is a local device export. It is not a server-confirmed cloud backup or a tested restore."};
         }else{
           notify("Preparing your secure workspace backup…");
           response=await callServer("exportBackup");
@@ -8846,11 +8846,11 @@ async function receivePurchaseOrderUi(id){
           ? state.organisation.name : "muathime";
         const safeName = String(organisationName).replace(/[^a-z0-9_-]+/gi, "-").toLowerCase() || "muathime";
         link.href = objectUrl;
-        link.download = safeName + "-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+        link.download = safeName + "-workspace-export-" + new Date().toISOString().slice(0, 10) + ".json";
         document.body.appendChild(link);
         link.click();
         link.remove();
-        notify(state.offlineMode||!navigator.onLine?"Local offline backup downloaded. It includes pending items and is not a cloud backup.":"Backup downloaded. Store a copy somewhere secure.");
+        notify(state.offlineMode||!navigator.onLine?"Local offline export downloaded. It includes pending items but is not a cloud backup or tested restore.":"Workspace data export downloaded. It is not a verified restore; keep the live workspace and a separate secure copy.");
       } catch (error) {
         notify(error && error.message ? error.message : "Backup could not be created.", true);
       } finally {
