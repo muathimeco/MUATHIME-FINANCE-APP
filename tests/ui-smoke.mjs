@@ -590,6 +590,7 @@ try {
   // A network interruption after a server-side refund must not create a new
   // refund ID when the cashier retries the exact same request.
   await page.evaluate(() => {
+    state.offlineMode=false;
     state.receiptCheckResult={verified:true,saleId:"sale-regression-1",currency:"KES",items:[{id:"sale-item-regression-1"}]};
     const box=document.createElement("div");box.className="receipt-refund-box";
     box.innerHTML='<input id="receiptRefundSelect_0" type="checkbox" checked><input id="receiptRefundQty_0" value="1"><input id="receiptRefundReason" value="Damaged item"><select id="receiptRefundMethod"><option value="Cash" selected>Cash</option></select><input id="receiptRefundRestock" type="checkbox"><button type="button">Confirm selected refund</button>';
@@ -602,7 +603,7 @@ try {
   const refundIds=await page.evaluate(()=>window.__refundIds.slice());
   assert.equal(refundIds.length,2,"the test must attempt the same refund twice");
   assert.equal(refundIds[0],refundIds[1],"a retry after a network interruption must reuse the same refund id");
-  await page.evaluate(()=>{document.querySelector(".receipt-refund-box")?.remove();state.receiptCheckResult=null;state.refundAttempt=null;});
+  await page.evaluate(()=>{document.querySelector(".receipt-refund-box")?.remove();state.receiptCheckResult=null;state.refundAttempt=null;state.offlineMode=true;});
 
 
   await page.setViewportSize({ width: 390, height: 844 });
