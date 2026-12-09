@@ -4617,6 +4617,79 @@ body[data-mf-theme="light"] #authentication :is(.notice,.alert,.callout,.info-bo
 }
 </style>
 
+
+<style id="muathime-symbol-visibility">
+/* Keep interface symbols, status marks and navigation icons readable in either theme. */
+#application .nav-button span,
+#application .action-icon,
+#application .welcome-mark,
+#application .search-symbol,
+#application .icon,
+#application .ui-icon,
+#application .symbol,
+#application [data-icon],
+#application button[aria-label],
+#authentication button[aria-label]{
+  color:var(--text)!important;
+  -webkit-text-fill-color:currentColor!important;
+  opacity:1!important;
+  text-shadow:none!important;
+}
+#application .nav-button.active span,
+#application .action-icon,
+#application .welcome-mark{
+  color:var(--orange-deep)!important;
+  -webkit-text-fill-color:currentColor!important;
+}
+#application .notification-dot,
+#application .btn.danger,
+#application .toast.error{
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+}
+#application svg:not(.brand-logo),
+#authentication svg:not(.brand-logo){
+  color:var(--text)!important;
+  opacity:1!important;
+}
+#application svg:not(.brand-logo) [stroke="currentColor"],
+#authentication svg:not(.brand-logo) [stroke="currentColor"]{
+  stroke:currentColor!important;
+}
+#application button svg,
+#authentication button svg{
+  flex:0 0 auto;
+  width:1.2em;
+  height:1.2em;
+  vertical-align:middle;
+}
+#application button:focus-visible,
+#authentication button:focus-visible,
+#application a:focus-visible,
+#authentication a:focus-visible{
+  outline:3px solid var(--orange)!important;
+  outline-offset:3px!important;
+}
+body[data-mf-theme="dark"] #application :is(.nav-button span,.action-icon,.search-symbol,.icon,.ui-icon,.symbol,[data-icon]),
+body[data-mf-theme="dark"] #authentication :is(.icon,.ui-icon,.symbol,[data-icon]){
+  color:#eaf2f7!important;
+  -webkit-text-fill-color:#eaf2f7!important;
+  opacity:1!important;
+}
+body[data-mf-theme="light"] #application :is(.nav-button span,.action-icon,.search-symbol,.icon,.ui-icon,.symbol,[data-icon]),
+body[data-mf-theme="light"] #authentication :is(.icon,.ui-icon,.symbol,[data-icon]){
+  color:#263746!important;
+  -webkit-text-fill-color:#263746!important;
+  opacity:1!important;
+}
+body[data-mf-theme="dark"] #application .nav-button.active span{
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+}
+body[data-mf-theme="light"] #application .nav-button.active span{
+  color:#263746!important;-webkit-text-fill-color:#263746!important;
+}
+</style>
+
 </head>
 
 <body>
