@@ -8244,7 +8244,7 @@ function renderTutorial(){
         const title=String(first&&first.content||"New chat").replace(/\s+/g," ").slice(0,48)||"New chat";
         const item={id:id,title:title,updatedAt:Date.now(),messages:state.manuMessages.slice()};
         const at=state.manuChats.findIndex(function(c){return c.id===id;});if(at>=0)state.manuChats[at]=item;else state.manuChats.unshift(item);
-        state.manuChats=state.manuChats.slice(0,100);localStorage.setItem("mf_manu_chats_v1",JSON.stringify(state.manuChats));
+        localStorage.setItem("mf_manu_chats_v1",JSON.stringify(state.manuChats));
       }catch(e){console.warn("Manu chat history could not be saved",e);}
     }
     function startManuChat(){persistManuChat();state.manuMessages=[];state.manuCurrentChatId="";state.manuAttachment=null;renderPage();}
