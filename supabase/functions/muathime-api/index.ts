@@ -203,7 +203,7 @@ async function revokePairedDevice_(ctx,d){
  return {success:true};
 }
 async function updateCustomerDisplay_(ctx,d){
- requirePermission_(ctx,'makeSales');const id=cleanText_(d.displayId,80),row=await sbOne_('customer_displays','select=id,display_token_hash&organisation_id=eq.'+ctx.orgId+'&id=eq.'+enc_(id)+'&access_mode=eq.display&status=eq.ACTIVE');if(!row||!row.display_token_hash)return {success:false,closed:true};
+ requirePermission_(ctx,'makeSales');const id=cleanText_(d.displayId,80),row=await sbOne_('customer_displays','select=id,display_token_hash&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&id=eq.'+enc_(id)+'&access_mode=eq.display&status=eq.ACTIVE');if(!row||!row.display_token_hash)return {success:false,closed:true};
  const items=(Array.isArray(d.items)?d.items:[]).slice(0,40).map(x=>({name:cleanText_(x.name,100),qty:integer_(x.qty,'Quantity',1,1000000),price:moneyNumber_(x.price,'Price'),originalPrice:moneyNumber_(x.originalPrice==null?x.price:x.originalPrice,'Original price'),discountAmount:moneyNumber_(x.discountAmount||0,'Discount')}));
  const total=roundMoney_(items.reduce((s,x)=>s+x.qty*x.price,0)),show=Boolean(d.showPaymentDetails),payments=show&&Array.isArray(d.payments)?d.payments.slice(0,5).map(x=>({method:cleanText_(x.method,30),amount:moneyNumber_(x.amount,'Payment amount')})):[];
  const receiveMethods=Array.isArray(d.receiveMethods)?d.receiveMethods.slice(0,20).map(m=>({type:cleanText_(m.type,20),title:cleanText_(m.title,80),brand:cleanText_(m.brand,40),mark:cleanText_(m.mark,12),color:/^#[0-9a-fA-F]{6}$/.test(cleanText_(m.color,7))?cleanText_(m.color,7):'',countryCode:cleanText_(m.countryCode,2),number:cleanText_(m.number,30),accountReference:cleanText_(m.accountReference,40),recipientName:cleanText_(m.recipientName,100),instructions:cleanText_(m.instructions,180)})):[];
@@ -213,7 +213,7 @@ async function updateCustomerDisplay_(ctx,d){
  const displayStage=['amount','payment','payment-details','retry','thankyou','idle'].includes(requestedStage)?requestedStage:(items.length?'payment':'idle');
  const theme=d.theme==='dark'?'dark':'light';
  const celebration=d.celebration&&d.celebration.active?{active:true,customerName:cleanText_(d.celebration.customerName,100),businessName:cleanText_(d.celebration.businessName,100)}:null;
- await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId,{display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration,paymentFailure},updated_at:nowIso_()});return {success:true,total};
+ const saved=await sbPatch_('customer_displays','id=eq.'+enc_(id)+'&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&access_mode=eq.display&status=eq.ACTIVE',{display_data:{items,total,showPaymentDetails:show,payments,receiveMethods,selectedReceiveType,displayStage,theme,celebration,paymentFailure},updated_at:nowIso_()});if(!Array.isArray(saved)||!saved.length)return {success:false,closed:true};return {success:true,total};
 }
 async function closeCustomerDisplay_(ctx,d){await sbPatch_('customer_displays','id=eq.'+enc_(cleanText_(d.displayId,80))+'&organisation_id=eq.'+ctx.orgId+'&member_id=eq.'+ctx.memberId+'&access_mode=eq.display',{status:'CLOSED',updated_at:nowIso_()});return {success:true};}
 async function pairCustomerDisplay_(d,clientIp){
@@ -599,18 +599,24 @@ async function bootstrap_(ctx){
 /* Inventory */
 async function saveProduct_(ctx,d){
   requirePermission_(ctx,'manageInventory');
+  d=d||{};
   const name=cleanText_(d.name,120),incomingSku=cleanText_(d.sku||'',50).toUpperCase();
-  const cost=moneyNumber_(d.cost,'Unit cost'),price=moneyNumber_(d.price,'Retail price');
+  const canViewFinance=permissionsFor_(ctx.role).viewFinance;
+  const cost=canViewFinance?moneyNumber_(d.cost,'Unit cost'):0;
+  const price=moneyNumber_(d.price,'Retail price');
   const wholesale=d.wholesalePrice==null||d.wholesalePrice===''?0:moneyNumber_(d.wholesalePrice,'Wholesale price');
   const reorder=quantityNumber_(d.reorderAt,'Reorder threshold',0,100000000);
   if(!name||price<=0)throw new Error('Product name and a selling price greater than zero are required.');
   const batchNo=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
   if(expiryDate&&!validIsoDate_(expiryDate))throw new Error('Enter a real batch expiry date in YYYY-MM-DD format.');
   const id=d.id?uuidText_(d.id,'product'):Utilities.getUuid();
-  const existingProduct=d.id?await sbOne_('products','select=quantity,sku&id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.ACTIVE'):null;
-  if(d.id&&!existingProduct)throw new Error('Product not found.');
-  const sku=incomingSku||(existingProduct?cleanText_(existingProduct.sku||'',50).toUpperCase():'');
-  let openingQty;if(d.qty==null||d.qty===''){if(d.id){openingQty=quantityNumber_(existingProduct.quantity,'Stock quantity',0,100000000);}else openingQty=0;}else openingQty=quantityNumber_(d.qty,'Stock quantity',0,100000000);
+  const existingProduct=d.id?await sbOne_('products','select=quantity,sku,status&id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId)):null;
+  if(existingProduct){
+    if(existingProduct.status!=='ACTIVE')throw new Error('This product is archived and cannot be edited.');
+    return await updateProductDetails_(ctx,{id:id,name:name,sku:incomingSku,unit:cleanText_(d.unit||'unit',20),reorderAt:reorder,cost:cost,price:price,wholesalePrice:wholesale,expected:d.expected||null});
+  }
+  const sku=incomingSku;
+  const openingQty=d.qty==null||d.qty===''?0:quantityNumber_(d.qty,'Stock quantity',0,100000000);
   await sbRpc_('mf_save_product',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_product_id:id,
     p_name:name,p_sku:sku||null,p_category:cleanText_(d.category||'General',60),
@@ -618,7 +624,7 @@ async function saveProduct_(ctx,d){
     p_wholesale_price:wholesale,p_quantity:openingQty,p_reorder_level:reorder,
     p_batch_number:batchNo||null,p_expiry_date:expiryDate||null
   });
-  return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
+  return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,canViewFinance))};
 }
 async function stocktakeHistory_(ctx){
   requirePermission_(ctx,'manageInventory');
@@ -641,21 +647,26 @@ async function updateProductDetails_(ctx,d){
   const name=cleanText_(d.name,120),incomingSku=cleanText_(d.sku||'',60),unit=cleanText_(d.unit||'unit',20)||'unit';
   if(!name)throw new Error('Product name is required.');
   const reorder=quantityNumber_(d.reorderAt||0,'Reorder level',0,100000000);
-  const cost=moneyNumber_(d.cost||0,'Cost price'),price=moneyNumber_(d.price||0,'Selling price'),wholesale=moneyNumber_(d.wholesalePrice||0,'Wholesale price');
+  const price=moneyNumber_(d.price||0,'Selling price'),wholesale=moneyNumber_(d.wholesalePrice||0,'Wholesale price');
   const existing=await sbOne_('products','select=id,product_name,sku,unit,reorder_level,cost_price,selling_price,wholesale_price&organisation_id=eq.'+enc_(ctx.orgId)+'&id=eq.'+enc_(id)+'&status=eq.ACTIVE');
   if(!existing)throw new Error('Product not found in this organisation.');
+  const canViewFinance=permissionsFor_(ctx.role).viewFinance;
+  const cost=canViewFinance?moneyNumber_(d.cost==null?existing.cost_price:d.cost,'Cost price'):Number(existing.cost_price||0);
   const sku=incomingSku||String(existing.sku||'');
-  const same=existing.product_name===name&&(existing.sku||'')===sku&&(existing.unit||'unit')===unit&&Number(existing.reorder_level||0)===reorder&&Number(existing.cost_price||0)===cost&&Number(existing.selling_price||0)===price&&Number(existing.wholesale_price||0)===wholesale;
+  const same=existing.product_name===name&&(existing.sku||'')===sku&&(existing.unit||'unit')===unit&&Number(existing.reorder_level||0)===reorder&&(!canViewFinance||Number(existing.cost_price||0)===cost)&&Number(existing.selling_price||0)===price&&Number(existing.wholesale_price||0)===wholesale;
   if(!same){
     const expected=d.expected||null;
     if(expected){
-      const unchanged=(existing.product_name||'')===String(expected.name||'')&&(existing.sku||'')===String(expected.sku||'')&&(existing.unit||'unit')===String(expected.unit||'unit')&&Number(existing.reorder_level||0)===Number(expected.reorderAt||0)&&Number(existing.cost_price||0)===Number(expected.cost||0)&&Number(existing.selling_price||0)===Number(expected.price||0)&&Number(existing.wholesale_price||0)===Number(expected.wholesalePrice||0);
+      const unchanged=(existing.product_name||'')===String(expected.name||'')&&(existing.sku||'')===String(expected.sku||'')&&(existing.unit||'unit')===String(expected.unit||'unit')&&Number(existing.reorder_level||0)===Number(expected.reorderAt||0)&&(!canViewFinance||Number(existing.cost_price||0)===Number(expected.cost||0))&&Number(existing.selling_price||0)===Number(expected.price||0)&&Number(existing.wholesale_price||0)===Number(expected.wholesalePrice||0);
       if(!unchanged)throw new Error('Product details changed on another device. Refresh the product before applying your offline edit.');
     }
-    await sbPatch_('products','id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId),{product_name:name,sku:sku,unit:unit,reorder_level:reorder,cost_price:cost,selling_price:price,wholesale_price:wholesale,updated_by:ctx.memberId,updated_at:nowIso_()});
+    const patch={product_name:name,sku:sku,unit:unit,reorder_level:reorder,selling_price:price,wholesale_price:wholesale,updated_by:ctx.memberId,updated_at:nowIso_()};
+    if(canViewFinance)patch.cost_price=cost;
+    const saved=await sbPatch_('products','id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.ACTIVE',patch);
+    if(!Array.isArray(saved)||!saved.length)throw new Error('Product details were not saved. Refresh inventory and try again.');
     await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_DETAILS_UPDATED',{productId:id,name:name});
   }
-  const products=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
+  const products=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,canViewFinance));
   return {success:true,duplicate:same,products:products};
 }
 async function deleteProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const id=uuidText_(d.id,'product'),p=await sbOne_('products','select=*&id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId));if(!p)throw new Error('Product not found.');await sbPatch_('products','id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId),{status:'ARCHIVED',updated_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_ARCHIVED',{productId:id,name:p.product_name});return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};}
