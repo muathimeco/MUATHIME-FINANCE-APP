@@ -15,6 +15,9 @@ assert.ok(apiSource.includes("return await readJsonBody_(req,isManu?22000000:104
   "large Manu uploads must use the larger body limit only after early session validation");
 assert.ok(apiSource.includes("if(!clientTxId)throw new Error('A refund reference is required."),
   "refund requests must carry an idempotency reference rather than inventing a new one on every retry");
+assert.ok(apiSource.includes("Only authorised finance roles can create purchase orders with supplier costs."),
+  "non-finance staff must not create purchase orders that set supplier costs");
+
 assert.ok(sourceHtml.includes("state.refundAttempt.clientTxId") && sourceHtml.includes("Refund queued · pending sync"),
   "refund retries and offline queueing must reuse the same idempotency reference");
 
@@ -186,6 +189,23 @@ try {
   assert.equal(newProductCall.payload.qty,"9000","new product opening stock must be retained");
   assert.equal(await page.evaluate(()=>state.products[0]?.sku),"NEW-ITEM-900","new product barcode must be retained");
   await page.evaluate(()=>{state.offlineMode=true;});
+
+  await page.evaluate(() => {
+    state.permissions = Object.assign({}, state.permissions, {manageInventory:true,viewFinance:false});
+    state.supplierData = {suppliers:[{id:"supplier-1",name:"Test Supplier",phone:"",email:"",balanceDue:0}],orders:[],supplierPayments:[]};
+    state.currentPage = "suppliers";
+    renderPage();
+  });
+  assert.equal(await main.locator("#poCost").count(),0,"non-finance staff must not see supplier unit costs");
+  assert.equal(await main.locator("#createPurchaseOrderButton").count(),0,"non-finance staff must not create purchase orders");
+  assert.match(await main.locator(".panel").filter({hasText:"Create purchase order"}).innerText(),/Only an authorised finance role/,"the restriction must be explained clearly");
+  await page.evaluate(() => {
+    state.permissions = window.__savedPermissions;
+    state.supplierData = {suppliers:[],orders:[],supplierPayments:[]};
+    state.currentPage = "overview";
+    renderPage();
+  });
+
 
   await page.evaluate(() => {
     state.permissions = window.__savedPermissions;
