@@ -111,6 +111,29 @@ try {
   assert.match(await page.locator("#registerPane").innerText(), /CEO-TEST-CODE/, "workspace creation must display the generated owner code");
   await page.unrouteAll({ behavior: "wait" });
 
+  // Regional number formatting must support organisation locales without
+  // changing the explicit ISO currency code shown to the cashier.
+  const regionalMoney = await page.evaluate(() => {
+    const s = eval("state");
+    const previous = s.organisation;
+    s.organisation = { id:"locale-test", name:"Locale Test", currency:"EUR", locale:"de-DE" };
+    const value = eval("formatMoney(1234.5)");
+    s.organisation = previous;
+    return value;
+  });
+  assert.match(regionalMoney, /^EUR\\s/);
+  assert.match(regionalMoney, /1\\.234,50/, "European number formatting should use the configured locale");
+  const asianMoney = await page.evaluate(() => {
+    const s = eval("state");
+    const previous = s.organisation;
+    s.organisation = { id:"locale-test", name:"Locale Test", currency:"INR", locale:"en-IN" };
+    const value = eval("formatMoney(1234567.5)");
+    s.organisation = previous;
+    return value;
+  });
+  assert.match(asianMoney, /^INR\\s/);
+  assert.match(asianMoney, /12,34,567\\.50/, "Indian number grouping should follow the configured locale");
+
   await page.evaluate(() => {
     const s = eval("state");
     s.token = "UI-TEST-ONLY";
