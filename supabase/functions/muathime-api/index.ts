@@ -588,7 +588,7 @@ async function requireSession_(token){token=cleanText_(token,200);if(!token)thro
 function permissionsFor_(role){const owner=role==='CEO'||role==='ASSISTANT_CEO',manager=role==='MANAGER',cashier=role==='CASHIER',stock=role==='STOCK';return {viewFinance:owner,viewSalesActivity:owner||manager,manageTeam:owner,viewAudit:owner,manageInventory:owner||manager||stock,makeSales:owner||manager||cashier,manageRefunds:owner||manager,manageCredits:owner,createDeniSale:owner||cashier,manageExpenses:owner||cashier,manageShifts:owner||manager||cashier,sendDigest:owner};}
 function requirePermission_(ctx,p){if(!permissionsFor_(ctx.role)[p])throw new Error('You do not have permission to perform this action.');}
 async function bootstrap_(ctx){
-  const perms=permissionsFor_(ctx.role),org=ctx.org;const raw=await sbSelect_('products','select=*&organisation_id=eq.'+org.id+'&status=eq.ACTIVE&order=product_name.asc&limit=5000');
+  const perms=permissionsFor_(ctx.role),org=ctx.org;const raw=await sbSelectAll_('products','select=*&organisation_id=eq.'+org.id+'&status=eq.ACTIVE&order=product_name.asc',1000,20000);
   const products=raw.map(p=>publicProduct_(p,perms.viewFinance)),credits=perms.manageCredits?await listCreditsWithPurchases_(ctx):[];
   let stats={sales:0,expenses:0,profit:0,totalDeni:0,shortageCount:products.filter(p=>p.qty<=p.reorderAt).length},daily=null;
   if(perms.viewFinance){stats=await calculateStatistics_(org.id,products);daily=await calculateDailySummary_(org.id);}
@@ -624,7 +624,7 @@ async function saveProduct_(ctx,d){
     p_wholesale_price:wholesale,p_quantity:openingQty,p_reorder_level:reorder,
     p_batch_number:batchNo||null,p_expiry_date:expiryDate||null
   });
-  return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,canViewFinance))};
+  return {success:true,products:(await sbSelectAll_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc',1000,20000)).map(p=>publicProduct_(p,canViewFinance))};
 }
 async function stocktakeHistory_(ctx){
   requirePermission_(ctx,'manageInventory');
@@ -783,11 +783,11 @@ async function verifyReceipt_(ctx,d){
   return {success:true,verified:true,saleId:sale.id,status:status,statusLabel:status==='VALID'?'Genuine receipt':(status==='PARTIALLY_REFUNDED'?'Partially refunded':(status==='VOIDED'?'Voided receipt':'Refunded receipt')),receiptNumber:sale.receipt_number||'',createdAt:sale.created_at||'',total:Number(sale.total||0),currency:ctx.org.currency||'KES',cashierName:sale.cashier_name||'',payments:Array.isArray(sale.payments)?sale.payments:[],refunds:refundHeaders.map(x=>({number:x.refund_number,amount:Number(x.amount||0),method:x.payment_method||'',reason:x.reason||'',restocked:Boolean(x.restocked),createdAt:x.created_at||''})),items:rows.map(x=>{const refunded=Number(refundedByItem[x.id]||0),quantity=Number(x.quantity||0);return {id:x.id,productId:x.product_id||'',name:x.product_name,unit:x.unit||'unit',quantity:quantity,refundedQuantity:refunded,remainingQuantity:Math.max(0,quantity-refunded),unitPrice:Number(x.unit_price||0),originalUnitPrice:Number(x.original_unit_price==null?x.unit_price:x.original_unit_price),promotionDiscount:Number(x.promotion_discount||0),lineTotal:Number(x.line_total||0)};}),message:status==='VALID'?'The code matches the original sale stored by this business.':(status==='PARTIALLY_REFUNDED'?'The original sale is genuine and some items have already been refunded.':(status==='VOIDED'?'This original sale is marked as void.':'This original sale is marked as refunded.'))};
 }
 
-async function saleResponse_(sale,ctx){const products=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));return {success:true,id:sale.receipt_number,changeDue:Number(sale.change_due||0),products:products,statistics:permissionsFor_(ctx.role).viewFinance?await calculateStatistics_(ctx.orgId,products):{sales:0,expenses:0,profit:0}};}
+async function saleResponse_(sale,ctx){const products=(await sbSelectAll_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE',1000,20000)).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));return {success:true,id:sale.receipt_number,changeDue:Number(sale.change_due||0),products:products,statistics:permissionsFor_(ctx.role).viewFinance?await calculateStatistics_(ctx.orgId,products):{sales:0,expenses:0,profit:0}};}
 
 /* Credit accounts and repayments */
 async function listCredits_(ctx){requirePermission_(ctx,'manageCredits');return await listCreditsWithPurchases_(ctx);}
-async function listCreditsWithPurchases_(ctx){const rows=await sbSelect_('credits','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=created_at.desc&limit=500');const details=await sbSelect_('credit_sale_details','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=2000');const byCredit={};details.forEach(x=>{(byCredit[x.credit_id]||(byCredit[x.credit_id]=[])).push({receiptNumber:x.receipt_number,customerName:x.customer_name,phone:x.customer_phone,total:Number(x.total||0),createdAt:x.created_at,products:Array.isArray(x.products)?x.products:[]});});return rows.map(c=>{const out=publicCredit_(c);out.purchases=byCredit[c.id]||[];return out;});}
+async function listCreditsWithPurchases_(ctx){const rows=await sbSelect_('credits','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=created_at.desc&limit=500');const details=await sbSelectAll_('credit_sale_details','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc',1000,20000);const byCredit={};details.forEach(x=>{(byCredit[x.credit_id]||(byCredit[x.credit_id]=[])).push({receiptNumber:x.receipt_number,customerName:x.customer_name,phone:x.customer_phone,total:Number(x.total||0),createdAt:x.created_at,products:Array.isArray(x.products)?x.products:[]});});return rows.map(c=>{const out=publicCredit_(c);out.purchases=byCredit[c.id]||[];return out;});}
 async function saveCreditAccount_(ctx,d){
   requirePermission_(ctx,'manageCredits');
   const name=cleanText_(d.customerName||d.name,100);
@@ -931,16 +931,16 @@ async function getMyActivity_(ctx){
 /* Expiry batches */
 async function listBatches_(ctx){
   requirePermission_(ctx,'manageInventory');
-  const rows=await sbSelect_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=expiry_date.asc&limit=2000');
+  const rows=await sbSelectAll_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=expiry_date.asc',1000,20000);
   const names={};(await stateProductsForOrg_(ctx.orgId)).forEach(p=>names[p.id]=p.product_name);
   return rows.map(b=>({id:b.id,productId:b.product_id,productName:names[b.product_id]||'Product',batchNumber:b.batch_number||'',expiryDate:b.expiry_date||'',quantity:Number(b.quantity||0),status:b.status}));
 }
-async function stateProductsForOrg_(orgId){return await sbSelect_('products','select=id,product_name&organisation_id=eq.'+orgId+'&status=eq.ACTIVE&limit=5000');}
+async function stateProductsForOrg_(orgId){return await sbSelectAll_('products','select=id,product_name&organisation_id=eq.'+orgId+'&status=eq.ACTIVE',1000,20000);}
 
 /* Suppliers and purchase orders */
 async function listSuppliers_(ctx){
   requirePermission_(ctx,'manageInventory');
-  const suppliers=await sbSelect_('suppliers','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=supplier_name.asc&limit=1000');
+  const suppliers=await sbSelectAll_('suppliers','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=supplier_name.asc',1000,10000);
   const orders=await sbSelect_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=500');
   const canViewFinance=permissionsFor_(ctx.role).viewFinance;
   let supplierPayments=[];
@@ -1029,28 +1029,61 @@ async function getAudit_(ctx){
 async function exportBackup_(ctx){
   if(ctx.role!=='CEO')throw new Error('Only the CEO can create a full workspace backup.');
   const org=publicOrg_(ctx.org);
-  // Treat every exported table as a collection. A null/empty PostgREST response
-  // must never leak into the backup payload as an undefined value.
-  const readRows_=async function(table,query){
-    const rows=await sbSelect_(table,query);
-    return Array.isArray(rows)?rows:[];
+  // Every business table is paged. If any table cannot be read or exceeds the
+  // supported export size, fail the backup instead of silently downloading a partial file.
+  const readRows_=async function(table,query,maxRows,stableKey){
+    return await sbSelectAll_(table,query,1000,maxRows||20000,stableKey||'id.asc');
   };
-  const products=await readRows_('products','select=id,product_name,sku,category,unit,cost_price,selling_price,wholesale_price,quantity,reorder_level,status,created_at,updated_at&organisation_id=eq.'+ctx.orgId+'&limit=10000');
-  const transactions=await readRows_('transactions','select=id,transaction_type,amount,payment_method,actor_name,reference_id,created_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');
-  const expenses=await readRows_('expenses','select=id,expense_name,category,amount,payment_method,memo,expense_date,created_at,actor_name&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');
-  const credits=await readRows_('credits','select=id,customer_name,ledger_type,phone,credit_limit,balance,status,created_at&organisation_id=eq.'+ctx.orgId+'&limit=10000');
-  const members=await readRows_('members','select=id,full_name,role,status,created_at,last_login_at&organisation_id=eq.'+ctx.orgId+'&limit=1000');
-  let activity=[];try{activity=await readRows_('audit_logs','select=member_id,action,details,created_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');}catch(e){}
-  let inventoryMovements=[];try{inventoryMovements=await readRows_('inventory_movements','select=id,product_id,member_id,movement_type,quantity_change,quantity_after,notes,product_name,actor_name,reference_id,created_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=20000');}catch(e){}
-  let saleRefunds=[],saleRefundItems=[];
-  try{saleRefunds=await readRows_('sale_refunds','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=10000');}catch(e){}
-  try{saleRefundItems=await readRows_('sale_refund_items','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.desc&limit=20000');}catch(e){}
-  let suppliers=[],purchaseOrders=[],batches=[];
-  try{suppliers=await readRows_('suppliers','select=*&organisation_id=eq.'+ctx.orgId+'&limit=5000');}catch(e){}
-  try{purchaseOrders=await readRows_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&limit=5000');}catch(e){}
-  try{batches=await readRows_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&limit=10000');}catch(e){}
-  await auditInsert_(ctx.orgId,ctx.memberId,'WORKSPACE_BACKUP_EXPORTED',{createdAt:nowIso_()});
-  return {success:true,backupVersion:4,exportedAt:nowIso_(),organisation:org,products:products,transactions:transactions,expenses:expenses,credits:credits,members:members,suppliers:suppliers,purchaseOrders:purchaseOrders,batches:batches,saleRefunds:saleRefunds,saleRefundItems:saleRefundItems,inventoryMovements:inventoryMovements,auditLogs:activity};
+  const products=await readRows_('products','select=id,product_name,sku,category,unit,cost_price,selling_price,wholesale_price,quantity,reorder_level,status,created_at,updated_at&organisation_id=eq.'+ctx.orgId+'&order=id.asc',20000);
+  const customers=await readRows_('customers','select=*&organisation_id=eq.'+ctx.orgId,20000);
+  const sales=await readRows_('sales','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const saleItems=await readRows_('sale_items','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const transactions=await readRows_('transactions','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const expenses=await readRows_('expenses','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const credits=await readRows_('credits','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const repayments=await readRows_('repayments','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const creditSaleDetails=await readRows_('credit_sale_details','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const members=await readRows_('members','select=id,full_name,role,status,created_at,last_login_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',2000);
+  const shifts=await readRows_('shifts','select=*&organisation_id=eq.'+ctx.orgId+'&order=opened_at.asc',20000);
+  const auditLogs=await readRows_('audit_logs','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const inventoryMovements=await readRows_('inventory_movements','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const suppliers=await readRows_('suppliers','select=*&organisation_id=eq.'+ctx.orgId+'&order=supplier_name.asc',20000);
+  const purchaseOrders=await readRows_('purchase_orders','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const purchaseOrderItems=await readRows_('purchase_order_items','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const batches=await readRows_('product_batches','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const saleRefunds=await readRows_('sale_refunds','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const saleRefundItems=await readRows_('sale_refund_items','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const paymentSettings=await readRows_('organisation_payment_settings','select=*&organisation_id=eq.'+ctx.orgId,10,'organisation_id.asc');
+  const promotions=await readRows_('organisation_promotions','select=*&organisation_id=eq.'+ctx.orgId,10,'organisation_id.asc');
+  const promotionVersions=await readRows_('organisation_promotion_versions','select=*&organisation_id=eq.'+ctx.orgId+'&order=version.asc',20000,'version.asc');
+  const accountingAccounts=await readRows_('accounting_accounts','select=*&organisation_id=eq.'+ctx.orgId+'&order=account_code.asc',20000);
+  const accountingPeriods=await readRows_('accounting_periods','select=*&organisation_id=eq.'+ctx.orgId+'&order=starts_on.asc',20000);
+  const accountingSettings=await readRows_('accounting_organisation_settings','select=*&organisation_id=eq.'+ctx.orgId,10,'organisation_id.asc');
+  const journalEntries=await readRows_('journal_entries','select=*&organisation_id=eq.'+ctx.orgId+'&order=entry_date.asc',20000);
+  const journalLines=await readRows_('journal_lines','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',50000);
+  const accountingSourceMappings=await readRows_('accounting_source_mappings','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const accountingEventTemplates=await readRows_('accounting_event_templates','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const accountingCashAccounts=await readRows_('accounting_cash_accounts','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  const accountingStatementImports=await readRows_('accounting_statement_imports','select=*&organisation_id=eq.'+ctx.orgId+'&order=imported_at.asc',20000);
+  const accountingStatementLines=await readRows_('accounting_statement_lines','select=*&organisation_id=eq.'+ctx.orgId+'&order=transaction_date.asc',50000);
+  const accountingPostingExceptions=await readRows_('accounting_posting_exceptions','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
+  await auditInsert_(ctx.orgId,ctx.memberId,'WORKSPACE_BACKUP_EXPORTED',{createdAt:nowIso_(),backupVersion:5});
+  return {
+    success:true,backupVersion:5,exportedAt:nowIso_(),organisation:org,
+    products:products,customers:customers,sales:sales,saleItems:saleItems,
+    transactions:transactions,expenses:expenses,credits:credits,repayments:repayments,
+    creditSaleDetails:creditSaleDetails,members:members,shifts:shifts,auditLogs:auditLogs,
+    inventoryMovements:inventoryMovements,suppliers:suppliers,purchaseOrders:purchaseOrders,
+    purchaseOrderItems:purchaseOrderItems,batches:batches,saleRefunds:saleRefunds,
+    saleRefundItems:saleRefundItems,paymentSettings:paymentSettings,promotions:promotions,
+    promotionVersions:promotionVersions,accountingAccounts:accountingAccounts,
+    accountingPeriods:accountingPeriods,accountingSettings:accountingSettings,
+    journalEntries:journalEntries,journalLines:journalLines,
+    accountingSourceMappings:accountingSourceMappings,accountingEventTemplates:accountingEventTemplates,
+    accountingCashAccounts:accountingCashAccounts,accountingStatementImports:accountingStatementImports,
+    accountingStatementLines:accountingStatementLines,accountingPostingExceptions:accountingPostingExceptions,
+    securityExcluded:['access_codes','sessions','security_rate_limits','member_email_otps','customer_displays']
+  };
 }
 async function calculateStatistics_(orgId,products){return await sbRpc_('mf_financial_summary',{p_organisation_id:orgId});}
 async function calculateDailySummary_(orgId){return await sbRpc_('mf_daily_summary',{p_organisation_id:orgId,p_local_date:localDate_()});}
@@ -1070,6 +1103,25 @@ async function auditInsert_(orgId,memberId,action,details){await sbInsert_('audi
 function sbConfig_(){const p=PropertiesService.getScriptProperties(),url=String(p.getProperty('SUPABASE_URL')||'').trim().replace(/\/+$/,''),key=String(p.getProperty('SUPABASE_SECRET_KEY')||'').trim();if(!url||!key)throw new Error('Supabase is not configured. Add SUPABASE_URL and SUPABASE_SECRET_KEY in Apps Script Project Settings → Script Properties.');if(!/^https:\/\//.test(url))throw new Error('SUPABASE_URL must start with https://.');return {url:url,key:key};}
 async function sbRequest_(method,path,body){const c=sbConfig_(),opt={method:method,headers:{apikey:c.key,...(c.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+c.key}),Prefer:'return=representation'},contentType:'application/json',muteHttpExceptions:true};if(body!==undefined)opt.payload=JSON.stringify(body);const res=await UrlFetchApp.fetch(c.url+'/rest/v1/'+path,opt),status=res.getResponseCode(),txt=res.getContentText();if(status<200||status>=300){let msg=txt;try{const j=JSON.parse(txt);msg=j.message||j.details||j.hint||txt;}catch(e){}throw new Error('Database request failed ('+status+'): '+String(msg).slice(0,350));}return txt?JSON.parse(txt):[];}
 async function sbSelect_(table,query){return await sbRequest_('get',table+'?'+query);}
+async function sbSelectAll_(table,query,pageSize,maxRows,stableKey){
+  pageSize=Math.max(1,Math.min(1000,Number(pageSize)||1000));
+  maxRows=Math.max(pageSize,Number(maxRows)||20000);
+  let base=String(query||'').replace(/&limit=\\d+/g,'').replace(/&offset=\\d+/g,'');
+  const order=/&order=([^&]+)/.exec(base);
+  const key=String(stableKey||'id.asc');
+  if(order)base=base.replace(order[0],order[0]+','+key);
+  else base+='&order='+key;
+  const all=[];
+  for(let offset=0;offset<=maxRows;offset+=pageSize){
+    const limit=Math.min(pageSize,maxRows+1-offset);
+    const page=await sbSelect_(table,base+'&limit='+limit+'&offset='+offset);
+    if(!Array.isArray(page))throw new Error('Could not read a complete '+table+' list for this workspace.');
+    all.push(...page);
+    if(all.length>maxRows)throw new Error(table+' contains more than '+maxRows+' rows. No partial result was returned.');
+    if(page.length<limit)return all;
+  }
+  return all;
+}
 async function sbRpc_(name,args){const c=sbConfig_(),opt={method:'post',headers:{apikey:c.key,...(c.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+c.key}),Prefer:'return=representation'},contentType:'application/json',payload:JSON.stringify(args),muteHttpExceptions:true};const res=await UrlFetchApp.fetch(c.url+'/rest/v1/rpc/'+name,opt),status=res.getResponseCode(),txt=res.getContentText();if(status<200||status>=300)throw new Error('Database operation failed ('+status+'): '+txt.slice(0,350));return txt?JSON.parse(txt):{};}
 async function sbOne_(table,query){const a=await sbSelect_(table,query);return a.length?a[0]:null;}
 async function sbInsert_(table,row){return await sbRequest_('post',table,row);}
