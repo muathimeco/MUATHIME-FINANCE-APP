@@ -8076,7 +8076,7 @@ function renderInventory() {
 
     function handleProductPhotoPick(input){
       const file=input&&input.files&&input.files[0];if(!file)return;
-      if(!/^image\\/(jpeg|png|webp|heic|heif|gif)$/i.test(file.type||"")){notify("Choose a JPG, PNG, WebP or phone photo.",true);input.value="";return;}
+      if(!/^image\/(jpeg|png|webp|heic|heif|gif)$/i.test(file.type||"")){notify("Choose a JPG, PNG, WebP or phone photo.",true);input.value="";return;}
       if(file.size>20*1024*1024){notify("That photo is too large. Choose one under 20 MB.",true);input.value="";return;}
       state.pendingProductPhoto=file;state.removeProductPhoto=false;
       const preview=$("productPhotoPreview");
