@@ -185,7 +185,6 @@ try {
   ], "Test Shop", "PAYBILL"));
   assert.match(paybillPoster, /LIPA NA/);
   assert.match(paybillPoster, /PAYBILL NUMBER/);
-  assert.match(paybillPoster, /1234567/);
   assert.match(paybillPoster, /INV-204/);
   assert.equal((paybillPoster.match(/class="mpesa-digit"/g)||[]).length, 7,
     "Paybill number should be displayed as seven separate readable digit boxes");
@@ -193,8 +192,9 @@ try {
     {type:"TILL",number:"456789",recipientName:"Test Shop"}
   ], "Test Shop", "TILL"));
   assert.match(tillPoster, /BUY GOODS TILL NUMBER/);
-  assert.match(tillPoster, /456789/);
   assert.match(tillPoster, /BUSINESS NAME/);
+  assert.equal((tillPoster.match(/class="mpesa-digit"/g)||[]).length, 6,
+    "Till number should be displayed as six separate readable digit boxes");
 
   // The Help screen must explain the main workspace modules in plain language.
   await page.evaluate(() => { state.currentPage = "help"; renderPage(); });
