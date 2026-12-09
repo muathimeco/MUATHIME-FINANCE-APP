@@ -10,6 +10,12 @@ assert.ok(apiSource.includes("if(existingProduct){") && !apiSource.includes("if(
   "new client-generated product IDs must be allowed to create products");
 assert.ok(apiSource.includes("if(canViewFinance)patch.cost_price=cost;"),
   "non-finance inventory roles must never overwrite a product's real cost with a redacted zero");
+assert.ok(apiSource.includes("p_expected_quantity:expected"),"stock corrections must pass the expected old quantity to the atomic database function");
+assert.ok(!apiSource.includes("Stock correction from product editor"),"product-editor stock corrections must use a database-approved reason");
+assert.ok(apiSource.includes("async function uploadProductImage_") && apiSource.includes("requirePermission_(ctx,'manageInventory')"),"product photo uploads must be authenticated and permission checked server-side");
+assert.ok(apiSource.includes("product-images/") && apiSource.includes("image_path:path"),"product photos must be stored as organisation-scoped objects and linked to the product");
+assert.ok(apiSource.includes("MF_PRODUCT_PHOTO_IP_") && apiSource.includes("isProductImage?2200000"),"product photo uploads must be size-limited and rate-limited before body buffering");
+
 assert.ok(apiSource.includes('GROQ_MODEL=ENV("GROQ_FAST_MODEL","llama-3.1-8b-instant")') &&
   apiSource.includes("},10000,'Groq');") && apiSource.includes("},attachmentData?45000:12000,'Gemini');"),
   "Manu text requests must use a fast default model and bounded provider timeouts");
@@ -254,6 +260,9 @@ try {
   });
   assert.equal(await main.locator("#productCost").count(),0,"non-finance inventory roles must not see unit cost");
   assert.equal(await main.locator("#productQty").isDisabled(),false,"editing a product must allow a deliberate stock quantity correction");
+  assert.equal(await main.locator("#productCameraFile").count(),1,"product editor must offer camera photo capture");
+  assert.equal(await main.locator("#productLibraryFile").count(),1,"product editor must offer file/gallery photo selection");
+  assert.equal(await main.locator(".product-visual-grid").count(),1,"inventory search results must use visual product cards");
   assert.match(await main.locator("#productQtyLabel").innerText(),/corrected physical quantity/i,"the edit screen must explain that stock changes are audited");
 
   assert.equal(await main.locator("thead th").filter({hasText:"Cost"}).count(),0,"non-finance inventory roles must not see the cost column");
@@ -269,6 +278,7 @@ try {
   assert.equal(Object.hasOwn(productEditCall.payload.expected,"cost"),false,"redacted finance fields must not be used for offline conflict checks");
   assert.equal(stockAdjustmentCall.payload.countedQuantity,12000,"the edited stock quantity must be saved through audited stocktake");
   assert.equal(stockAdjustmentCall.payload.expectedQuantity,10000,"stock adjustment must guard against overwriting a newer count");
+  assert.equal(stockAdjustmentCall.payload.reason,"Opening balance / correction","product editor must send a reason accepted by the stocktake database constraint");
   assert.equal(await page.evaluate(() => state.products[0].qty),12000,"the displayed stock must update after a successful audited count");
 
   // A new product gets a client-generated UUID. The server must treat an
