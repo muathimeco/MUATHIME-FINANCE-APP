@@ -1141,8 +1141,8 @@ async function readApiRequestBody_(req,clientIp){
    if(prefix.includes('"apiAction"')&&prefix.includes('"token"'))break;
   }
  }finally{try{await probeReader.cancel();}catch(_){}}
- const isManu=/"action"\\s*:\\s*"api"/.test(prefix)&&/"apiAction"\\s*:\\s*"manuAsk"/.test(prefix);
- const tokenMatch=prefix.match(/"token"\\s*:\\s*"([^"\\\\]{1,200})"/);
+ const isManu=/"action"\s*:\s*"api"/.test(prefix)&&/"apiAction"\s*:\s*"manuAsk"/.test(prefix);
+ const tokenMatch=prefix.match(/"token"\s*:\s*"([^"\\]{1,200})"/);
  if(isManu&&!tokenMatch){try{await bodyStream.cancel();}catch(_){}throw new Error("Large Manu requests must include a valid signed-in session.");}
  if(isManu){
   // Authenticate before buffering an image/PDF payload. Large uploads are
@@ -1152,7 +1152,7 @@ async function readApiRequestBody_(req,clientIp){
   if(Number.isFinite(declared)&&declared>1048576){
    const ip=cleanText_(String(clientIp||"unknown").split(",")[0],100)||"unknown";
    if(!await consumeRateLimit_("MF_MANU_LARGE_UPLOAD_IP_"+hashSecret_(ip).slice(0,32),10,900)){
-    try{await bodyStream.cancel();}catch(_){}
+    try{await bodyStream.cancel();}catch(_){} 
     throw new Error("Too many large Manu uploads from this network. Wait 15 minutes and try again.");
    }
   }
