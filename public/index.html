@@ -4825,6 +4825,10 @@ body[data-mf-theme="light"] #application .nav-button.active span{
 #authentication .device-login-panel h3{margin-bottom:6px!important;color:var(--text,#18212b)!important}
 #authentication .device-login-panel .muted,#authentication .device-login-panel .tiny{color:var(--muted,#667085)!important}
 </style>
+
+<style id="muathime-manu-workspace">
+#application .manu-workspace{display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;align-items:start;max-width:1450px;margin:0 auto}#application .manu-sidebar{position:sticky;top:12px;max-height:75vh;overflow:auto;border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:12px}#application .manu-new-chat{width:100%;min-height:44px;margin-bottom:14px}#application .manu-history-title{font-size:11px;font-weight:800;color:var(--muted);padding:5px 7px;text-transform:uppercase;letter-spacing:.06em}#application .manu-chat-item{display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:9px;background:transparent;color:var(--text);font:inherit;font-size:12px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#application .manu-chat-item.active,#application .manu-chat-item:hover{background:var(--surface-soft)}#application .manu-main{min-width:0}#application .manu-compose{display:block!important}#application .manu-compose-row{display:flex;gap:10px;align-items:flex-end}#application .manu-compose-row textarea{min-width:0;flex:1}#application .manu-compose-row button{min-width:76px!important}#application .manu-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 3px 0}#application .manu-upload{font-size:12px;font-weight:750;color:var(--text);cursor:pointer}#application .manu-upload-hint{font-size:11px;color:var(--muted)}#application .manu-attachment{font-size:12px;padding:6px 9px;border-radius:8px;background:var(--surface-soft);color:var(--text)}#application .manu-attachment button{border:0;background:transparent;color:inherit;font-size:17px;margin-left:6px}#application .manu-messages{max-height:62vh!important}#application .manu-compose textarea{max-height:180px!important}@media(max-width:760px){#application .manu-workspace{grid-template-columns:1fr}#application .manu-sidebar{position:static;max-height:160px;display:flex;flex-direction:column}#application .manu-history{display:flex;overflow-x:auto;gap:5px}#application .manu-chat-item{min-width:145px;width:auto}#application .manu-compose-row{align-items:stretch}#application .manu-compose-row button{width:auto!important}}
+</style>
 </head>
 
 <body>
@@ -4920,6 +4924,9 @@ body[data-mf-theme="light"] #application .nav-button.active span{
   <div id="mfCameraOverlay" class="mf-camera-overlay hidden" role="dialog" aria-modal="true" aria-label="Barcode camera scanner"></div>
 
   <script src="./qrcode.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.9.1/mammoth.browser.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 
   <script>
     "use strict";
@@ -4948,6 +4955,9 @@ body[data-mf-theme="light"] #application .nav-button.active span{
       accountingAccountOpen: false,
       manuMessages: [],
       manuBusy: false,
+      manuChats: [],
+      manuCurrentChatId: "",
+      manuAttachment: null,
       saleItems: [],
       selectedSaleProductId: "",
       saleSubmitting: false,
@@ -8224,48 +8234,71 @@ function renderTutorial(){
       for(const route of routes)if(route.terms.some(term=>q.includes(term)))return route;
       return null;
     }
+    function loadManuChats(){try{const raw=localStorage.getItem("mf_manu_chats_v1");const list=raw?JSON.parse(raw):[];state.manuChats=Array.isArray(list)?list:[];}catch(_){state.manuChats=[];}}
+    function persistManuChat(){
+      try{
+        if(!Array.isArray(state.manuChats))state.manuChats=[];
+        if(!state.manuMessages||!state.manuMessages.length)return;
+        const id=state.manuCurrentChatId||("chat_"+Date.now().toString(36));state.manuCurrentChatId=id;
+        const first=state.manuMessages.find(function(m){return m&&m.role==="user";});
+        const title=String(first&&first.content||"New chat").replace(/\s+/g," ").slice(0,48)||"New chat";
+        const item={id:id,title:title,updatedAt:Date.now(),messages:state.manuMessages.slice()};
+        const at=state.manuChats.findIndex(function(c){return c.id===id;});if(at>=0)state.manuChats[at]=item;else state.manuChats.unshift(item);
+        state.manuChats=state.manuChats.slice(0,100);localStorage.setItem("mf_manu_chats_v1",JSON.stringify(state.manuChats));
+      }catch(e){console.warn("Manu chat history could not be saved",e);}
+    }
+    function startManuChat(){persistManuChat();state.manuMessages=[];state.manuCurrentChatId="";state.manuAttachment=null;renderPage();}
+    function openManuChat(id){const c=(state.manuChats||[]).find(function(x){return x.id===id;});if(!c)return;persistManuChat();state.manuCurrentChatId=c.id;state.manuMessages=Array.isArray(c.messages)?c.messages.slice():[];state.manuAttachment=null;renderPage();}
     function renderManu() {
-      const messages=state.manuMessages||[];
+      if(!Array.isArray(state.manuChats)||!state.manuChats.length)loadManuChats();
+      const messages=Array.isArray(state.manuMessages)?state.manuMessages:[];
+      const chats=Array.isArray(state.manuChats)?state.manuChats:[];
+      const chatList=chats.slice().sort(function(a,b){return (b.updatedAt||0)-(a.updatedAt||0);}).map(function(c){return '<button class="manu-chat-item '+(c.id===state.manuCurrentChatId?'active':'')+'" type="button" onclick="openManuChat(\''+escapeHtml(c.id)+'\')"><span>'+escapeHtml(c.title||"New chat")+'</span></button>';}).join("");
       const transcript=messages.length?messages.map(function(m){
         return '<div class="manu-message '+(m.role==="user"?"user":"assistant")+'">'+renderManuText(m.content)+(m.actionPage?'<button class="btn secondary manu-go" type="button" onclick="navigate(&quot;'+m.actionPage+'&quot;)">Open '+escapeHtml(m.actionLabel||"section")+' →</button>':'')+(m.provider?'<div class="manu-meta">Answered by Manu</div>':'')+'</div>';
-      }).join(""):'<div class="manu-empty"><strong>Ask Manu anything.</strong>Ask where to find a feature and Manu will show you the right screen, or ask a business question for a clear explanation.</div>';
-      return '<div class="manu-shell">'+heading("Manu AI","Your simple assistant for questions, explanations and ideas.")+
-        '<div class="manu-hero"><div class="manu-mark">✦</div><div><h2>Meet Manu</h2><p>Ask in your own words. Manu explains things clearly, step by step.</p></div></div>'+
-        '<div class="manu-prompts"><button class="manu-prompt" type="button" onclick="useManuPrompt(\'Explain my profit and loss report\')">Explain a profit &amp; loss report</button><button class="manu-prompt" type="button" onclick="useManuPrompt(\'How can I manage stock better?\')">Manage stock better</button><button class="manu-prompt" type="button" onclick="useManuPrompt(\'Explain this in simple steps: \')">Explain something simply</button></div>'+
+      }).join(""):'<div class="manu-empty"><strong>How can I help?</strong>Ask a question, upload a photo or document, or ask Manu to guide you around Muathime.</div>';
+      const attached=state.manuAttachment?'<div class="manu-attachment" id="manuAttachmentLabel">'+escapeHtml(state.manuAttachment.name)+' <button type="button" onclick="removeManuAttachment()" aria-label="Remove attachment">×</button></div>':'';
+      return '<div class="manu-workspace"><aside class="manu-sidebar"><button class="btn manu-new-chat" type="button" onclick="startManuChat()">+ New chat</button><div class="manu-history-title">Recent chats</div><div class="manu-history">'+chatList+'</div></aside><div class="manu-main"><div class="manu-shell">'+heading("Manu AI","Your assistant for questions, documents and everyday work.")+
+        '<div class="manu-hero"><div class="manu-mark">✦</div><div><h2>Meet Manu</h2><p>Ask in your own words. Upload a file for Manu to read and explain.</p></div></div>'+
         '<section class="manu-chat" aria-label="Manu AI conversation"><div id="manuMessages" class="manu-messages" aria-live="polite">'+transcript+'</div>'+
-        '<form class="manu-compose" onsubmit="sendManuMessage(event)"><textarea id="manuQuestion" maxlength="4000" placeholder="Type your question here…" aria-label="Ask Manu a question"></textarea><button class="btn" id="manuSend" type="submit" '+(state.manuBusy?'disabled':'')+'>'+(state.manuBusy?'Thinking…':'Ask Manu')+'</button></form></section>'+
-        '<div class="panel" style="margin-top:14px"><div class="tiny">MANU AI · GEMINI + GROQ</div><p class="tiny">Manu can explain and suggest. It does not make changes to your business records or replace a qualified professional for important decisions.</p><button class="btn secondary" type="button" onclick="clearManuChat()">New conversation</button></div></div>';
+        '<form class="manu-compose" onsubmit="sendManuMessage(event)"><div class="manu-compose-row"><textarea id="manuQuestion" placeholder="Message Manu…" aria-label="Message Manu" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();sendManuMessage(event)}"></textarea><button class="btn" id="manuSend" type="submit" '+(state.manuBusy?'disabled':'')+' >'+(state.manuBusy?'Thinking…':'Send')+'</button></div><div class="manu-tools"><label class="manu-upload" for="manuFileInput">＋ Upload photo or document</label><input id="manuFileInput" type="file" accept="image/*,.pdf,.txt,.md,.csv,.json,.docx,.xlsx,.xls,.pptx" onchange="handleManuAttachment(this)" hidden>'+attached+'<span class="manu-upload-hint">Enter to send · Shift + Enter for a new line</span></div></form></section></div></div></div>';
     }
     function useManuPrompt(value){const input=$("manuQuestion");if(input){input.value=value;input.focus();}}
-    function clearManuChat(){state.manuMessages=[];state.manuBusy=false;renderPage();}
+    function removeManuAttachment(){state.manuAttachment=null;renderPage();}
+    async function handleManuAttachment(control){
+      const file=control&&control.files&&control.files[0];if(!file)return;
+      if(file.size>15*1024*1024){notify("This file is over the 15 MB upload limit. Please choose a smaller file.",true);control.value="";return;}
+      try{
+        const name=file.name||"Uploaded file",type=(file.type||"").toLowerCase(),ext=name.split(".").pop().toLowerCase();
+        const attachment={name:name,mimeType:type||"application/octet-stream",data:"",text:""};
+        if(type.startsWith("image/")||type==="application/pdf"||ext==="pdf"){
+          const dataUrl=await new Promise(function(resolve,reject){const reader=new FileReader();reader.onload=function(){resolve(String(reader.result||""));};reader.onerror=reject;reader.readAsDataURL(file);});
+          attachment.data=String(dataUrl).split(",")[1]||"";attachment.mimeType=type||"application/pdf";
+        }else if(ext==="docx"&&window.mammoth){const result=await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});attachment.text=result.value||"";attachment.mimeType="text/plain";}
+        else if((ext==="xlsx"||ext==="xls"||ext==="csv")&&window.XLSX){const wb=window.XLSX.read(await file.arrayBuffer(),{type:"array"});attachment.text=wb.SheetNames.map(function(n){return "SHEET: "+n+"\n"+window.XLSX.utils.sheet_to_csv(wb.Sheets[n]);}).join("\n\n");attachment.mimeType="text/plain";}
+        else if(ext==="pptx"&&window.JSZip){const zip=await window.JSZip.loadAsync(await file.arrayBuffer());const slides=Object.keys(zip.files).filter(function(n){return /^ppt\/slides\/slide\d+\.xml$/.test(n);}).sort();attachment.text=(await Promise.all(slides.map(function(n){return zip.files[n].async("string");}))).map(function(x){return x.replace(/<a:br\s*\/>/g,"\n").replace(/<\/a:p>/g,"\n").replace(/<[^>]+>/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">");}).join("\n");attachment.mimeType="text/plain";}
+        else if(type.startsWith("text/")||["txt","md","csv","json","xml","html"].includes(ext)){attachment.text=await file.text();attachment.mimeType="text/plain";}
+        else throw new Error("This file format is not supported yet. Upload a photo, PDF, Word document, Excel sheet, PowerPoint, CSV or text file.");
+        if(!attachment.data&&!attachment.text.trim())throw new Error("No readable content was found in this file.");
+        state.manuAttachment=attachment;renderPage();notify("File attached. Add a question or press Send.");
+      }catch(e){notify(e.message||"Could not read that file.",true);}finally{if(control)control.value="";}
+    }
+    function clearManuChat(){startManuChat();}
     async function sendManuMessage(event){
       if(event)event.preventDefault();
       const input=$("manuQuestion");if(!input||state.manuBusy)return;
-      const question=input.value.trim();if(!question){notify("Type a question for Manu first.",true);return;}
-      const history=(state.manuMessages||[]).slice(-8).map(function(m){return {role:m.role,content:m.content};});
-      state.manuMessages.push({role:"user",content:question});
+      const question=input.value.trim()||(state.manuAttachment?"Please analyse this file and explain its important contents.":"");if(!question){notify("Write a message or attach a file first.",true);return;}
+      const history=(state.manuMessages||[]).map(function(m){return {role:m.role,content:m.content};});
+      state.manuMessages.push({role:"user",content:question+(state.manuAttachment?" [Attached: "+state.manuAttachment.name+"]":"")});
       const destination=findManuDestination(question);
-      if(destination){
-        const accessible=!!document.querySelector('#navigation .nav-button[data-page="'+destination.page+'"]');
-        if(accessible){
-          state.manuMessages.push({role:"assistant",content:"You can do that in "+destination.label+". Choose the button below and I’ll take you there.",actionPage:destination.page,actionLabel:destination.label,provider:"App guide"});
-        }else{
-          state.manuMessages.push({role:"assistant",content:"That section is not available to your current staff account. Ask the business owner to check your access permissions.",provider:"App guide"});
-        }
-        renderPage();
-        return;
-      }
-      state.manuBusy=true;renderPage();
+      if(destination&&!state.manuAttachment){const accessible=!!document.querySelector('#navigation .nav-button[data-page="'+destination.page+'"]');state.manuMessages.push({role:"assistant",content:accessible?"You can do that in "+destination.label+". Use the button below to open it.":"That section is not available to your current staff account.",actionPage:accessible?destination.page:"",actionLabel:destination.label,provider:"App guide"});persistManuChat();renderPage();return;}
+      state.manuBusy=true;const attachment=state.manuAttachment;state.manuAttachment=null;renderPage();
       try{
-        const appGuide="Muathime navigation: Home shows the business overview; Sell records a checkout; Stock manages products and inventory; Expenses records business spending; Sales shows sales activity and receipts; Staff manages team members; Accounts contains accounting reports and ledgers; Reports contains audit and activity reports. If the user asks where to find something, explain the relevant section and its navigation label. Do not claim to open screens unless a navigation action is provided.";
-        const result=await callServer("manuAsk",{question:question+"\\n\\nApp navigation reference: "+appGuide,history:history});
-        state.manuMessages.push({role:"assistant",content:result.answer||"I couldn't prepare an answer. Please try again.",provider:result.provider||"Manu AI"});
-      }catch(error){
-        state.manuMessages.push({role:"assistant",content:error.message||"Manu is temporarily unavailable. Please try again."});
-      }finally{
-        state.manuBusy=false;renderPage();
-        const box=$("manuMessages");if(box)box.scrollTop=box.scrollHeight;
-      }
+        const appGuide="Muathime navigation: Home shows the business overview; Sell records a checkout; Stock manages products and inventory; Expenses records spending; Sales shows activity and receipts; Staff manages team; Accounts contains ledgers and reports; Reports contains audit and activity reports. If asked where to find something, explain the relevant section and navigation label.";
+        const result=await callServer("manuAsk",{question:question+"\n\nApp navigation reference: "+appGuide,history:history,attachment:attachment});
+        state.manuMessages.push({role:"assistant",content:result.answer||"I could not prepare an answer. Please try again.",provider:"Manu"});
+      }catch(error){state.manuMessages.push({role:"assistant",content:error.message||"Manu is temporarily unavailable. Please try again."});}
+      finally{state.manuBusy=false;persistManuChat();renderPage();const box=$("manuMessages");if(box)box.scrollTop=box.scrollHeight;}
     }
 
     function renderAccounting() {
