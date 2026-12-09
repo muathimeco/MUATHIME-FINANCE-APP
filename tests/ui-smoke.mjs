@@ -468,7 +468,7 @@ try {
     "customer name must be retained in the sale draft");
   await page.evaluate(() => {
     state.saleItems=[{id:"p1",name:"Test Sugar",qty:1,price:100,originalPrice:100,discountAmount:0}];
-    const box=document.createElement("div");box.id="localCustomerDisplay";document.body.appendChild(box);
+    const box=document.createElement("div");box.id="localCustomerDisplay";document.getElementById("application").appendChild(box);
     syncCustomerDisplay();
   });
   await main.locator("#toggleSalePaymentDetails").click();
