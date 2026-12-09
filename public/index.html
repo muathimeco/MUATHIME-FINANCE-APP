@@ -8555,7 +8555,7 @@ function renderTutorial(){
       return heading("Audit & financial review", "Management view of posted transactions.") +
         `<div class="panel"><div class="panel-head"><div><h3>Daily cash closing</h3><p class="tiny">Review today's recorded totals and reconcile your shift cash.</p></div><button class="btn secondary" onclick="loadDailyClose()">Refresh</button></div>
           <div id="dailyCloseBox">${renderDailyCloseBox()}</div></div>` +
-        `<div class="panel"><div class="panel-head"><div><h3>Workspace records</h3><p class="tiny muted">Create a portable JSON backup of your organisation's operational records.</p></div>${state.user.role === "CEO" ? `<button class="btn" onclick="downloadWorkspaceBackup()">Download backup</button>` : ""}</div></div>` +
+        `<div class="panel"><div class="panel-head"><div><h3>Workspace records & backups</h3><p class="tiny muted">Keep a downloadable copy and a private cloud copy of your business records.</p></div>${state.user.role === "CEO" ? `<div class="header-actions"><button class="btn secondary" onclick="downloadWorkspaceBackup()">Download JSON</button><button class="btn" onclick="createCloudBackup()">Back up to cloud</button></div>` : ""}</div><div id="cloudBackupList" class="tiny muted" style="margin-top:12px">${state.user.role === "CEO" ? `<button class="btn secondary" onclick="loadCloudBackups()">View cloud backups</button>` : "Cloud backups are managed by the business owner."}</div></div>` +
         `<div class="panel">
           <h3>Money movement</h3>
           ${transactions.length ? `<div class="table-wrap"><table>
@@ -8833,6 +8833,46 @@ async function receivePurchaseOrderUi(id){
       } finally {
         if (objectUrl) URL.revokeObjectURL(objectUrl);
       }
+    }
+
+    async function createCloudBackup() {
+      if (!state.token || !state.user || state.user.role !== "CEO") { notify("Only the CEO can create a cloud backup.", true); return; }
+      try {
+        if (!navigator.onLine) throw new Error("Connect to the internet before creating a cloud backup.");
+        notify("Creating a complete private cloud backup. Please keep this page open…");
+        const result = await callServer("createCloudBackup");
+        if (!result || result.success !== true || !result.backupId || !result.checksumSha256) throw new Error("The server did not confirm a complete cloud backup.");
+        notify("Cloud backup saved and verified. " + Math.round((result.fileSizeBytes || 0) / 1024) + " KB.");
+        await loadCloudBackups();
+      } catch (error) { notify(error && error.message ? error.message : "Cloud backup failed.", true); }
+    }
+
+    async function loadCloudBackups() {
+      const box = $("cloudBackupList");
+      if (!box) return;
+      try {
+        const rows = await callServer("listCloudBackups");
+        if (!Array.isArray(rows)) throw new Error("The server returned an invalid backup list.");
+        if (!rows.length) { box.innerHTML = '<p class="tiny muted">No cloud backups yet. Create your first backup above.</p>'; return; }
+        box.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Created</th><th>Size</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+          rows.map(function (row) {
+            return '<tr><td>' + escapeHtml(new Date(row.created_at).toLocaleString()) + '</td><td>' + Math.max(1, Math.round(Number(row.file_size_bytes || 0) / 1024)) + ' KB</td><td>' + escapeHtml(row.status || "Unknown") + '</td><td><button class="btn secondary" onclick="downloadCloudBackup(\'' + escapeHtml(row.id) + '\')">Download</button></td></tr>';
+          }).join("") + '</tbody></table></div>';
+      } catch (error) { box.textContent = error && error.message ? error.message : "Could not load cloud backups."; }
+    }
+
+    async function downloadCloudBackup(backupId) {
+      try {
+        if (!navigator.onLine) throw new Error("Connect to the internet to download a cloud backup.");
+        const result = await callServer("getCloudBackupUrl", { backupId: backupId });
+        if (!result || !result.success || !result.url) throw new Error("A secure download link could not be created.");
+        const link = document.createElement("a");
+        link.href = result.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        document.body.appendChild(link); link.click(); link.remove();
+        notify("Secure backup download opened. The link expires in 10 minutes.");
+      } catch (error) { notify(error && error.message ? error.message : "Backup download failed.", true); }
     }
 
     function getStockAlerts() {
