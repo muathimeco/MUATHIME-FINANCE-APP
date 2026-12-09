@@ -7766,6 +7766,7 @@ body[data-mf-theme="light"] #application .nav-button.active span{
 function renderInventory() {
       const products = Array.isArray(state.products) ? state.products : [];
       const history = Array.isArray(state.stocktakeHistory) ? state.stocktakeHistory : [];
+      const finance = Boolean(state.permissions && state.permissions.viewFinance);
       const productOptions = products.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} · ${Number(p.qty||0).toLocaleString()} ${escapeHtml(p.unit||"pcs")} on record</option>`).join("");
       const stocktakeHistory = history.length ? `<div class="table-wrap"><table><thead><tr><th>When</th><th>Product</th><th>Change</th><th>New stock</th><th>Recorded by</th><th>Reason</th></tr></thead><tbody>${history.map(m => {const change=Number(m.quantityChange||0);return `<tr><td>${escapeHtml(m.at?new Date(m.at).toLocaleString():"—")}</td><td>${escapeHtml(m.productName||"Product")}</td><td class="${change<0?"low-stock":""}">${change>0?"+":""}${change.toLocaleString(undefined,{maximumFractionDigits:3})}</td><td>${Number(m.quantityAfter||0).toLocaleString(undefined,{maximumFractionDigits:3})}</td><td>${escapeHtml(m.actorName||"Team member")}</td><td>${escapeHtml(m.notes||"—")}</td></tr>`;}).join("")}</tbody></table></div>` : '<div class="empty">No stock counts recorded yet. Your first physical count will appear here.</div>';
       return heading("Inventory", "Manage products, receive stock and keep physical counts accurate.") +
@@ -7777,7 +7778,7 @@ function renderInventory() {
             <div><label>Opening stock <span class="optional-label">OPTIONAL</span></label><input id="productQty" type="number" min="0" step="0.001" placeholder="Leave blank if not counted yet"></div>
             <div><label>Unit</label><input id="productUnit" list="productUnitOptions" maxlength="20" value="pcs" placeholder="pcs, kg, litre, metre"><datalist id="productUnitOptions"><option value="pcs"><option value="kg"><option value="g"><option value="litre"><option value="ml"><option value="metre"><option value="cm"><option value="pack"><option value="box"><option value="crate"><option value="dozen"><option value="bag"><option value="bottle"><option value="pair"><option value="service"></datalist></div>
             <div><label>Low-stock alert at</label><input id="productReorder" type="number" min="0" step="0.001" value="5"></div>
-            <div><label>Unit cost</label><input id="productCost" type="number" min="0" step=".01" value="0"></div>
+            ${finance ? `<div><label>Unit cost</label><input id="productCost" type="number" min="0" step=".01" value="0"></div>` : ""}
             <div><label>Selling price</label><input id="productPrice" type="number" min="0" step=".01" value="0"></div>
             <div><label>Wholesale price (optional)</label><input id="productWholesale" type="number" min="0" step=".01" value="0"></div>
             <div><label>Batch / lot number (optional)</label><input id="productBatch" maxlength="80" placeholder="e.g. LOT-2026-04"></div>
@@ -7790,7 +7791,7 @@ function renderInventory() {
           <input id="inventorySearch" placeholder="Search products or SKU…" oninput="filterInventory()">
           <div class="tiny" id="inventoryCount">${products.length.toLocaleString()} products · showing up to 100 at a time</div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Product</th><th>SKU / Barcode</th><th>Stock</th><th>Alert at</th><th>Cost</th><th>Price</th><th>Edit</th></tr></thead>
+            <thead><tr><th>Product</th><th>SKU / Barcode</th><th>Stock</th><th>Alert at</th>${finance ? "<th>Cost</th>" : ""}<th>Price</th><th>Edit</th></tr></thead>
             <tbody id="inventoryRows">${inventoryRows()}</tbody>
           </table></div>
         </div>
@@ -7856,7 +7857,7 @@ function renderInventory() {
       return filtered.slice(0, 100).map(function (product) {
               return `<tr><td>${escapeHtml(product.name)}</td><td>${escapeHtml(product.sku)}</td>
                 <td class="${product.qty <= product.reorderAt ? "low-stock" : ""}">${product.qty} ${escapeHtml(product.unit||"unit")}</td>
-                <td>${product.reorderAt} ${escapeHtml(product.unit||"unit")}</td><td>${formatMoney(product.cost)}</td>
+                <td>${product.reorderAt} ${escapeHtml(product.unit||"unit")}</td>${state.permissions.viewFinance ? `<td>${formatMoney(product.cost)}</td>` : ""}
                 <td>${formatMoney(product.price)}</td>
                 <td><button class="btn secondary" onclick="editProduct('${product.id}\')">Edit</button></td></tr>`;
             }).join("") + (filtered.length > 100 ? `<tr><td colspan="7" class="tiny">Showing 100 of ${filtered.length}. Search to narrow the list.</td></tr>` : "");
@@ -7881,7 +7882,7 @@ function renderInventory() {
       $("productQty").value = product.qty;
       if($("productUnit"))$("productUnit").value=product.unit||"unit";
       $("productReorder").value = product.reorderAt;
-      $("productCost").value = product.cost;
+      if($("productCost")) $("productCost").value = product.cost;
       $("productPrice").value = product.price;
       if ($("productWholesale")) $("productWholesale").value = product.wholesalePrice || 0;
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -7897,7 +7898,7 @@ function renderInventory() {
         qty: $("productQty").value.trim(),
         unit: $("productUnit")?$("productUnit").value.trim():"pcs",
         reorderAt: $("productReorder").value,
-        cost: $("productCost").value,
+        cost: $("productCost") ? $("productCost").value : 0,
         price: $("productPrice").value,
         wholesalePrice: $("productWholesale").value,
         batchNumber: $("productBatch") ? $("productBatch").value : "",
@@ -7914,19 +7915,21 @@ function renderInventory() {
       const button=$("saveProductButton");
       if(button){button.disabled=true;button.textContent="Saving item…";}
       try {
+        const existing=state.products.find(p=>p.id===payload.id);
+        const details=existing?{id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs"),expected:{name:existing.name,sku:existing.sku||"",reorderAt:Number(existing.reorderAt||0),...(state.permissions.viewFinance?{cost:Number(existing.cost||0)}:{}),price:Number(existing.price||0),wholesalePrice:Number(existing.wholesalePrice||0),unit:existing.unit||"unit"}}:null;
         if(state.offlineMode||!navigator.onLine){
-          const existing=state.products.find(p=>p.id===payload.id);
           if(existing){
-            const details={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs"),expected:{name:existing.name,sku:existing.sku||"",reorderAt:Number(existing.reorderAt||0),cost:Number(existing.cost||0),price:Number(existing.price||0),wholesalePrice:Number(existing.wholesalePrice||0),unit:existing.unit||"unit"}};
             await queueOfflineAction("updateProductDetails",details,"PRODUCT-DETAILS-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2)));
-            Object.assign(existing,details);
+            const {expected,...localDetails}=details;Object.assign(existing,localDetails);
             saveOfflineSnapshot();notify("Product details saved locally. Stock quantity was preserved and the change is pending sync.",true);renderPage();refreshStockBadge();return;
           }
           await queueOfflineAction("saveProduct",payload);
-          const local={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),qty:Number(payload.qty||0),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs")};
+          const local={id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),qty:Number(payload.qty||0),reorderAt:Number(payload.reorderAt||0),cost:Number(state.permissions.viewFinance?payload.cost||0:0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs")};
           state.products.push(local);saveOfflineSnapshot();notify("New product saved locally. It will synchronize when internet returns.",true);renderPage();refreshStockBadge();return;
         }
-        const result = await callServer("saveProduct", payload);
+        const result = existing
+          ? await callServer("updateProductDetails", details)
+          : await callServer("saveProduct", payload);
         state.products = result.products;
         try { state.batches = await callServer("batches"); } catch (_) {}
         notify("Inventory updated.");
