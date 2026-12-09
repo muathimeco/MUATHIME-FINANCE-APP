@@ -1069,7 +1069,7 @@ async function exportBackup_(ctx){
   const accountingPostingExceptions=await readRows_('accounting_posting_exceptions','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
   await auditInsert_(ctx.orgId,ctx.memberId,'WORKSPACE_BACKUP_EXPORTED',{createdAt:nowIso_(),backupVersion:5});
   return {
-    success:true,backupVersion:5,exportedAt:nowIso_(),organisation:org,
+    success:true,backupType:'WORKSPACE_DATA_EXPORT',backupVersion:5,restoreStatus:'NOT_IMPLEMENTED',notice:'This export contains business and accounting records but is not a verified restore. Access credentials, live sessions and one-time recovery codes are intentionally excluded. Keep the live workspace and test any restoration separately.',exportedAt:nowIso_(),organisation:org,
     products:products,customers:customers,sales:sales,saleItems:saleItems,
     transactions:transactions,expenses:expenses,credits:credits,repayments:repayments,
     creditSaleDetails:creditSaleDetails,members:members,shifts:shifts,auditLogs:auditLogs,
