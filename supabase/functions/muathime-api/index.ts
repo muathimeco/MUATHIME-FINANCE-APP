@@ -649,7 +649,7 @@ async function stocktakeHistory_(ctx){
 }
 function productImageUrl_(path){
   const safe=String(path||'').split('/').map(encodeURIComponent).join('/');
-  return safe?String(APP_URL||'').replace(/\\/+$/,'')+'/storage/v1/object/public/product-images/'+safe:'';
+  return safe?String(APP_URL||'').replace(/\/+$/,'')+'/storage/v1/object/public/product-images/'+safe:'';
 }
 async function uploadProductImage_(ctx,d){
   requirePermission_(ctx,'manageInventory');
@@ -670,7 +670,7 @@ async function uploadProductImage_(ctx,d){
   if(!Array.isArray(saved)||!saved.length){await fetch(cfg.url+'/storage/v1/object/product-images/'+path,{method:'DELETE',headers:{apikey:cfg.key,...(cfg.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+cfg.key})}}).catch(()=>{});throw new Error('Photo uploaded but could not be linked to the product. Please retry.');}
   if(product.image_path){
     const oldPath=String(product.image_path).split('/').map(encodeURIComponent).join('/');
-    await fetch(cfg.url+'/storage/v1/object/product-images/'+oldPath,{method:'DELETE',headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key}}).catch(()=>{});
+    await fetch(cfg.url+'/storage/v1/object/product-images/'+oldPath,{method:'DELETE',headers:{apikey:cfg.key,...(cfg.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+cfg.key})}}).catch(()=>{});
   }
   await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_IMAGE_UPDATED',{productId:productId});
   const products=(await sbSelectAll_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc',1000,20000)).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
@@ -680,7 +680,7 @@ async function deleteProductImage_(ctx,d){
   requirePermission_(ctx,'manageInventory');
   const productId=uuidText_(d.productId,'product'),product=await sbOne_('products','select=id,image_path&organisation_id=eq.'+enc_(ctx.orgId)+'&id=eq.'+enc_(productId)+'&status=eq.ACTIVE');
   if(!product)throw new Error('Product not found in this organisation.');
-  if(product.image_path){const cfg=sbConfig_();await fetch(cfg.url+'/storage/v1/object/product-images/'+String(product.image_path).split('/').map(encodeURIComponent).join('/'),{method:'DELETE',headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key}}).catch(()=>{});await sbPatch_('products','id=eq.'+enc_(productId)+'&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.ACTIVE',{image_path:null,updated_by:ctx.memberId,updated_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_IMAGE_REMOVED',{productId:productId});}
+  if(product.image_path){const cfg=sbConfig_();await fetch(cfg.url+'/storage/v1/object/product-images/'+String(product.image_path).split('/').map(encodeURIComponent).join('/'),{method:'DELETE',headers:{apikey:cfg.key,...(cfg.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+cfg.key})}}).catch(()=>{});await sbPatch_('products','id=eq.'+enc_(productId)+'&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.ACTIVE',{image_path:null,updated_by:ctx.memberId,updated_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_IMAGE_REMOVED',{productId:productId});}
   const products=(await sbSelectAll_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc',1000,20000)).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
   return {success:true,products:products};
 }
