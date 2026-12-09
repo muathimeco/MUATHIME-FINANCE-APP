@@ -10,6 +10,10 @@ assert.ok(apiSource.includes("if(existingProduct){") && !apiSource.includes("if(
   "new client-generated product IDs must be allowed to create products");
 assert.ok(apiSource.includes("if(canViewFinance)patch.cost_price=cost;"),
   "non-finance inventory roles must never overwrite a product's real cost with a redacted zero");
+assert.ok(apiSource.includes("return await readJsonBody_(req,isManu?22000000:1048576,bodyStream)") &&
+  apiSource.includes("await requireSession_(tokenMatch[1])"),
+  "large Manu uploads must use the larger body limit only after early session validation");
+
 assert.ok(apiSource.includes("&member_id=eq.'+ctx.memberId+'&id=eq.'+enc_(id)") ,
   "customer display updates must be scoped to the cashier who owns the display");
 assert.ok(checkoutMigration.includes("Bank Transfer") && checkoutMigration.includes("organisation_payment_settings") &&
@@ -147,6 +151,32 @@ try {
   assert.equal(Object.hasOwn(productEditCall.payload,"qty"),false,"product detail edits must not send stock quantity");
   assert.equal(Object.hasOwn(productEditCall.payload.expected,"cost"),false,"redacted finance fields must not be used for offline conflict checks");
   assert.equal(await page.evaluate(() => state.products[0].qty),10000,"editing product details must not change stock");
+
+  // A new product gets a client-generated UUID. The server must treat an
+  // unknown UUID as a new product, not reject it as a missing existing row.
+  await page.evaluate(() => {
+    state.products=[];
+    window.__productSaveCalls=[];
+    window.callServer=async function(action,payload) {
+      window.__productSaveCalls.push({action:action,payload:payload||{}});
+      if(action==="saveProduct") return {success:true,products:[{id:payload.id,name:payload.name,sku:payload.sku,qty:Number(payload.qty||0),price:Number(payload.price),cost:0,reorderAt:Number(payload.reorderAt||0)}]};
+      if(action==="batches") return [];
+      throw new Error("Unexpected new-product test action: "+action);
+    };
+    renderPage();
+  });
+  await main.locator("#productName").fill("New Regression Item");
+  await main.locator("#productSku").fill("NEW-ITEM-900");
+  await main.locator("#productQty").fill("9000");
+  await main.locator("#productPrice").fill("15");
+  await main.locator("#saveProductButton").click();
+  await page.waitForFunction(() => (window.__productSaveCalls||[]).length >= 2);
+  const newProductCall=await page.evaluate(()=>window.__productSaveCalls[0]);
+  assert.equal(newProductCall.action,"saveProduct","new products must use the create endpoint");
+  assert.ok(newProductCall.payload.id,"new products must carry their client-generated ID");
+  assert.equal(newProductCall.payload.qty,"9000","new product opening stock must be retained");
+  assert.equal(await page.evaluate(()=>state.products[0]?.sku),"NEW-ITEM-900","new product barcode must be retained");
+
   await page.evaluate(() => {
     state.permissions = window.__savedPermissions;
     state.offlineMode = true;
