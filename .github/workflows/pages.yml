@@ -91,10 +91,19 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
 
+      - name: Prepare root and legacy app paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site/public
+          cp -a public/. _site/
+          cp -a public/. _site/public/
+
       - name: Upload the production app
         uses: actions/upload-pages-artifact@v5
         with:
-          path: public
+          path: _site
 
   deploy:
     environment:
