@@ -1249,6 +1249,12 @@ async function readApiRequestBody_(req,clientIp){
  const isProductImage=/"action"\s*:\s*"api"/.test(prefix)&&/"apiAction"\s*:\s*"uploadProductImage"/.test(prefix);
  const tokenMatch=prefix.match(/"token"\s*:\s*"([^"\\]{1,200})"/);
  if(isManu&&!tokenMatch){try{await bodyStream.cancel();}catch(_){}throw new Error("Large Manu requests must include a valid signed-in session.");}
+ if(isProductImage&&!tokenMatch){try{await bodyStream.cancel();}catch(_){}throw new Error("Product photo uploads require a signed-in session.");}
+ if(isProductImage){
+  await requireSession_(tokenMatch[1]);
+  const ip=cleanText_(String(clientIp||"unknown").split(",")[0],100)||"unknown";
+  if(!await consumeRateLimit_("MF_PRODUCT_PHOTO_IP_"+hashSecret_(ip).slice(0,32),30,900)){try{await bodyStream.cancel();}catch(_){}throw new Error("Too many product photo uploads. Wait 15 minutes and try again.");}
+ }
  if(isManu){
   // Authenticate before buffering an image/PDF payload. Large uploads are
   // separately rate-limited by network to protect the public Edge endpoint.
