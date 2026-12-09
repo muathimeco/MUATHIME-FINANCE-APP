@@ -28,8 +28,9 @@ assert.ok(checkoutMigration.includes("Bank Transfer") && checkoutMigration.inclu
   checkoutMigration.includes("REVOKE ALL PRIVILEGES ON TABLE public.accounting_posting_exceptions"),
   "checkout method validation and private table grants must remain hardened");
 assert.ok(sourceHtml.includes('id="saleQuantity" type="number" min="0.001" max="1000000"') &&
-  sourceHtml.includes("quantity > 1000000"),
-  "the sales quantity control must match the server's one-million-unit transaction limit");
+  sourceHtml.includes("quantity > 1000000") &&
+  sourceHtml.includes("Math.abs(quantity - Math.round(quantity * 1000) / 1000) > 1e-9"),
+  "checkout must enforce the server's one-million-unit limit and maximum three-decimal precision");
 assert.ok(apiSource.includes("qty:quantityNumber_(x.qty,'Quantity',0.001,1000000)"),
   "customer display must support fractional stock units");
 assert.ok(apiSource.includes("const sales=await readRows_('sales'") &&
