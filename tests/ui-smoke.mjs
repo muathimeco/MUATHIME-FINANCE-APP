@@ -466,6 +466,16 @@ try {
   await main.locator("#saleCustomerName").fill("Jane Customer");
   assert.equal(await page.evaluate(()=>state.saleCustomerNameDraft),"Jane Customer",
     "customer name must be retained in the sale draft");
+
+  await page.evaluate(() => {
+    state.products=[{id:"bulk-product",name:"Bulk stock",sku:"BULK-1",qty:10000,price:1,cost:0,unit:"pcs"}];
+    state.saleItems=[];state.selectedSaleProductId="bulk-product";
+    document.getElementById("saleQuantity").value="9000";
+    addSaleItem();
+  });
+  assert.equal(await page.evaluate(()=>state.saleItems[0]?.qty),9000,
+    "a valid 9,000 quantity must be accepted when stock is 10,000");
+
   await page.evaluate(() => {
     state.saleItems=[{id:"p1",name:"Test Sugar",qty:1,price:100,originalPrice:100,discountAmount:0}];
     const box=document.createElement("div");box.id="localCustomerDisplay";document.getElementById("application").appendChild(box);
