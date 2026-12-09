@@ -6799,7 +6799,7 @@ body[data-mf-theme="light"] #application .nav-button.active span{
         const files={
           "README.txt":readme,
           "Organisation/organisation.json":JSON.stringify(result.organisation||{},null,2),
-          "Exports/"+exportName:JSON.stringify(result,null,2),
+          ["Exports/"+exportName]:JSON.stringify(result,null,2),
           "Documents/README.txt":"Place business documents here. This folder is a local copy only; it does not automatically upload or sync.",
           "Offline Data/README.txt":"Offline cache and pending actions are held by Muathime in this browser. They are not included in this export. Synchronise pending actions before relying on the cloud workspace.",
           "Updates/README.txt":"Muathime web app updates are delivered through the hosted application. This folder does not contain installers."
