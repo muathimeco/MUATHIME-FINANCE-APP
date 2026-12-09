@@ -4,6 +4,21 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 const sourceHtml = fs.readFileSync("public/index.html", "utf8");
+const apiSource = fs.readFileSync("supabase/functions/muathime-api/index.ts", "utf8");
+const checkoutMigration = fs.readFileSync("supabase/migrations/20261209103948_harden_checkout_payment_methods_and_private_table_grants.sql", "utf8");
+assert.ok(apiSource.includes("if(existingProduct){") && !apiSource.includes("if(d.id&&!existingProduct)throw new Error('Product not found.')"),
+  "new client-generated product IDs must be allowed to create products");
+assert.ok(apiSource.includes("if(canViewFinance)patch.cost_price=cost;"),
+  "non-finance inventory roles must never overwrite a product's real cost with a redacted zero");
+assert.ok(apiSource.includes("&member_id=eq.'+ctx.memberId+'&id=eq.'+enc_(id)") ,
+  "customer display updates must be scoped to the cashier who owns the display");
+assert.ok(checkoutMigration.includes("Bank Transfer") && checkoutMigration.includes("organisation_payment_settings") &&
+  checkoutMigration.includes("REVOKE ALL PRIVILEGES ON TABLE public.accounting_posting_exceptions"),
+  "checkout method validation and private table grants must remain hardened");
+assert.ok(sourceHtml.includes('id="saleQuantity" type="number" min="0.001" max="1000000"') &&
+  sourceHtml.includes("quantity > 1000000"),
+  "the sales quantity control must match the server's one-million-unit transaction limit");
+
 const inlineScripts = [...sourceHtml.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
   .filter(match => {
     const tag = match[0].slice(0, match[0].indexOf(">"));
@@ -102,6 +117,44 @@ try {
   });
 
   const main = page.locator("#mainContent");
+
+  // Editing an existing item must never resubmit its stale stock quantity.
+  // Non-finance roles must not see or overwrite the hidden unit cost.
+  await page.evaluate(() => {
+    window.__savedPermissions = state.permissions;
+    state.permissions = Object.assign({}, state.permissions, { manageInventory: true, viewFinance: false });
+    state.products = [{ id:"edit-product", name:"Original Name", sku:"KEEP-BARCODE-01", qty:10000, price:120, cost:0, wholesalePrice:100, reorderAt:5, unit:"pcs" }];
+    state.currentPage = "inventory";
+    state.offlineMode = false;
+    window.__productSaveCalls = [];
+    window.callServer = async function(action,payload) {
+      window.__productSaveCalls.push({action:action,payload:payload||{}});
+      if(action==="updateProductDetails") return {success:true,products:state.products};
+      if(action==="batches") return [];
+      throw new Error("Unexpected product test action: "+action);
+    };
+    renderPage();
+    editProduct("edit-product");
+  });
+  assert.equal(await main.locator("#productCost").count(),0,"non-finance inventory roles must not see unit cost");
+  assert.equal(await main.locator("thead th").filter({hasText:"Cost"}).count(),0,"non-finance inventory roles must not see the cost column");
+  await main.locator("#productName").fill("Updated Name");
+  await main.locator("#saveProductButton").click();
+  await page.waitForFunction(() => (window.__productSaveCalls||[]).length >= 2);
+  const productEditCall = await page.evaluate(() => window.__productSaveCalls[0]);
+  assert.equal(productEditCall.action,"updateProductDetails","editing an item must use the quantity-preserving update endpoint");
+  assert.equal(productEditCall.payload.sku,"KEEP-BARCODE-01","blank barcode edits must preserve the saved barcode");
+  assert.equal(Object.hasOwn(productEditCall.payload,"qty"),false,"product detail edits must not send stock quantity");
+  assert.equal(Object.hasOwn(productEditCall.payload.expected,"cost"),false,"redacted finance fields must not be used for offline conflict checks");
+  assert.equal(await page.evaluate(() => state.products[0].qty),10000,"editing product details must not change stock");
+  await page.evaluate(() => {
+    state.permissions = window.__savedPermissions;
+    state.offlineMode = true;
+    state.currentPage = "overview";
+    state.products = [{id:"p1",name:"Test Sugar",sku:"TEST-001",qty:20,price:100,cost:70,reorderAt:3,category:"Grocery"}];
+    renderPage();
+  });
+
   await main.locator(".welcome-strip").waitFor({ state: "visible" });
   assert.match(await main.innerText(), /Business control centre/);
   assert.ok(await main.locator(".metric").count() >= 2, "overview metrics should render");
