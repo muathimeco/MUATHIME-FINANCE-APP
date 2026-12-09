@@ -8185,14 +8185,27 @@ function renderTeam() {
       if(!reason){notify("Enter a reason for the refund.",true);if($("receiptRefundReason"))$("receiptRefundReason").focus();return;}
       const button=document.querySelector(".receipt-refund-box button");if(button){button.disabled=true;button.textContent="Processing refund…";}
       try{
-        const refundPayload={saleId:receipt.saleId,items:items,paymentMethod:$("receiptRefundMethod")?$("receiptRefundMethod").value:"Cash",reason:reason,restock:Boolean($("receiptRefundRestock")&&$("receiptRefundRestock").checked),clientTxId:window.crypto&&crypto.randomUUID?crypto.randomUUID():"RFD-"+Date.now()};
+        const paymentMethod=$("receiptRefundMethod")?$("receiptRefundMethod").value:"Cash";
+        const restock=Boolean($("receiptRefundRestock")&&$("receiptRefundRestock").checked);
+        const fingerprint=JSON.stringify([receipt.saleId,items,paymentMethod,reason,restock]);
+        if(!state.refundAttempt||state.refundAttempt.fingerprint!==fingerprint){
+          const id=window.crypto&&crypto.randomUUID?crypto.randomUUID():"RFD-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+          state.refundAttempt={fingerprint:fingerprint,clientTxId:"RFD-"+id};
+        }
+        const refundPayload={saleId:receipt.saleId,items:items,paymentMethod:paymentMethod,reason:reason,restock:restock,clientTxId:state.refundAttempt.clientTxId};
         if(state.offlineMode||!navigator.onLine){
-          await queueOfflineAction("refundSale",refundPayload,refundPayload.clientTxId);
+          const orgId=state.organisation&&state.organisation.id||"",memberId=state.user&&state.user.id||"";
+          const queued=await readAllOfflineActions();
+          const existing=queued.find(row=>row.action==="refundSale"&&row.organisationId===orgId&&row.memberId===memberId&&JSON.stringify([row.payload.saleId,row.payload.items,row.payload.paymentMethod,row.payload.reason,Boolean(row.payload.restock)])===fingerprint);
+          if(existing){refundPayload.clientTxId=existing.clientTxId;state.refundAttempt.clientTxId=existing.clientTxId;}
+          else await queueOfflineAction("refundSale",refundPayload,refundPayload.clientTxId);
+          if(button){button.disabled=false;button.textContent="Refund queued · pending sync";}
           notify("Refund request saved locally. It is pending server confirmation; do not pay it twice.",true);
           return;
         }
         const result=await callServer("refundSale",refundPayload);
-        notify("Refund recorded · "+(result.refundNumber||"")+" · "+formatReceiptMoney(result.amount||0,receipt.currency));
+        state.refundAttempt=null;
+        notify((result.duplicate?"This refund was already recorded · ":"Refund recorded · ")+(result.refundNumber||"")+" · "+formatReceiptMoney(result.amount||0,receipt.currency));
         await verifyReceiptCode($("receiptCheckCode")?$("receiptCheckCode").value:"");
       }catch(error){notify(error.message||"Refund could not be completed.",true);if(button){button.disabled=false;button.textContent="Confirm selected refund";}}
     }
