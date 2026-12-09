@@ -6534,19 +6534,30 @@ body[data-mf-theme="light"] #application .nav-button.active span{
     }
 
     function runGlobalSearch() {
-      const input = $("globalSearch");
-      const box = $("globalSearchResults");
-      if (!input || !box) return;
-      const q = input.value.trim().toLowerCase();
-      if (!q) { box.classList.add("hidden"); box.innerHTML = ""; return; }
-      const entries = [];
-      (state.products || []).forEach(function(p){ if ((p.name+" "+(p.sku||"")+" "+(p.category||"")).toLowerCase().includes(q)) entries.push({title:p.name,meta:"Product · "+p.sku+" · "+p.qty+" in stock",page:"inventory"}); });
-      (state.credits || []).forEach(function(c){ if ((c.customerName+" "+(c.phone||"")).toLowerCase().includes(q)) entries.push({title:c.customerName,meta:"Credit account · Balance "+formatMoney(c.balance),page:"credits"}); });
-      (state.members || []).forEach(function(m){ if ((m.name+" "+m.role).toLowerCase().includes(q)) entries.push({title:m.name,meta:"Team member · "+m.role,page:"team"}); });
-      const matches=entries.slice(0,12);
+      const input=$("globalSearch"),box=$("globalSearchResults");
+      if(!input||!box)return;
+      const q=input.value.trim().toLowerCase();
+      if(!q){box.classList.add("hidden");box.innerHTML="";state.searchResults=[];return;}
+      const matches=[],limit=12,products=state.products||[],credits=state.credits||[],members=state.members||[];
+      for(let i=0;i<products.length&&matches.length<limit;i++){
+        const p=products[i];if(!p)continue;
+        if((String(p.name||"")+" "+String(p.sku||"")+" "+String(p.category||"")).toLowerCase().includes(q))
+          matches.push({title:p.name,meta:"Product · "+(p.sku||"")+" · "+p.qty+" in stock",page:"inventory"});
+      }
+      for(let i=0;i<credits.length&&matches.length<limit;i++){
+        const item=credits[i];if(!item)continue;
+        if((String(item.customerName||"")+" "+String(item.phone||"")).toLowerCase().includes(q))
+          matches.push({title:item.customerName,meta:"Credit account · Balance "+formatMoney(item.balance),page:"credits"});
+      }
+      for(let i=0;i<members.length&&matches.length<limit;i++){
+        const member=members[i];if(!member)continue;
+        if((String(member.name||"")+" "+String(member.role||"")).toLowerCase().includes(q))
+          matches.push({title:member.name,meta:"Team member · "+member.role,page:"team"});
+      }
       box.innerHTML=matches.length?matches.map(function(item,i){return `<button class="search-result" onclick="openSearchResult(${i})"><span class="action-icon">⌕</span><span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.meta)}</small></span></button>`;}).join(""):`<div class="notification-empty">No matches in the data currently available to your account.</div>`;
-      state.searchResults=matches; box.classList.remove("hidden");
+      state.searchResults=matches;box.classList.remove("hidden");
     }
+
     function openSearchResult(index){const item=state.searchResults[index];if(!item)return;$("globalSearchResults").classList.add("hidden");$("globalSearch").value="";navigate(item.page);}
     function handleGlobalSearchKey(event){if(event.key==="Escape"){$("globalSearchResults").classList.add("hidden");event.target.blur();}else if(event.key==="Enter"&&state.searchResults.length)openSearchResult(0);}
     function buildNotifications(){
@@ -7168,17 +7179,22 @@ body[data-mf-theme="light"] #application .nav-button.active span{
     }
 
     function searchSaleProducts() {
-      const q = $("saleProductSearch").value.trim().toLowerCase();
-      const box = $("saleProductResults");
-      state.selectedSaleProductId = "";
-      if (!q) { box.style.display = "none"; box.innerHTML = ""; return; }
-      const matches = state.products.filter(function (p) {
-        return (p.name + " " + (p.sku || "")).toLowerCase().includes(q) && Number(p.qty) > 0;
-      }).slice(0, 20);
-      box.innerHTML = matches.length ? matches.map(function (p) {
-        return `<button type="button" class="product-result" onclick="selectSaleProduct('${p.id}\')"><span>${escapeHtml(p.name)} <span class="tiny">${escapeHtml(p.sku || "")}</span></span><strong>${Number(p.qty)} ${escapeHtml(p.unit||"unit")} left</strong></button>`;
-      }).join("") : `<div class="empty">No matching products in stock.</div>`;
-      box.style.display = "block";
+      const input=$("saleProductSearch"),box=$("saleProductResults");
+      if(!input||!box)return;
+      const q=input.value.trim().toLowerCase();
+      state.selectedSaleProductId="";
+      if(!q){box.style.display="none";box.innerHTML="";return;}
+      const products=Array.isArray(state.products)?state.products:[];
+      const matches=[];
+      // Stop at the visible result limit instead of filtering the entire catalogue.
+      for(let i=0;i<products.length&&matches.length<20;i++){
+        const p=products[i];if(!p||Number(p.qty)<=0)continue;
+        if((String(p.name||"")+" "+String(p.sku||"")).toLowerCase().includes(q))matches.push(p);
+      }
+      box.innerHTML=matches.length?matches.map(function(p){
+        return `<button type="button" class="product-result" onclick="selectSaleProduct('${p.id}\\')"><span>${escapeHtml(p.name)} <span class="tiny">${escapeHtml(p.sku||"")}</span></span><strong>${Number(p.qty)} ${escapeHtml(p.unit||"unit")} left</strong></button>`;
+      }).join(""):`<div class="empty">No matching products in stock.</div>`;
+      box.style.display="block";
     }
 
     function selectSaleProduct(id) {
