@@ -8167,6 +8167,7 @@ function renderInventory() {
       if(button){button.disabled=true;button.textContent="Saving item…";}
       try {
         const existing=state.products.find(p=>p.id===payload.id);
+        if((state.offlineMode||!navigator.onLine)&&(state.pendingProductPhoto||state.removeProductPhoto))throw new Error("Connect to the internet before saving or removing a product photo. Your product details have not been changed.");
         const details=existing?{id:payload.id,name:String(payload.name||"").trim(),sku:String(payload.sku||""),reorderAt:Number(payload.reorderAt||0),cost:Number(payload.cost||0),price:Number(payload.price||0),wholesalePrice:Number(payload.wholesalePrice||0),unit:String(payload.unit||"pcs"),expected:{name:existing.name,sku:existing.sku||"",reorderAt:Number(existing.reorderAt||0),...(state.permissions.viewFinance?{cost:Number(existing.cost||0)}:{}),price:Number(existing.price||0),wholesalePrice:Number(existing.wholesalePrice||0),unit:existing.unit||"unit"}}:null;
         const previousQty=existing?Number(existing.qty||0):0;
         const requestedQty=String(payload.qty==null?"":payload.qty).trim();
