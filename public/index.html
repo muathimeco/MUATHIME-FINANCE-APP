@@ -4414,9 +4414,9 @@ body{min-width:320px;padding-bottom:0!important}
 /* Final theme contract: no light-only surfaces may leak into dark mode. */
 html[data-mf-theme="dark"],body[data-mf-theme="dark"]{
   color-scheme:dark;
-  --page:#101820;--surface:#192630;--surface-soft:#202f3b;--surface-raised:#263744;
-  --text:#edf3f7;--muted:#aab8c4;--border:#354957;--accent:#43b8b1;
-  --accent-soft:#183f43;--shadow:0 14px 38px rgba(0,0,0,.24);
+  --page:#101820!important;--surface:#192630!important;--surface-soft:#202f3b!important;--surface-raised:#263744!important;
+  --text:#edf3f7!important;--muted:#aab8c4!important;--border:#354957!important;--accent:#43b8b1!important;
+  --accent-soft:#183f43!important;--shadow:0 14px 38px rgba(0,0,0,.24)!important;
 }
 html[data-mf-theme="light"],body[data-mf-theme="light"]{color-scheme:light}
 body[data-mf-theme="dark"],body.dark{
@@ -4561,9 +4561,7 @@ body[data-mf-theme="dark"] #authentication button:focus-visible{outline:3px soli
 @media(prefers-reduced-motion:reduce){
   #application #mainContent,#application #mainContent *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
-.low-performance #application #mainContent,
-.low-performance #application #mainContent *,
-@media(prefers-reduced-motion:reduce){.low-performance #application #mainContent *{animation:none!important;transition:none!important}}
+.low-performance #application #mainContent,.low-performance #application #mainContent *{animation:none!important;transition:none!important}
 </style>
 
 </head>
