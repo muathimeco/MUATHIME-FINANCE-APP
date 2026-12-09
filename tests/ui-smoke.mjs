@@ -528,6 +528,7 @@ try {
     state.accountingReport = { success:true, report:"overview", from:"2026-01-01", to:"2026-12-08", accounts:[{id:"11111111-1111-4111-8111-111111111111",code:"1000",name:"Cash",type:"ASSET",normalBalance:"DEBIT",balance:0,debits:0,credits:0},{id:"22222222-2222-4222-8222-222222222222",code:"3000",name:"Capital",type:"EQUITY",normalBalance:"CREDIT",balance:0,debits:0,credits:0}], entries:[], totals:{income:0,costOfSales:0,expenses:0}, netProfit:0 };
     renderPage();
   });
+  assert.match(await main.innerText(), /Sales tax is currently recorded as zero/, "accounting reports must disclose that sales tax is not configured");
   await main.getByRole("button", { name: "New journal" }).click();
   await main.getByRole("button", { name: "Validate and post journal" }).click();
   assert.match(await page.locator("#toast").innerText(), /Enter a description and date\./, "Run 1: missing journal details must be rejected");
