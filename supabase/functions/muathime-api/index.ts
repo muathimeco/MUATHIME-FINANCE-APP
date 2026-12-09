@@ -638,7 +638,7 @@ async function stocktake_(ctx,d){
   const expected=d.expectedQuantity===undefined||d.expectedQuantity===null?null:quantityNumber_(d.expectedQuantity,'Expected quantity',0,100000000);
   if(!productId||!reason||!clientTxId)throw new Error('Choose a product, a reason and submit the count again.');
   const saved=await sbRpc_('mf_stocktake_adjust',{p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_product_id:productId,p_counted_quantity:counted,p_reason:reason,p_note:note,p_client_tx_id:clientTxId,p_expected_quantity:expected});
-  const products=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
+  const products=(await sbSelectAll_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc',1000,20000)).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
   return Object.assign({},saved||{},{success:true,products:products,history:await stocktakeHistory_(ctx)});
 }
 async function updateProductDetails_(ctx,d){
@@ -667,10 +667,10 @@ async function updateProductDetails_(ctx,d){
     if(!Array.isArray(saved)||!saved.length)throw new Error('Product details were not saved. Refresh inventory and try again.');
     await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_DETAILS_UPDATED',{productId:id,name:name});
   }
-  const products=(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,canViewFinance));
+  const products=(await sbSelectAll_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc',1000,20000)).map(p=>publicProduct_(p,canViewFinance));
   return {success:true,duplicate:same,products:products};
 }
-async function deleteProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const id=uuidText_(d.id,'product'),p=await sbOne_('products','select=*&id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId));if(!p)throw new Error('Product not found.');await sbPatch_('products','id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId),{status:'ARCHIVED',updated_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_ARCHIVED',{productId:id,name:p.product_name});return {success:true,products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};}
+async function deleteProduct_(ctx,d){requirePermission_(ctx,'manageInventory');const id=uuidText_(d.id,'product'),p=await sbOne_('products','select=*&id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId));if(!p)throw new Error('Product not found.');await sbPatch_('products','id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId),{status:'ARCHIVED',updated_at:nowIso_()});await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_ARCHIVED',{productId:id,name:p.product_name});return {success:true,products:(await sbSelectAll_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc',1000,20000)).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};}
 
 /* Sales — Apps Script lock serialises checkout requests; every query is tenant-scoped. */
 async function recordSale_(ctx,d){
@@ -1001,7 +1001,7 @@ async function receivePurchaseOrder_(ctx,d){
   const received=await sbRpc_('mf_receive_purchase_order',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_order_id:orderId
   });
-  return {success:true,duplicate:Boolean(received&&received.duplicate),...(await listSuppliers_(ctx)),products:(await sbSelect_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc&limit=5000')).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
+  return {success:true,duplicate:Boolean(received&&received.duplicate),...(await listSuppliers_(ctx)),products:(await sbSelectAll_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc',1000,20000)).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance))};
 }
 
 /* Daily cash close summary. Shift cash counting remains per employee. */
