@@ -5015,6 +5015,75 @@ html.low-performance #application #navigation * { animation:none !important; tra
 @media(max-width:600px){.product-visual-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.product-visual-image{height:130px}.product-visual-info{padding:9px}}
 @media(prefers-reduced-motion:reduce){.product-visual-card{transition:none}.product-visual-card:hover{transform:none}}
 </style>
+<style id="muathime-modern-pos-refresh">
+/* Muathime modern retail POS: calm surfaces, clear hierarchy, strong checkout focus. */
+:root{
+ --muathime-ink:#17252b;--muathime-muted:#68777c;--muathime-line:#e2e9e6;
+ --muathime-canvas:#f4f7f5;--muathime-card:#fff;--muathime-green:#087b50;
+ --muathime-green-dark:#075b3d;--muathime-green-soft:#e7f4ed;
+ --muathime-radius:17px;--muathime-shadow:0 5px 22px rgba(22,48,38,.055);
+}
+html,body{background:var(--muathime-canvas)!important;color:var(--muathime-ink)}
+#application{background:var(--muathime-canvas)!important;color:var(--muathime-ink)}
+#application .app-header{min-height:66px!important;padding:10px clamp(14px,2vw,28px)!important;background:rgba(255,255,255,.94)!important;backdrop-filter:blur(10px);border-bottom:1px solid var(--muathime-line)!important}
+#application .layout{gap:clamp(12px,1.7vw,24px)!important;padding:clamp(12px,1.8vw,24px)!important}
+#application #navigation.sidebar{background:#fff!important;border:1px solid var(--muathime-line)!important;border-radius:20px!important;padding:12px!important;box-shadow:var(--muathime-shadow)!important}
+#application #navigation .nav-button{border-radius:11px!important;min-height:43px!important;margin:2px 0!important;font-weight:650!important;transition:background .14s ease,color .14s ease,transform .14s ease!important}
+#application #navigation .nav-button.active{background:var(--muathime-green-soft)!important;color:var(--muathime-green-dark)!important;font-weight:800!important}
+#application #mainContent{min-width:0!important}
+#application #mainContent .page-heading{margin-bottom:18px!important}
+#application #mainContent .page-heading h1,#application #mainContent h1{font-size:clamp(23px,2.4vw,31px)!important;letter-spacing:-.035em!important;font-weight:850!important;color:var(--muathime-ink)!important}
+#application #mainContent .panel,#application #mainContent .metric,#application #mainContent .action-tile,
+#application #mainContent .dashboard-grid>*,#application #mainContent .sale-layout>*{
+ background:var(--muathime-card)!important;border:1px solid var(--muathime-line)!important;
+ border-radius:var(--muathime-radius)!important;box-shadow:var(--muathime-shadow)!important;
+}
+#application #mainContent .panel{padding:clamp(14px,1.8vw,22px)!important}
+#application #mainContent .metric{padding:18px!important;min-height:112px!important}
+#application #mainContent .metric strong,#application #mainContent .metric .value{font-size:clamp(23px,2.5vw,32px)!important;font-weight:850!important;letter-spacing:-.04em}
+#application #mainContent button.btn.primary,#application #mainContent button.primary,
+#application #mainContent .btn:not(.secondary){background:var(--muathime-green)!important;border-color:var(--muathime-green)!important;color:#fff!important;border-radius:11px!important;font-weight:750!important;min-height:42px}
+#application #mainContent button.btn.secondary,#application #mainContent .btn.secondary{border:1px solid var(--muathime-line)!important;border-radius:11px!important;background:#f8faf9!important;color:var(--muathime-ink)!important;font-weight:650!important;min-height:40px}
+#application #mainContent input,#application #mainContent select,#application #mainContent textarea{
+ border:1px solid #d8e2dd!important;border-radius:10px!important;min-height:42px!important;background:#fff!important;color:var(--muathime-ink)!important;box-shadow:none!important
+}
+#application #mainContent input:focus,#application #mainContent select:focus,#application #mainContent textarea:focus{
+ outline:3px solid rgba(8,123,80,.14)!important;border-color:var(--muathime-green)!important
+}
+#application #mainContent table{border-collapse:separate!important;border-spacing:0!important;width:100%}
+#application #mainContent thead th{background:#f4f8f6!important;color:#53645d!important;font-size:11px!important;text-transform:uppercase;letter-spacing:.055em;font-weight:800!important}
+#application #mainContent tbody td{border-bottom:1px solid #edf1ef!important;padding:12px 10px!important}
+#application #mainContent .sale-layout{gap:16px!important}
+#application #mainContent .pos-product-card{border-radius:14px!important;border:1px solid var(--muathime-line)!important;background:#fff!important}
+#application #mainContent .product-visual-card{border-radius:15px!important;box-shadow:0 3px 14px rgba(20,48,37,.05)!important}
+#application #mainContent .product-visual-image{background:#f2f6f3!important}
+#application #mainContent .product-visual-info{gap:7px!important}
+#application #mainContent .product-visual-price{color:var(--muathime-green-dark)!important}
+#application #mainContent .low-stock{color:#b54708!important}
+#application #mainContent .toast,#application #mainContent #toast{border-radius:12px!important}
+#application #mainContent .page-heading,.#application #mainContent .panel{min-width:0}
+#application #mainContent .panel h2,#application #mainContent .panel h3{letter-spacing:-.02em!important;font-weight:800!important}
+@media(max-width:650px){
+ #application .layout{padding:9px!important;gap:10px!important}
+ #application #navigation.sidebar{border-radius:14px!important;padding:7px!important}
+ #application #mainContent .panel{padding:13px!important}
+ #application #mainContent button{min-height:44px}
+ #application #mainContent input,#application #mainContent select{font-size:16px!important}
+}
+html[data-theme="dark"],html.dark,body.dark{--muathime-canvas:#101a18;--muathime-card:#172420;--muathime-ink:#e9f1ed;--muathime-muted:#a5b6ad;--muathime-line:#2b3b34;--muathime-green-soft:#163c2d;--muathime-shadow:0 6px 22px rgba(0,0,0,.16)}
+html[data-theme="dark"] #application,html.dark #application,body.dark #application{background:var(--muathime-canvas)!important;color:var(--muathime-ink)!important}
+html[data-theme="dark"] #application .app-header,html.dark #application .app-header,body.dark #application .app-header,
+html[data-theme="dark"] #application #navigation.sidebar,html.dark #application #navigation.sidebar,body.dark #application #navigation.sidebar,
+html[data-theme="dark"] #application #mainContent .panel,html.dark #application #mainContent .panel,body.dark #application #mainContent .panel,
+html[data-theme="dark"] #application #mainContent .metric,html.dark #application #mainContent .metric,body.dark #application #mainContent .metric{background:var(--muathime-card)!important;border-color:var(--muathime-line)!important}
+html[data-theme="dark"] #application #mainContent h1,html.dark #application #mainContent h1,body.dark #application #mainContent h1{color:var(--muathime-ink)!important}
+html[data-theme="dark"] #application #mainContent input,html.dark #application #mainContent input,body.dark #application #mainContent input,
+html[data-theme="dark"] #application #mainContent select,html.dark #application #mainContent select,body.dark #application #mainContent select,
+html[data-theme="dark"] #application #mainContent textarea,html.dark #application #mainContent textarea,body.dark #application #mainContent textarea{background:#101a17!important;color:#edf5f0!important;border-color:#34483e!important}
+html[data-theme="dark"] #application #mainContent .btn.secondary,html.dark #application #mainContent .btn.secondary,body.dark #application #mainContent .btn.secondary{background:#22312b!important;color:#edf5f0!important;border-color:#3b4d43!important}
+html[data-theme="dark"] #application #mainContent thead th,html.dark #application #mainContent thead th,body.dark #application #mainContent thead th{background:#203029!important;color:#c4d5cb!important}
+@media(prefers-reduced-motion:reduce){#application *{animation:none!important;transition:none!important}}
+</style>
 </head>
 
 <body>
