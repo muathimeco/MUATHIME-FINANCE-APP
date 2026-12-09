@@ -4761,6 +4761,53 @@ body[data-mf-theme="light"] #application .nav-button.active span{
 }
 @media(prefers-reduced-motion:reduce){#authentication *,#authentication *:before,#authentication *:after{animation:none!important;transition:none!important}}
 
+
+<style id="muathime-fast-responsive-customer-display">
+/* Fast, adaptive customer output and low-latency checkout feedback. */
+#customerDisplayRoot{position:fixed;inset:0;z-index:99999;overflow:auto;overscroll-behavior:contain;background:#f4f6f8;-webkit-overflow-scrolling:touch}
+#customerDisplayRoot .customer-display-page,#application #localCustomerDisplay .customer-display-page{box-sizing:border-box;width:100%;min-height:100vh;min-height:100dvh;padding:clamp(12px,2.2vw,32px);display:flex;flex-direction:column;gap:clamp(10px,1.5vh,18px)}
+#customerDisplayRoot .customer-display-topbar,#application #localCustomerDisplay .customer-display-topbar{width:min(100%,1440px);margin:0 auto;display:flex;align-items:center;gap:12px;min-width:0}
+#customerDisplayRoot .customer-display-welcome,#application #localCustomerDisplay .customer-display-welcome{width:min(100%,1440px);margin:0 auto}
+#customerDisplayRoot .customer-display-checkout-layout,#application #localCustomerDisplay .customer-display-checkout-layout{width:min(100%,1440px);margin:0 auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);align-items:start;gap:clamp(12px,2vw,24px);flex:1;min-height:0}
+#customerDisplayRoot .customer-display-order-column,#customerDisplayRoot .customer-display-payment-column,#application #localCustomerDisplay .customer-display-order-column,#application #localCustomerDisplay .customer-display-payment-column{min-width:0;width:100%}
+#customerDisplayRoot .customer-display-basket,#application #localCustomerDisplay .customer-display-basket{min-width:0;padding:clamp(14px,2vw,24px);border-radius:18px}
+#customerDisplayRoot .customer-display-item,#application #localCustomerDisplay .customer-display-item{min-width:0;align-items:center;gap:10px;overflow-wrap:anywhere}
+#customerDisplayRoot .customer-display-item-name,#application #localCustomerDisplay .customer-display-item-name{min-width:0;overflow-wrap:anywhere}
+#customerDisplayRoot .customer-display-line-total,#application #localCustomerDisplay .customer-display-line-total{flex:0 0 auto;text-align:right;white-space:nowrap}
+#customerDisplayRoot .customer-display-total-panel,#application #localCustomerDisplay .customer-display-total-panel{min-width:0;padding:clamp(16px,2.5vw,30px);border-radius:20px}
+#customerDisplayRoot .customer-display-total,#application #localCustomerDisplay .customer-display-total{font-size:clamp(34px,6.5vw,86px);line-height:1.02;overflow-wrap:anywhere;word-break:break-word;margin:10px 0}
+#customerDisplayRoot .payment-poster,#application #localCustomerDisplay .payment-poster{min-width:0;max-width:none;margin:12px 0;padding:clamp(14px,2vw,24px);border-radius:18px}
+#customerDisplayRoot .payment-poster-amount,#application #localCustomerDisplay .payment-poster-amount{font-size:clamp(30px,5vw,68px);overflow-wrap:anywhere;word-break:break-word}
+#customerDisplayRoot .payment-poster-methods,#application #localCustomerDisplay .payment-poster-methods{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:12px 0}
+#customerDisplayRoot .payment-poster-method,#application #localCustomerDisplay .payment-poster-method{min-width:0;padding:clamp(12px,1.8vw,20px);border-radius:16px;overflow-wrap:anywhere}
+#customerDisplayRoot .payment-poster-method strong,#application #localCustomerDisplay .payment-poster-method strong{font-size:clamp(24px,3.8vw,48px);overflow-wrap:anywhere}
+#customerDisplayRoot .customer-display-footer,#application #localCustomerDisplay .customer-display-footer{width:min(100%,1440px);margin: auto auto 0;text-align:center;font-size:clamp(10px,1.2vw,13px)}
+#customerDisplayRoot .customer-display-card{width:min(100%,640px);margin:auto}
+#customerDisplayRoot input,#customerDisplayRoot button{max-width:100%;min-height:46px}
+@media(max-width:760px){
+ #customerDisplayRoot .customer-display-checkout-layout,#application #localCustomerDisplay .customer-display-checkout-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+ #customerDisplayRoot .customer-display-total,#application #localCustomerDisplay .customer-display-total{font-size:clamp(36px,10vw,68px)}
+ #customerDisplayRoot .customer-display-footer,#application #localCustomerDisplay .customer-display-footer{margin-top:12px}
+}
+@media(max-width:420px){
+ #customerDisplayRoot .customer-display-page,#application #localCustomerDisplay .customer-display-page{padding:10px;gap:10px}
+ #customerDisplayRoot .customer-display-topbar,#application #localCustomerDisplay .customer-display-topbar{gap:8px;flex-wrap:wrap}
+ #customerDisplayRoot .customer-display-brand-copy span{font-size:9px}
+ #customerDisplayRoot .customer-display-item,#application #localCustomerDisplay .customer-display-item{font-size:14px;gap:6px;padding:9px 0}
+ #customerDisplayRoot .customer-display-item small,#application #localCustomerDisplay .customer-display-item small{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+ #customerDisplayRoot .customer-display-line-total,#application #localCustomerDisplay .customer-display-line-total{font-size:13px}
+ #customerDisplayRoot .payment-poster-methods,#application #localCustomerDisplay .payment-poster-methods{grid-template-columns:minmax(0,1fr)}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #customerDisplayRoot .customer-display-page,#application #localCustomerDisplay .customer-display-page{padding:8px;gap:8px}
+ #customerDisplayRoot .customer-display-checkout-layout,#application #localCustomerDisplay .customer-display-checkout-layout{grid-template-columns:minmax(0,1fr) minmax(240px,.8fr);gap:10px}
+ #customerDisplayRoot .customer-display-welcome p{display:none}
+ #customerDisplayRoot .customer-display-total,#application #localCustomerDisplay .customer-display-total{font-size:clamp(30px,5vw,54px)}
+ #customerDisplayRoot .customer-display-footer,#application #localCustomerDisplay .customer-display-footer{margin-top:4px}
+}
+@media(prefers-reduced-motion:reduce){#customerDisplayRoot *{animation:none!important;transition:none!important}}
+</style>
+
 </head>
 
 <body>
@@ -5955,10 +6002,17 @@ body[data-mf-theme="light"] #application .nav-button.active span{
         }
       }
       if(!ids.length||!state.token){if(local)local.classList.remove("hidden");return;}
-      const payloadFor=function(displayId){return callServer('updateCustomerDisplay',{displayId:displayId,items:displayItems.map(x=>({name:x.name,qty:x.qty,price:x.price,originalPrice:x.originalPrice==null?x.price:x.originalPrice,discountAmount:x.discountAmount||0})),showPaymentDetails:show,payments:payments,receiveMethods:methods,selectedReceiveType:selectedReceiveType,displayStage:stage,theme:displayTheme,celebration:celebration,paymentFailure:paymentFailure?{active:true,method:paymentFailure.method,balanceDue:paymentFailure.balanceDue}:null}).catch(function(){return null;});};
-      const results=await Promise.all(ids.map(payloadFor));
-      const remoteActive=results.some(x=>x&&x.success&&!x.closed);
-      if(local)local.classList.toggle("hidden",remoteActive&&!state.localCustomerViewOpen);
+      const remotePayload={items:displayItems.map(x=>({name:x.name,qty:x.qty,price:x.price,originalPrice:x.originalPrice==null?x.price:x.originalPrice,discountAmount:x.discountAmount||0})),showPaymentDetails:show,payments:payments,receiveMethods:methods,selectedReceiveType:selectedReceiveType,displayStage:stage,theme:displayTheme,celebration:celebration,paymentFailure:paymentFailure?{active:true,method:paymentFailure.method,balanceDue:paymentFailure.balanceDue}:null};
+      const pushVersion=++customerDisplayPushVersion;
+      if(customerDisplayPushTimer)clearTimeout(customerDisplayPushTimer);
+      customerDisplayPushTimer=setTimeout(async function(){
+        customerDisplayPushTimer=null;
+        const payloadFor=function(displayId){return callServer('updateCustomerDisplay',Object.assign({displayId:displayId},remotePayload)).catch(function(){return null;});};
+        const results=await Promise.all(ids.map(payloadFor));
+        if(pushVersion!==customerDisplayPushVersion)return;
+        const remoteActive=results.some(x=>x&&x.success&&!x.closed);
+        if(local)local.classList.toggle("hidden",remoteActive&&!state.localCustomerViewOpen);
+      },100);
     }
     function toggleSalePaymentDetails(){
       if(!Array.isArray(state.saleItems)||!state.saleItems.length){notify("Add products to the sale before showing payment details.",true);return;}
@@ -5970,6 +6024,10 @@ body[data-mf-theme="light"] #application .nav-button.active span{
     }
     function toggleLocalCustomerView(){state.localCustomerViewOpen=!state.localCustomerViewOpen;const box=$("localCustomerDisplay");if(box)box.classList.toggle("hidden",!state.localCustomerViewOpen);syncCustomerDisplay();}
     let customerDisplayTimer=null;
+    let customerDisplayPushTimer=null;
+    let customerDisplayPushVersion=0;
+    let customerDisplayVisibilityHandler=null;
+    let customerDisplayConnectionError=false;
     let lastCustomerDisplayMarkup="";
     function displayScreen(content){
       let root=$("customerDisplayRoot");
@@ -6017,17 +6075,21 @@ body[data-mf-theme="light"] #application .nav-button.active span{
             displayScreen('<main class="customer-display-page"><section class="customer-display-card"><h1>Display disconnected</h1><p>Ask the cashier to create a new pairing code.</p><button class="btn full" onclick="renderCustomerDisplayPairForm()">Pair again</button></section></main>');
             return;
           }
+          customerDisplayConnectionError=false;
           renderCustomerDisplayData(r);
         }catch(_){
-          displayScreen('<main class="customer-display-page"><section class="customer-display-card"><h1>Reconnecting…</h1><p>Checking the cashier connection.</p></section></main>');
+          if(!customerDisplayConnectionError){
+            customerDisplayConnectionError=true;
+            displayScreen('<main class="customer-display-page"><section class="customer-display-card"><h1>Reconnecting…</h1><p>Checking the cashier connection. Your display will update automatically.</p></section></main>');
+          }
         }finally{requestInProgress=false;}
       }
+      if(customerDisplayVisibilityHandler)document.removeEventListener("visibilitychange",customerDisplayVisibilityHandler);
+      customerDisplayVisibilityHandler=function(){if(!document.hidden)refresh();};
+      document.addEventListener("visibilitychange",customerDisplayVisibilityHandler,{passive:true});
       await refresh();
-      // A slightly calmer poll rate avoids stacking requests on slow Wi-Fi/older tablets.
-      customerDisplayTimer=setInterval(refresh,2400);
-      document.addEventListener("visibilitychange",function(){
-        if(!document.hidden)refresh();
-      },{passive:true});
+      // One request at a time; a sub-second refresh keeps paired screens responsive.
+      customerDisplayTimer=setInterval(refresh,900);
     }
     function renderCustomerBasket(items,currency){
       const rows=(Array.isArray(items)?items:[]).map(function(item){
