@@ -2654,6 +2654,9 @@ html[data-mf-theme="dark"] #authentication .muted {
     @media(max-width:600px){.customer-display-page .payment-poster-methods{grid-template-columns:1fr}}
 
 
+    /* Give the sticky application header a real themed surface in both themes. */
+    #application .app-header { background:var(--surface)!important; border-bottom:1px solid var(--border); }
+
     /* Clear, M-Pesa-style payment slip. Digits stay fixed; only the entrance animates. */
     #application .mpesa-payment-slip,.customer-display-page .mpesa-payment-slip{overflow:hidden;border:1px solid #d5e5d8;border-radius:14px;background:#f7fbff!important;color:#101820!important;box-shadow:0 8px 24px rgba(12,42,25,.10);text-align:center;min-width:0;animation:mpesaSlipIn .24s ease-out both}
     #application .mpesa-slip-head,.customer-display-page .mpesa-slip-head{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:clamp(13px,2vw,20px);background:#009b4a!important;color:#fff!important}
