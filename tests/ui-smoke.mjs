@@ -154,6 +154,22 @@ try {
 
   const main = page.locator("#mainContent");
 
+  // The customer balance must remain visually fixed on payment retry screens.
+  const retryMotion = await page.evaluate(() => {
+    const host = document.querySelector("#localCustomerDisplay");
+    host.innerHTML = '<section class="customer-payment-retry"><div class="retry-symbol">↻</div><div class="customer-balance-due"><span>BALANCE NEEDED TO PAY</span><strong>KES 1,250.00</strong></div><div class="retry-progress"><i></i></div></section>';
+    return [".customer-payment-retry", ".retry-symbol", ".retry-progress i", ".customer-balance-due", ".customer-balance-due strong"].map(selector => {
+      const style = getComputedStyle(host.querySelector(selector));
+      return {selector, animation:style.animationName, transform:style.transform, transition:style.transition};
+    });
+  });
+  for (const item of retryMotion) {
+    assert.equal(item.animation, "none", "customer balance retry display must not animate: " + item.selector);
+    assert.equal(item.transform, "none", "customer balance retry display must not move: " + item.selector);
+    assert.equal(item.transition, "none", "customer balance retry display must not transition: " + item.selector);
+  }
+
+
   // Editing an existing item must never resubmit its stale stock quantity.
   // Non-finance roles must not see or overwrite the hidden unit cost.
   await page.evaluate(() => {
