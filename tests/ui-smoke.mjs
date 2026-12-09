@@ -10,6 +10,11 @@ assert.ok(apiSource.includes("if(existingProduct){") && !apiSource.includes("if(
   "new client-generated product IDs must be allowed to create products");
 assert.ok(apiSource.includes("if(canViewFinance)patch.cost_price=cost;"),
   "non-finance inventory roles must never overwrite a product's real cost with a redacted zero");
+assert.ok(apiSource.includes('GROQ_MODEL=ENV("GROQ_MODEL","llama-3.1-8b-instant")') &&
+  apiSource.includes("},10000,'Groq');") && apiSource.includes("},attachmentData?45000:12000,'Gemini');"),
+  "Manu text requests must use a fast default model and bounded provider timeouts");
+assert.ok(apiSource.includes("slice(-6)") && apiSource.includes("max_completion_tokens:850"),
+  "Manu must send shorter chat history and request concise answers to reduce latency");
 assert.ok(apiSource.includes("return await readJsonBody_(req,isManu?22000000:1048576,bodyStream)") &&
   apiSource.includes("await requireSession_(tokenMatch[1])"),
   "large Manu uploads must use the larger body limit only after early session validation");
