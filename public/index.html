@@ -4944,6 +4944,63 @@ body[data-mf-theme="light"] #application .nav-button.active span{
 #customerDisplayRoot .customer-balance-due strong,
 #application #localCustomerDisplay .customer-balance-due strong{animation:none!important;transform:none!important;transition:none!important;position:static!important}
 </style>
+
+<style id="muathime-scroll-motion">
+/* Lightweight scroll-following navigation and restrained UI motion. */
+@media (min-width:1001px) {
+  #application .layout { display:grid !important; grid-template-columns:220px minmax(0,1fr) !important; align-items:start !important; gap:20px !important; }
+  #application #navigation.sidebar {
+    position:sticky !important; top:14px !important; align-self:start !important;
+    height:max-content !important; max-height:calc(100dvh - 28px) !important;
+    overflow-x:hidden !important; overflow-y:auto !important;
+    overscroll-behavior:contain !important; scrollbar-width:thin !important;
+  }
+  #application #mainContent { min-width:0 !important; }
+}
+/* Tablet and phone navigation remains in the normal page flow. */
+@media (max-width:1000px) {
+  #application .layout { display:flex !important; flex-direction:column !important; align-items:stretch !important; }
+  #application #navigation.sidebar { position:relative !important; top:auto !important; max-height:none !important; overflow-x:auto !important; overflow-y:hidden !important; }
+}
+/* Animate only compositor-friendly properties; no large blur or layout loops. */
+#application #mainContent > .page-heading { animation:muathimeEnter .22s ease-out both; }
+#application #mainContent > .panel,
+#application #mainContent > .grid-two,
+#application #mainContent > .metrics,
+#application #mainContent > .dashboard-grid,
+#application #mainContent > .sale-layout { animation:muathimeEnter .26s ease-out both; }
+#application #mainContent .panel,
+#application #mainContent .metric,
+#application #mainContent .action-tile,
+#application #mainContent .pos-product-card {
+  transition:transform .16s ease-out, border-color .16s ease-out, box-shadow .16s ease-out;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  #application #mainContent .panel:hover,
+  #application #mainContent .metric:hover,
+  #application #mainContent .action-tile:hover,
+  #application #mainContent .pos-product-card:hover { transform:translateY(-2px); }
+  #application #navigation .nav-button:hover { transform:translateX(2px); }
+  #application #mainContent button:not(:disabled):hover { transform:translateY(-1px); }
+}
+#application #mainContent .metric { position:relative; overflow:hidden; }
+#application #mainContent .metric:after {
+  content:""; position:absolute; top:13px; right:14px; width:7px; height:7px;
+  border-radius:50%; background:var(--accent,#2878c8); opacity:.45;
+  pointer-events:none; animation:muathimeDrift 5.5s ease-in-out infinite;
+}
+#application #mainContent .metric:nth-child(2n):after { animation-delay:-2.7s; }
+#application #mainContent button,
+#application #navigation .nav-button { transition:transform .16s ease-out, background-color .16s ease-out, color .16s ease-out; }
+@keyframes muathimeEnter { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+@keyframes muathimeDrift { 0%,100% { transform:translateY(0); opacity:.28; } 50% { transform:translateY(-4px); opacity:.58; } }
+html.low-performance #application #mainContent *,
+html.low-performance #application #navigation * { animation:none !important; transition:none !important; }
+@media (prefers-reduced-motion:reduce) {
+  #application #mainContent *, #application #navigation * { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+}
+</style>
+
 </head>
 
 <body>
