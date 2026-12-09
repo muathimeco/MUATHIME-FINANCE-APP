@@ -648,6 +648,7 @@ async function updateProductDetails_(ctx,d){
   if(!name)throw new Error('Product name is required.');
   const reorder=quantityNumber_(d.reorderAt||0,'Reorder level',0,100000000);
   const price=moneyNumber_(d.price||0,'Selling price'),wholesale=moneyNumber_(d.wholesalePrice||0,'Wholesale price');
+  if(price<=0)throw new Error('Selling price must be greater than zero.');
   const existing=await sbOne_('products','select=id,product_name,sku,unit,reorder_level,cost_price,selling_price,wholesale_price&organisation_id=eq.'+enc_(ctx.orgId)+'&id=eq.'+enc_(id)+'&status=eq.ACTIVE');
   if(!existing)throw new Error('Product not found in this organisation.');
   const canViewFinance=permissionsFor_(ctx.role).viewFinance;
