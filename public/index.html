@@ -7192,7 +7192,7 @@ body[data-mf-theme="light"] #application .nav-button.active span{
         if((String(p.name||"")+" "+String(p.sku||"")).toLowerCase().includes(q))matches.push(p);
       }
       box.innerHTML=matches.length?matches.map(function(p){
-        return `<button type="button" class="product-result" onclick="selectSaleProduct('${p.id}\\')"><span>${escapeHtml(p.name)} <span class="tiny">${escapeHtml(p.sku||"")}</span></span><strong>${Number(p.qty)} ${escapeHtml(p.unit||"unit")} left</strong></button>`;
+        return `<button type="button" class="product-result" onclick="selectSaleProduct('${p.id}\')"><span>${escapeHtml(p.name)} <span class="tiny">${escapeHtml(p.sku||"")}</span></span><strong>${Number(p.qty)} ${escapeHtml(p.unit||"unit")} left</strong></button>`;
       }).join(""):`<div class="empty">No matching products in stock.</div>`;
       box.style.display="block";
     }
