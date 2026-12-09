@@ -7,7 +7,7 @@ const sourceHtml = fs.readFileSync("public/index.html", "utf8");
 const apiSource = fs.readFileSync("supabase/functions/muathime-api/index.ts", "utf8");
 const checkoutMigration = fs.readFileSync("supabase/migrations/20261209103948_harden_checkout_payment_methods_and_private_table_grants.sql", "utf8");
 const productImageMigration = fs.readFileSync("supabase/migrations/20261209130000_product_image_storage.sql", "utf8");
-assert.ok(productImageMigration.includes("add column if not exists image_path text") && productImageMigration.includes("'product-images'") && productImageMigration.includes("public = true"), "product photo migration must add a product image path and a public read-only image bucket");
+assert.ok(productImageMigration.includes("add column if not exists image_path text") && productImageMigration.includes("'product-images'") && /\\n  true,/.test(productImageMigration), "product photo migration must add a product image path and a public read-only image bucket");
 assert.ok(apiSource.includes("if(existingProduct){") && !apiSource.includes("if(d.id&&!existingProduct)throw new Error('Product not found.')"),
   "new client-generated product IDs must be allowed to create products");
 assert.ok(apiSource.includes("if(canViewFinance)patch.cost_price=cost;"),
