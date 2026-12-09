@@ -7775,7 +7775,7 @@ function renderInventory() {
           <div class="form-grid">
             <div class="span-two"><label>Product name</label><input id="productName"></div>
             <div><label>SKU / Barcode</label><div class="scan-row"><input id="productSku" placeholder="Enter or scan barcode"><button class="btn secondary" type="button" onclick="startCameraScanner('inventory\')">Use camera</button></div></div>
-            <div><label>Opening stock <span class="optional-label">OPTIONAL</span></label><input id="productQty" type="number" min="0" step="0.001" placeholder="Leave blank if not counted yet"></div>
+            <div><label id="productQtyLabel">Opening stock <span class="optional-label">OPTIONAL</span></label><input id="productQty" type="number" min="0" max="100000000" step="0.001" placeholder="Leave blank if not counted yet"></div>
             <div><label>Unit</label><input id="productUnit" list="productUnitOptions" maxlength="20" value="pcs" placeholder="pcs, kg, litre, metre"><datalist id="productUnitOptions"><option value="pcs"><option value="kg"><option value="g"><option value="litre"><option value="ml"><option value="metre"><option value="cm"><option value="pack"><option value="box"><option value="crate"><option value="dozen"><option value="bag"><option value="bottle"><option value="pair"><option value="service"></datalist></div>
             <div><label>Low-stock alert at</label><input id="productReorder" type="number" min="0" step="0.001" value="5"></div>
             ${finance ? `<div><label>Unit cost</label><input id="productCost" type="number" min="0" step=".01" value="0"></div>` : ""}
@@ -7880,6 +7880,8 @@ function renderInventory() {
       $("productName").dataset.productId = product.id;
       $("productSku").value = product.sku;
       $("productQty").value = product.qty;
+      $("productQty").disabled = true;
+      if($("productQtyLabel"))$("productQtyLabel").textContent="Current stock · use Physical stocktake to change";
       if($("productUnit"))$("productUnit").value=product.unit||"unit";
       $("productReorder").value = product.reorderAt;
       if($("productCost")) $("productCost").value = product.cost;
