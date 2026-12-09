@@ -240,6 +240,7 @@ try {
     window.callServer = async function(action,payload) {
       window.__productSaveCalls.push({action:action,payload:payload||{}});
       if(action==="updateProductDetails") return {success:true,products:state.products};
+      if(action==="stocktake"){state.products[0].qty=payload.countedQuantity;return {success:true,products:state.products,history:[]};}
       if(action==="batches") return [];
       throw new Error("Unexpected product test action: "+action);
     };
@@ -247,19 +248,23 @@ try {
     editProduct("edit-product");
   });
   assert.equal(await main.locator("#productCost").count(),0,"non-finance inventory roles must not see unit cost");
-  assert.equal(await main.locator("#productQty").isDisabled(),true,"editing a product must not allow stock to be silently overwritten");
-  assert.match(await main.locator("#productQtyLabel").innerText(),/Physical stocktake/,"the edit screen must explain how to adjust stock");
+  assert.equal(await main.locator("#productQty").isDisabled(),false,"editing a product must allow a deliberate stock quantity correction");
+  assert.match(await main.locator("#productQtyLabel").innerText(),/corrected physical quantity/i,"the edit screen must explain that stock changes are audited");
 
   assert.equal(await main.locator("thead th").filter({hasText:"Cost"}).count(),0,"non-finance inventory roles must not see the cost column");
   await main.locator("#productName").fill("Updated Name");
+  await main.locator("#productQty").fill("12000");
   await main.locator("#saveProductButton").click();
-  await page.waitForFunction(() => (window.__productSaveCalls||[]).length >= 2);
+  await page.waitForFunction(() => (window.__productSaveCalls||[]).length >= 3);
   const productEditCall = await page.evaluate(() => window.__productSaveCalls[0]);
-  assert.equal(productEditCall.action,"updateProductDetails","editing an item must use the quantity-preserving update endpoint");
+  const stockAdjustmentCall = await page.evaluate(() => window.__productSaveCalls.find(x=>x.action==="stocktake"));
+  assert.equal(productEditCall.action,"updateProductDetails","editing product details must use the quantity-preserving details endpoint");
   assert.equal(productEditCall.payload.sku,"KEEP-BARCODE-01","blank barcode edits must preserve the saved barcode");
-  assert.equal(Object.hasOwn(productEditCall.payload,"qty"),false,"product detail edits must not send stock quantity");
+  assert.equal(Object.hasOwn(productEditCall.payload,"qty"),false,"product details endpoint must not directly overwrite stock quantity");
   assert.equal(Object.hasOwn(productEditCall.payload.expected,"cost"),false,"redacted finance fields must not be used for offline conflict checks");
-  assert.equal(await page.evaluate(() => state.products[0].qty),10000,"editing product details must not change stock");
+  assert.equal(stockAdjustmentCall.payload.countedQuantity,12000,"the edited stock quantity must be saved through audited stocktake");
+  assert.equal(stockAdjustmentCall.payload.expectedQuantity,10000,"stock adjustment must guard against overwriting a newer count");
+  assert.equal(await page.evaluate(() => state.products[0].qty),12000,"the displayed stock must update after a successful audited count");
 
   // A new product gets a client-generated UUID. The server must treat an
   // unknown UUID as a new product, not reject it as a missing existing row.
