@@ -967,6 +967,7 @@ async function saveSupplier_(ctx,d){
 }
 async function createPurchaseOrder_(ctx,d){
   requirePermission_(ctx,'manageInventory');
+  if(!permissionsFor_(ctx.role).viewFinance)throw new Error('Only authorised finance roles can create purchase orders with supplier costs.');
   const supplierId=uuidText_(d.supplierId,'supplier'),productId=uuidText_(d.productId,'product');
   const qty=quantityNumber_(d.quantity,'Order quantity',0.001,10000000),unitCost=moneyNumber_(d.unitCost,'Unit cost');
   const batchNumber=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
