@@ -599,7 +599,7 @@ async function bootstrap_(ctx){
 /* Inventory */
 async function saveProduct_(ctx,d){
   requirePermission_(ctx,'manageInventory');
-  const name=cleanText_(d.name,120),sku=cleanText_(d.sku||'',50).toUpperCase();
+  const name=cleanText_(d.name,120),incomingSku=cleanText_(d.sku||'',50).toUpperCase();
   const cost=moneyNumber_(d.cost,'Unit cost'),price=moneyNumber_(d.price,'Retail price');
   const wholesale=d.wholesalePrice==null||d.wholesalePrice===''?0:moneyNumber_(d.wholesalePrice,'Wholesale price');
   const reorder=quantityNumber_(d.reorderAt,'Reorder threshold',0,100000000);
@@ -607,7 +607,10 @@ async function saveProduct_(ctx,d){
   const batchNo=cleanText_(d.batchNumber||'',80),expiryDate=cleanText_(d.expiryDate||'',20);
   if(expiryDate&&!validIsoDate_(expiryDate))throw new Error('Enter a real batch expiry date in YYYY-MM-DD format.');
   const id=d.id?uuidText_(d.id,'product'):Utilities.getUuid();
-  let openingQty;if(d.qty==null||d.qty===''){if(d.id){const existing=await sbOne_('products','select=quantity&id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.ACTIVE');if(!existing)throw new Error('Product not found.');openingQty=quantityNumber_(existing.quantity,'Stock quantity',0,100000000);}else openingQty=0;}else openingQty=quantityNumber_(d.qty,'Stock quantity',0,100000000);
+  const existingProduct=d.id?await sbOne_('products','select=quantity,sku&id=eq.'+enc_(id)+'&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.ACTIVE'):null;
+  if(d.id&&!existingProduct)throw new Error('Product not found.');
+  const sku=incomingSku||(existingProduct?cleanText_(existingProduct.sku||'',50).toUpperCase():'');
+  let openingQty;if(d.qty==null||d.qty===''){if(d.id){openingQty=quantityNumber_(existingProduct.quantity,'Stock quantity',0,100000000);}else openingQty=0;}else openingQty=quantityNumber_(d.qty,'Stock quantity',0,100000000);
   await sbRpc_('mf_save_product',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_product_id:id,
     p_name:name,p_sku:sku||null,p_category:cleanText_(d.category||'General',60),
@@ -635,12 +638,13 @@ async function stocktake_(ctx,d){
 async function updateProductDetails_(ctx,d){
   requirePermission_(ctx,'manageInventory');
   const id=uuidText_(d.id,'product');
-  const name=cleanText_(d.name,120),sku=cleanText_(d.sku||'',60),unit=cleanText_(d.unit||'unit',20)||'unit';
+  const name=cleanText_(d.name,120),incomingSku=cleanText_(d.sku||'',60),unit=cleanText_(d.unit||'unit',20)||'unit';
   if(!name)throw new Error('Product name is required.');
   const reorder=quantityNumber_(d.reorderAt||0,'Reorder level',0,100000000);
   const cost=moneyNumber_(d.cost||0,'Cost price'),price=moneyNumber_(d.price||0,'Selling price'),wholesale=moneyNumber_(d.wholesalePrice||0,'Wholesale price');
   const existing=await sbOne_('products','select=id,product_name,sku,unit,reorder_level,cost_price,selling_price,wholesale_price&organisation_id=eq.'+enc_(ctx.orgId)+'&id=eq.'+enc_(id)+'&status=eq.ACTIVE');
   if(!existing)throw new Error('Product not found in this organisation.');
+  const sku=incomingSku||String(existing.sku||'');
   const same=existing.product_name===name&&(existing.sku||'')===sku&&(existing.unit||'unit')===unit&&Number(existing.reorder_level||0)===reorder&&Number(existing.cost_price||0)===cost&&Number(existing.selling_price||0)===price&&Number(existing.wholesale_price||0)===wholesale;
   if(!same){
     const expected=d.expected||null;
