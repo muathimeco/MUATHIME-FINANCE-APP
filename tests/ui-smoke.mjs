@@ -13,6 +13,11 @@ assert.ok(apiSource.includes("if(canViewFinance)patch.cost_price=cost;"),
 assert.ok(apiSource.includes("return await readJsonBody_(req,isManu?22000000:1048576,bodyStream)") &&
   apiSource.includes("await requireSession_(tokenMatch[1])"),
   "large Manu uploads must use the larger body limit only after early session validation");
+assert.ok(apiSource.includes("if(!clientTxId)throw new Error('A refund reference is required."),
+  "refund requests must carry an idempotency reference rather than inventing a new one on every retry");
+assert.ok(sourceHtml.includes("state.refundAttempt.clientTxId") && sourceHtml.includes("Refund queued · pending sync"),
+  "refund retries and offline queueing must reuse the same idempotency reference");
+
 
 assert.ok(apiSource.includes("&member_id=eq.'+ctx.memberId+'&id=eq.'+enc_(id)") ,
   "customer display updates must be scoped to the cashier who owns the display");
@@ -141,6 +146,9 @@ try {
     editProduct("edit-product");
   });
   assert.equal(await main.locator("#productCost").count(),0,"non-finance inventory roles must not see unit cost");
+  assert.equal(await main.locator("#productQty").isDisabled(),true,"editing a product must not allow stock to be silently overwritten");
+  assert.match(await main.locator("#productQtyLabel").innerText(),/Physical stocktake/,"the edit screen must explain how to adjust stock");
+
   assert.equal(await main.locator("thead th").filter({hasText:"Cost"}).count(),0,"non-finance inventory roles must not see the cost column");
   await main.locator("#productName").fill("Updated Name");
   await main.locator("#saveProductButton").click();
@@ -578,6 +586,24 @@ try {
     state.saleItems=[];state.saleCustomerNameDraft="";state.salePaymentDetailsVisible=false;
     document.getElementById("localCustomerDisplay")?.remove();syncCustomerDisplay();
   });
+
+  // A network interruption after a server-side refund must not create a new
+  // refund ID when the cashier retries the exact same request.
+  await page.evaluate(() => {
+    state.receiptCheckResult={verified:true,saleId:"sale-regression-1",currency:"KES",items:[{id:"sale-item-regression-1"}]};
+    const box=document.createElement("div");box.className="receipt-refund-box";
+    box.innerHTML='<input id="receiptRefundSelect_0" type="checkbox" checked><input id="receiptRefundQty_0" value="1"><input id="receiptRefundReason" value="Damaged item"><select id="receiptRefundMethod"><option value="Cash" selected>Cash</option></select><input id="receiptRefundRestock" type="checkbox"><button type="button">Confirm selected refund</button>';
+    document.body.appendChild(box);
+    window.__refundIds=[];
+    window.callServer=async function(action,payload){if(action==="refundSale"){window.__refundIds.push(payload.clientTxId);throw new Error("Simulated connection interruption");}throw new Error("Unexpected refund test action: "+action);};
+  });
+  await page.evaluate(()=>submitReceiptRefund());
+  await page.evaluate(()=>submitReceiptRefund());
+  const refundIds=await page.evaluate(()=>window.__refundIds.slice());
+  assert.equal(refundIds.length,2,"the test must attempt the same refund twice");
+  assert.equal(refundIds[0],refundIds[1],"a retry after a network interruption must reuse the same refund id");
+  await page.evaluate(()=>{document.querySelector(".receipt-refund-box")?.remove();state.receiptCheckResult=null;state.refundAttempt=null;});
+
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => { state.currentPage = "sale"; renderPage(); });
