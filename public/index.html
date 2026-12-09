@@ -7093,8 +7093,9 @@ body[data-mf-theme="light"] #application .nav-button.active span{
       const availableStock = product ? Number(product.qty) : NaN;
 
       if (!product || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000 ||
+          Math.abs(quantity - Math.round(quantity * 1000) / 1000) > 1e-9 ||
           !Number.isFinite(availableStock) || quantity > availableStock) {
-        notify("Enter a valid quantity that does not exceed the available stock.", true);
+        notify("Enter a valid quantity (up to 3 decimal places) that does not exceed the available stock.", true);
         return;
       }
 
