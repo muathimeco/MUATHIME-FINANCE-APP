@@ -1028,7 +1028,7 @@ async function getAudit_(ctx){
 }
 async function exportBackup_(ctx){
   if(ctx.role!=='CEO')throw new Error('Only the CEO can create a full workspace backup.');
-  const org=publicOrg_(ctx.org);
+  const org=Object.assign(publicOrg_(ctx.org),{ownerEmail:ctx.org.owner_email||'',status:ctx.org.status||'',createdAt:ctx.org.created_at||'',updatedAt:ctx.org.updated_at||''});
   // Every business table is paged. If any table cannot be read or exceeds the
   // supported export size, fail the backup instead of silently downloading a partial file.
   const readRows_=async function(table,query,maxRows,stableKey){
@@ -1043,7 +1043,7 @@ async function exportBackup_(ctx){
   const credits=await readRows_('credits','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
   const repayments=await readRows_('repayments','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
   const creditSaleDetails=await readRows_('credit_sale_details','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
-  const members=await readRows_('members','select=id,full_name,role,status,created_at,last_login_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',2000);
+  const members=await readRows_('members','select=id,full_name,role,status,email,email_verified_at,created_at,last_login_at&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',2000);
   const shifts=await readRows_('shifts','select=*&organisation_id=eq.'+ctx.orgId+'&order=opened_at.asc',20000);
   const auditLogs=await readRows_('audit_logs','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
   const inventoryMovements=await readRows_('inventory_movements','select=*&organisation_id=eq.'+ctx.orgId+'&order=created_at.asc',20000);
