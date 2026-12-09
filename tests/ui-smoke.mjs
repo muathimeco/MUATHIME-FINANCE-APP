@@ -179,6 +179,18 @@ try {
 
   const main = page.locator("#mainContent");
 
+  // The Help screen must explain the main workspace modules in plain language.
+  await page.evaluate(() => { state.currentPage = "help"; renderPage(); });
+  assert.match(await main.innerText(), /Help & feature guide/);
+  assert.match(await main.innerText(), /How Accounts works/);
+  assert.match(await main.innerText(), /Customer credit/);
+  assert.match(await main.innerText(), /What Muathime does not do yet/);
+  await page.evaluate(() => { state.currentPage = "download"; renderPage(); });
+  assert.equal(await main.getByRole("button", { name: "Create organisation folder" }).count(), 1,
+    "the owner must have an organisation folder export action");
+  assert.match(await main.innerText(), /manual export, not live folder synchronisation/);
+  await page.evaluate(() => { state.currentPage = "overview"; renderPage(); });
+
   // The customer balance must remain visually fixed on payment retry screens.
   const retryMotion = await page.evaluate(() => {
     const host = document.createElement("div");
