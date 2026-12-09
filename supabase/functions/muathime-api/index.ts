@@ -580,7 +580,7 @@ async function savePaymentSettings_(ctx,d){
 
 /* Authentication, tenant boundary and roles */
 async function requireSession_(token){token=cleanText_(token,200);if(!token)throw new Error('Your session has expired. Please sign in again.');const tokenHash=hashSecret_(token);
-  const s=await sbOne_('sessions','select=*&token_hash=eq.'+enc_(tokenHash)+'&status=eq.ACTIVE');if(!s||new Date(s.expires_at).getTime()<Date.now())throw new Error('Your session has expired. Please sign in again.');
+  const s=await sbOne_('sessions','select=*&token_hash=eq.'+enc_(tokenHash)+'&status=eq.ACTIVE');const expiresAt=s?Date.parse(s.expires_at):NaN;if(!s||!Number.isFinite(expiresAt)||expiresAt<=Date.now())throw new Error('Your session has expired. Please sign in again.');
   const org=await sbOne_('organisations','select=*&id=eq.'+s.organisation_id+'&status=eq.ACTIVE');if(!org)throw new Error('Organisation not found or inactive.');
   const member=await sbOne_('members','select=*&id=eq.'+s.member_id+'&organisation_id=eq.'+org.id+'&status=eq.ACTIVE');if(!member)throw new Error('Your employee access has been revoked.');
   return {tokenHash:tokenHash,org:org,member:member,orgId:org.id,memberId:member.id,role:roleOut_(member.role)};
@@ -1108,9 +1108,9 @@ function apiResponse(body,status,origin){
  return new Response(JSON.stringify(body),{status,headers:headers});
 }
 async function readJsonBody_(req,maxBytes,streamOverride){
- const declared=Number(req.headers.get("content-length")||0);
- if(Number.isFinite(declared)&&declared>maxBytes)throw new Error("Request body is too large.");
  const bodyStream=streamOverride||req.body;
+ const declared=Number(req.headers.get("content-length")||0);
+ if(Number.isFinite(declared)&&declared>maxBytes){try{if(bodyStream&&bodyStream.cancel)await bodyStream.cancel();}catch(_){}throw new Error("Request body is too large.");}
  const reader=bodyStream&&bodyStream.getReader?bodyStream.getReader():null;
  if(!reader)throw new Error("Request body is missing.");
  const chunks=[];let total=0;
