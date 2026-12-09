@@ -6965,7 +6965,7 @@ body[data-mf-theme="light"] #application .nav-button.active span{
             '<div class="pos-section-heading"><h3>Quick products</h3><span>Tap to add</span></div>'+
             '<div class="pos-product-grid">'+productTiles+'</div>'+
             '<div id="selectedSaleProduct" class="pos-selected-product" aria-live="polite">Choose a product above or search by name.</div>'+
-            '<div class="pos-add-row"><label for="saleQuantity">Qty</label><input id="saleQuantity" type="number" min="0.001" step="0.001" value="1" aria-label="Quantity"><button class="btn pos-add-button" onclick="addSaleItem()">Add to sale</button><button class="btn secondary pos-manage-products" onclick="navigate(\'inventory\')">＋ Add Product</button></div>'+
+            '<div class="pos-add-row"><label for="saleQuantity">Qty</label><input id="saleQuantity" type="number" min="0.001" max="1000000" step="0.001" value="1" aria-label="Quantity"><button class="btn pos-add-button" onclick="addSaleItem()">Add to sale</button><button class="btn secondary pos-manage-products" onclick="navigate(\'inventory\')">＋ Add Product</button></div>'+
             '<div class="pos-today-stats">'+
               '<div><span>Today\'s sales</span><strong>'+formatMoney(daily.salesTotal==null?stats.sales:daily.salesTotal)+'</strong></div>'+
               '<div><span>Total sales</span><strong>'+escapeHtml(String((state.salesActivity||[]).length||stats.saleCount||"—"))+'</strong></div>'+
@@ -7092,7 +7092,7 @@ body[data-mf-theme="light"] #application .nav-button.active span{
       const quantity = quantityRaw === "" ? 1 : Number(quantityRaw);
       const availableStock = product ? Number(product.qty) : NaN;
 
-      if (!product || !Number.isFinite(quantity) || quantity <= 0 || quantity > 100000000 ||
+      if (!product || !Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000 ||
           !Number.isFinite(availableStock) || quantity > availableStock) {
         notify("Enter a valid quantity that does not exceed the available stock.", true);
         return;
