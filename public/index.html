@@ -4562,6 +4562,59 @@ body[data-mf-theme="dark"] #authentication button:focus-visible{outline:3px soli
   #application #mainContent,#application #mainContent *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 .low-performance #application #mainContent,.low-performance #application #mainContent *{animation:none!important;transition:none!important}
+
+/* Complete registration warning + authentication theme coverage. */
+body[data-mf-theme="dark"] #authentication .notice,
+html[data-mf-theme="dark"] #authentication .notice,
+body.dark #authentication .notice{
+  color:#f0f5f8!important;-webkit-text-fill-color:#f0f5f8!important;
+  background:#263b47!important;background-image:none!important;
+  border:1px solid #526b79!important;border-left:4px solid #e6ad58!important;
+}
+body[data-mf-theme="dark"] #authentication .notice *,
+html[data-mf-theme="dark"] #authentication .notice *,
+body.dark #authentication .notice *{
+  color:#f0f5f8!important;-webkit-text-fill-color:#f0f5f8!important;
+}
+body[data-mf-theme="light"] #authentication .notice,
+html[data-mf-theme="light"] #authentication .notice,
+body:not(.dark) #authentication .notice{
+  color:#49351f!important;-webkit-text-fill-color:#49351f!important;
+  background:#fff4df!important;background-image:none!important;
+  border:1px solid #ead4ad!important;border-left:4px solid #c97822!important;
+}
+body[data-mf-theme="light"] #authentication .notice *,
+html[data-mf-theme="light"] #authentication .notice *,
+body:not(.dark) #authentication .notice *{
+  color:#49351f!important;-webkit-text-fill-color:#49351f!important;
+}
+/* Catch common inline light surfaces and hard-coded text throughout both app shells. */
+body[data-mf-theme="dark"] #application :is([style*="background:#fff"],[style*="background: #fff"],[style*="background-color:#fff"],[style*="background-color: #fff"],[style*="background:white"],[style*="background-color:white"]),
+body[data-mf-theme="dark"] #authentication :is([style*="background:#fff"],[style*="background: #fff"],[style*="background-color:#fff"],[style*="background-color: #fff"],[style*="background:white"],[style*="background-color:white"]){
+  background:#192a35!important;background-image:none!important;color:#edf3f7!important;border-color:#405765!important;
+}
+body[data-mf-theme="dark"] #application :is([style*="color:#fff"],[style*="color: #fff"],[style*="color:white"]),
+body[data-mf-theme="dark"] #authentication :is([style*="color:#fff"],[style*="color: #fff"],[style*="color:white"]){
+  color:#edf3f7!important;-webkit-text-fill-color:#edf3f7!important;
+}
+body[data-mf-theme="dark"] #application :is(.notice,.alert,.callout,.info-box,.warning,.empty-state,.help-card,.form-hint),
+body[data-mf-theme="dark"] #authentication :is(.notice,.alert,.callout,.info-box,.warning,.empty-state,.help-card,.form-hint){
+  color:#edf3f7!important;-webkit-text-fill-color:#edf3f7!important;
+  background-color:#203541!important;border-color:#405765!important;
+}
+body[data-mf-theme="dark"] #application :is(.notice,.alert,.callout,.info-box,.warning,.empty-state,.help-card,.form-hint) *,
+body[data-mf-theme="dark"] #authentication :is(.notice,.alert,.callout,.info-box,.warning,.empty-state,.help-card,.form-hint) *{
+  color:inherit!important;-webkit-text-fill-color:currentColor!important;
+}
+body[data-mf-theme="light"] #application :is(.notice,.alert,.callout,.info-box,.warning,.empty-state,.help-card,.form-hint),
+body[data-mf-theme="light"] #authentication :is(.notice,.alert,.callout,.info-box,.warning,.empty-state,.help-card,.form-hint){
+  color:#49351f!important;-webkit-text-fill-color:#49351f!important;
+  background-color:#fff4df!important;border-color:#ead4ad!important;
+}
+body[data-mf-theme="light"] #application :is(.notice,.alert,.callout,.info-box,.warning,.empty-state,.help-card,.form-hint) *,
+body[data-mf-theme="light"] #authentication :is(.notice,.alert,.callout,.info-box,.warning,.empty-state,.help-card,.form-hint) *{
+  color:inherit!important;-webkit-text-fill-color:currentColor!important;
+}
 </style>
 
 </head>
