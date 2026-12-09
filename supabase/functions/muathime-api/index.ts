@@ -649,7 +649,7 @@ async function stocktakeHistory_(ctx){
 }
 function productImageUrl_(path){
   const safe=String(path||'').split('/').map(encodeURIComponent).join('/');
-  return safe?APP_URL+'/storage/v1/object/public/product-images/'+safe:'';
+  return safe?String(APP_URL||'').replace(/\\/+$/,'')+'/storage/v1/object/public/product-images/'+safe:'';
 }
 async function uploadProductImage_(ctx,d){
   requirePermission_(ctx,'manageInventory');
@@ -657,7 +657,7 @@ async function uploadProductImage_(ctx,d){
   if(!['image/jpeg','image/png','image/webp'].includes(mime))throw new Error('Use a JPG, PNG or WebP product photo.');
   const encoded=String(d.data||'').replace(/^data:image\/[^;]+;base64,/,'');
   if(!encoded||encoded.length>1900000)throw new Error('Product photo is too large. Choose a smaller image.');
-  const product=await sbOne_('products','select=id&organisation_id=eq.'+enc_(ctx.orgId)+'&id=eq.'+enc_(productId)+'&status=eq.ACTIVE');
+  const product=await sbOne_('products','select=id,image_path&organisation_id=eq.'+enc_(ctx.orgId)+'&id=eq.'+enc_(productId)+'&status=eq.ACTIVE');
   if(!product)throw new Error('Product not found in this organisation.');
   let binary;try{const raw=atob(encoded);binary=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)binary[i]=raw.charCodeAt(i);}catch(_){throw new Error('The selected product photo could not be read.');}
   const sig=mime==='image/jpeg'?[255,216,255]:mime==='image/png'?[137,80,78,71]:null;
@@ -668,6 +668,10 @@ async function uploadProductImage_(ctx,d){
   if(!upload.ok)throw new Error('Photo upload failed ('+upload.status+'): '+(await upload.text()).slice(0,180));
   const saved=await sbPatch_('products','id=eq.'+enc_(productId)+'&organisation_id=eq.'+enc_(ctx.orgId)+'&status=eq.ACTIVE',{image_path:path,updated_by:ctx.memberId,updated_at:nowIso_()});
   if(!Array.isArray(saved)||!saved.length){await fetch(cfg.url+'/storage/v1/object/product-images/'+path,{method:'DELETE',headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key}}).catch(()=>{});throw new Error('Photo uploaded but could not be linked to the product. Please retry.');}
+  if(product.image_path){
+    const oldPath=String(product.image_path).split('/').map(encodeURIComponent).join('/');
+    await fetch(cfg.url+'/storage/v1/object/product-images/'+oldPath,{method:'DELETE',headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key}}).catch(()=>{});
+  }
   await auditInsert_(ctx.orgId,ctx.memberId,'PRODUCT_IMAGE_UPDATED',{productId:productId});
   const products=(await sbSelectAll_('products','select=*&organisation_id=eq.'+ctx.orgId+'&status=eq.ACTIVE&order=product_name.asc',1000,20000)).map(p=>publicProduct_(p,permissionsFor_(ctx.role).viewFinance));
   return {success:true,products:products,photoUrl:productImageUrl_(path)};
