@@ -1104,8 +1104,8 @@ function sbConfig_(){const p=PropertiesService.getScriptProperties(),url=String(
 async function sbRequest_(method,path,body){const c=sbConfig_(),opt={method:method,headers:{apikey:c.key,...(c.key.startsWith('sb_secret_')?{}:{Authorization:'Bearer '+c.key}),Prefer:'return=representation'},contentType:'application/json',muteHttpExceptions:true};if(body!==undefined)opt.payload=JSON.stringify(body);const res=await UrlFetchApp.fetch(c.url+'/rest/v1/'+path,opt),status=res.getResponseCode(),txt=res.getContentText();if(status<200||status>=300){let msg=txt;try{const j=JSON.parse(txt);msg=j.message||j.details||j.hint||txt;}catch(e){}throw new Error('Database request failed ('+status+'): '+String(msg).slice(0,350));}return txt?JSON.parse(txt):[];}
 async function sbSelect_(table,query){return await sbRequest_('get',table+'?'+query);}
 async function sbSelectAll_(table,query,pageSize,maxRows,stableKey){
-  pageSize=Math.max(1,Math.min(1000,Number(pageSize)||1000));
-  maxRows=Math.max(pageSize,Number(maxRows)||20000);
+  maxRows=Math.max(1,Number(maxRows)||20000);
+  pageSize=Math.max(1,Math.min(1000,maxRows,Number(pageSize)||1000));
   let base=String(query||'').replace(/&limit=\d+/g,'').replace(/&offset=\d+/g,'');
   const order=/&order=([^&]+)/.exec(base);
   const key=String(stableKey||'id.asc');
