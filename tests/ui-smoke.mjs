@@ -156,12 +156,16 @@ try {
 
   // The customer balance must remain visually fixed on payment retry screens.
   const retryMotion = await page.evaluate(() => {
-    const host = document.querySelector("#localCustomerDisplay");
+    const host = document.createElement("div");
+    host.id = "localCustomerDisplay";
+    document.querySelector("#application").appendChild(host);
     host.innerHTML = '<section class="customer-payment-retry"><div class="retry-symbol">↻</div><div class="customer-balance-due"><span>BALANCE NEEDED TO PAY</span><strong>KES 1,250.00</strong></div><div class="retry-progress"><i></i></div></section>';
-    return [".customer-payment-retry", ".retry-symbol", ".retry-progress i", ".customer-balance-due", ".customer-balance-due strong"].map(selector => {
+    const result = [".customer-payment-retry", ".retry-symbol", ".retry-progress i", ".customer-balance-due", ".customer-balance-due strong"].map(selector => {
       const style = getComputedStyle(host.querySelector(selector));
       return {selector, animation:style.animationName, transform:style.transform, transition:style.transition};
     });
+    host.remove();
+    return result;
   });
   for (const item of retryMotion) {
     assert.equal(item.animation, "none", "customer balance retry display must not animate: " + item.selector);
