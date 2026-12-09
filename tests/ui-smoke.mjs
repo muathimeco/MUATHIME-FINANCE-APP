@@ -21,7 +21,7 @@ assert.ok(apiSource.includes('GROQ_MODEL=ENV("GROQ_FAST_MODEL","llama-3.1-8b-ins
   "Manu text requests must use a fast default model and bounded provider timeouts");
 assert.ok(apiSource.includes("slice(-6)") && apiSource.includes("max_completion_tokens:850"),
   "Manu must send shorter chat history and request concise answers to reduce latency");
-assert.ok(apiSource.includes("return await readJsonBody_(req,isManu?22000000:1048576,bodyStream)") &&
+assert.ok(apiSource.includes("return await readJsonBody_(req,isManu?22000000:isProductImage?2200000:1048576,bodyStream)") &&
   apiSource.includes("await requireSession_(tokenMatch[1])"),
   "large Manu uploads must use the larger body limit only after early session validation");
 assert.ok(apiSource.includes("if(!clientTxId)throw new Error('A refund reference is required."),
