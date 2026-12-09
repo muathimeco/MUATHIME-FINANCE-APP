@@ -8762,6 +8762,7 @@ async function receivePurchaseOrderUi(id){
 
       document.addEventListener("keydown", function(event) {
         if (!state.token || $("authentication").classList.contains("hidden") === false) return;
+        if (typeof event.key !== "string") return;
         if (event.ctrlKey || event.altKey || event.metaKey) { reset(); return; }
 
         if (event.key === "Enter") {
@@ -8797,7 +8798,7 @@ async function receivePurchaseOrderUi(id){
           return;
         }
 
-        if (event.key === "Escape" || event.key.length !== 1) { reset(); return; }
+        if (typeof event.key !== "string" || event.key.length !== 1) { reset(); return; }
         const now = Date.now();
         if (!buffer) {
           buffer = event.key;
