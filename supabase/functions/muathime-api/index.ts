@@ -1106,7 +1106,7 @@ async function sbSelect_(table,query){return await sbRequest_('get',table+'?'+qu
 async function sbSelectAll_(table,query,pageSize,maxRows,stableKey){
   pageSize=Math.max(1,Math.min(1000,Number(pageSize)||1000));
   maxRows=Math.max(pageSize,Number(maxRows)||20000);
-  let base=String(query||'').replace(/&limit=\\d+/g,'').replace(/&offset=\\d+/g,'');
+  let base=String(query||'').replace(/&limit=\d+/g,'').replace(/&offset=\d+/g,'');
   const order=/&order=([^&]+)/.exec(base);
   const key=String(stableKey||'id.asc');
   if(order)base=base.replace(order[0],order[0]+','+key);
