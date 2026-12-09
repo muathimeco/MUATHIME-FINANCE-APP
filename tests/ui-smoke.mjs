@@ -179,6 +179,23 @@ try {
 
   const main = page.locator("#mainContent");
 
+  // M-Pesa payment poster must show method-specific labels and account details.
+  const paybillPoster = await page.evaluate(() => renderPaymentPoster("KES 1,250.00", [
+    {type:"PAYBILL",number:"1234567",accountReference:"INV-204",instructions:"Use invoice number"}
+  ], "Test Shop", "PAYBILL"));
+  assert.match(paybillPoster, /LIPA NA/);
+  assert.match(paybillPoster, /PAYBILL NUMBER/);
+  assert.match(paybillPoster, /1234567/);
+  assert.match(paybillPoster, /INV-204/);
+  assert.equal((paybillPoster.match(/class="mpesa-digit"/g)||[]).length, 7,
+    "Paybill number should be displayed as seven separate readable digit boxes");
+  const tillPoster = await page.evaluate(() => renderPaymentPoster("KES 900.00", [
+    {type:"TILL",number:"456789",recipientName:"Test Shop"}
+  ], "Test Shop", "TILL"));
+  assert.match(tillPoster, /BUY GOODS TILL NUMBER/);
+  assert.match(tillPoster, /456789/);
+  assert.match(tillPoster, /BUSINESS NAME/);
+
   // The Help screen must explain the main workspace modules in plain language.
   await page.evaluate(() => { state.currentPage = "help"; renderPage(); });
   assert.match(await main.innerText(), /Help & feature guide/);
