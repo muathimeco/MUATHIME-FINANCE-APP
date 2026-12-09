@@ -30,6 +30,29 @@ assert.ok(checkoutMigration.includes("Bank Transfer") && checkoutMigration.inclu
 assert.ok(sourceHtml.includes('id="saleQuantity" type="number" min="0.001" max="1000000"') &&
   sourceHtml.includes("quantity > 1000000"),
   "the sales quantity control must match the server's one-million-unit transaction limit");
+assert.ok(apiSource.includes("qty:quantityNumber_(x.qty,'Quantity',0.001,1000000)"),
+  "customer display must support fractional stock units");
+assert.ok(apiSource.includes("const sales=await readRows_('sales'") &&
+  apiSource.includes("const saleItems=await readRows_('sale_items'") &&
+  apiSource.includes("const journalEntries=await readRows_('journal_entries'") &&
+  apiSource.includes("const journalLines=await readRows_('journal_lines'"),
+  "the CEO backup must include sales, line items and accounting ledgers");
+const paginationMatch=apiSource.match(/async function sbSelectAll_\([\s\S]*?\n}\n/);
+assert.ok(paginationMatch,"large REST collections must use the shared pagination helper");
+const pageRows=Array.from({length:10000},(_,i)=>({id:String(i)}));
+const pageQueries=[];
+const paginationSandbox={sbSelect_:async(table,query)=>{
+  pageQueries.push(query);
+  const offset=Number((query.match(/&offset=(\d+)/)||[])[1]||0);
+  const limit=Number((query.match(/&limit=(\d+)/)||[])[1]||1000);
+  return pageRows.slice(offset,offset+limit);
+}};
+vm.runInNewContext(paginationMatch[0]+"\nthis.testSelectAll=sbSelectAll_;",paginationSandbox);
+const tenThousandProducts=await paginationSandbox.testSelectAll("products","select=*&organisation_id=eq.test&order=product_name.asc&limit=5000",1000,20000);
+assert.equal(tenThousandProducts.length,10000,"pagination must retrieve all 10,000 products rather than stopping at the first 1,000");
+assert.ok(pageQueries.length>=11 && pageQueries[0].includes("id.asc") && pageQueries[1].includes("offset=1000"),
+  "pagination must use stable ordering and successive offsets");
+
 
 const inlineScripts = [...sourceHtml.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
   .filter(match => {
