@@ -5942,7 +5942,8 @@ body[data-mf-theme="light"] #application .nav-button.active span{
         ["salesActivity", "▣", "Sales", state.permissions.viewSalesActivity],
         ["team", "♙", "Staff", state.permissions.manageTeam],
         ["manu", "✦", "Manu AI", true],
-        ["accounting", "▦", "Accounts", state.permissions.viewFinance],
+        ["help", "?", "Help", true],
+        ["accounting", "▦", "Accounts", state.permissions.viewFinance]
         ["audit", "=", "Reports", state.permissions.viewAudit],
       ];
       $("navigation").innerHTML = links.filter(function(link){ return link[3]; }).map(function(link) {
@@ -6650,6 +6651,7 @@ body[data-mf-theme="light"] #application .nav-button.active span{
         team: renderTeam,
         audit: renderAudit,
         manu: renderManu,
+        help: renderHelp,
         accounting: renderAccounting,
         salesActivity: renderSalesActivity,
         suppliers: renderSuppliers,
@@ -6767,8 +6769,74 @@ body[data-mf-theme="light"] #application .nav-button.active span{
       return heading("Download Muathime", "Install the secure app experience on your device") +
         '<div class="download-hero panel"><div class="download-mark">M</div><div><span class="eyebrow">MUATHIME FINANCE</span><h2>Take your workspace with you.</h2><p class="muted">Install Muathime on your home screen for a dedicated, touch-friendly app window and a cached offline app shell.</p><button class="btn primary" type="button" onclick="downloadApp()">' + (installed ? "Already installed" : "Install Muathime") + '</button></div></div>' +
         '<div class="panel download-instructions"><h3>Install on ' + escapeHtml(platform) + '</h3><ol>' + steps.map(function(step){return '<li>' + escapeHtml(step) + '</li>';}).join("") + '</ol><p class="tiny">On iPhone and iPad, installation is completed through Safari Share. On Android and desktop, the browser may offer a direct install prompt.</p></div>' +
-        '<div class="panel"><h3>Offline availability</h3><p class="muted">The app shell can open without internet after it has been loaded once. A previously remembered account can reopen a recent, read-only dashboard snapshot. Live sales, stock changes, staff management, payments and synchronisation still require an internet connection.</p><p class="tiny">For security, never install or keep a remembered session on a shared or public device.</p></div>';
+        '<div class="panel"><h3>Offline availability</h3><p class="muted">The app shell can open without internet after it has been loaded once. A previously remembered account can reopen a recent, read-only dashboard snapshot. Eligible queued actions sync when internet returns; live sales, staff management, payment verification and many other workflows still need a connection.</p><p class="tiny">For security, never install or keep a remembered session on a shared or public device.</p></div>' +
+        (state.user&&state.user.role==="CEO" ? '<div class="panel"><h3>Organisation files</h3><p class="muted">Create a private Muathime folder containing your organisation profile and a dated workspace data export. On compatible desktop browsers you can choose a folder; other devices receive a ZIP folder download.</p><p class="tiny">This is a manual export, not live folder synchronisation or a tested restore. It excludes sign-in codes and sessions. Store it somewhere private.</p><button class="btn full" type="button" onclick="downloadOrganisationFolder()">Create organisation folder</button></div>' : '');
     }
+    async function downloadOrganisationFolder(){
+      if(state.organisationFolderBusy)return;
+      let directoryHandle=null;
+      try{
+        if(typeof window.showDirectoryPicker==="function")directoryHandle=await window.showDirectoryPicker({mode:"readwrite"});
+        state.organisationFolderBusy=true;
+        const button=document.querySelector('#mainContent button[onclick="downloadOrganisationFolder()"]');
+        if(button){button.disabled=true;button.textContent="Preparing organisation files…";}
+        const result=await callServer("exportBackup");
+        if(!result||!result.success||result.backupType!=="WORKSPACE_DATA_EXPORT")throw new Error("The organisation export was incomplete or unavailable.");
+        const orgName=String((result.organisation&&result.organisation.name)||state.organisation.name||"Business");
+        const safe=orgName.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,50)||"Business";
+        const stamp=new Date().toISOString().slice(0,10);
+        const folderName="Muathime - "+safe;
+        const exportName="workspace-export-"+stamp+".json";
+        const readme=[
+          "MUATHIME ORGANISATION FILES","Organisation: "+orgName,"Export date: "+stamp,"",
+          "This folder contains a manual workspace data export.",
+          "The live Supabase workspace remains the shared source of truth.",
+          "The app's offline queue and cache remain in the browser's local storage and sync only when supported and online.",
+          "This folder does not automatically sync between computers and is not a verified disaster-recovery restore.",
+          "Keep this folder private. It contains business and customer information.",
+          "Sign-in codes, live sessions and server secrets are intentionally excluded."
+        ].join("\n");
+        const files={
+          "README.txt":readme,
+          "Organisation/organisation.json":JSON.stringify(result.organisation||{},null,2),
+          "Exports/"+exportName:JSON.stringify(result,null,2),
+          "Documents/README.txt":"Place business documents here. This folder is a local copy only; it does not automatically upload or sync.",
+          "Offline Data/README.txt":"Offline cache and pending actions are held by Muathime in this browser. They are not included in this export. Synchronise pending actions before relying on the cloud workspace.",
+          "Updates/README.txt":"Muathime web app updates are delivered through the hosted application. This folder does not contain installers."
+        };
+        if(directoryHandle){
+          const root=await directoryHandle.getDirectoryHandle(folderName,{create:true});
+          for(const path of Object.keys(files)){
+            const parts=path.split("/");
+            let dir=root;
+            for(let i=0;i<parts.length-1;i++)dir=await dir.getDirectoryHandle(parts[i],{create:true});
+            const handle=await dir.getFileHandle(parts[parts.length-1],{create:true});
+            const writable=await handle.createWritable();
+            await writable.write(files[path]);
+            await writable.close();
+          }
+          notify("Organisation folder created. Keep it private; it is a manual export, not live sync or a tested restore.");
+        }else{
+          if(!window.JSZip)throw new Error("ZIP support is unavailable in this browser. Open Muathime in a modern browser and try again.");
+          const zip=new window.JSZip(),root=zip.folder(folderName);
+          Object.keys(files).forEach(path=>root.file(path,files[path]));
+          const blob=await zip.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:5}});
+          const url=URL.createObjectURL(blob),link=document.createElement("a");
+          link.href=url;link.download=folderName.replace(/\s+/g,"-").toLowerCase()+"-"+stamp+".zip";
+          document.body.appendChild(link);link.click();link.remove();
+          setTimeout(()=>URL.revokeObjectURL(url),30000);
+          notify("Organisation folder ZIP downloaded. It is a manual export, not live sync or a tested restore.");
+        }
+      }catch(error){
+        if(error&&error.name==="AbortError"){notify("Folder selection cancelled.");return;}
+        notify(error&&error.message?error.message:"Organisation files could not be created.",true);
+      }finally{
+        state.organisationFolderBusy=false;
+        const button=document.querySelector('#mainContent button[onclick="downloadOrganisationFolder()"]');
+        if(button){button.disabled=false;button.textContent="Create organisation folder";}
+      }
+    }
+
     function heading(title, description) {
       return `<div class="page-heading">
         <div><h2>${escapeHtml(title)}</h2>
@@ -8320,6 +8388,28 @@ function tutorialOpenScreen(){
  const step=t.steps[Math.max(0,Math.min(t.steps.length-1,Number(state.tutorialIndex)||0))];navigate(step[4]);
 }
 function tutorialFinish(){navigate("overview");}
+function renderHelp(){
+ const cards=[
+  ["Home","Your business snapshot: sales, expenses, profit or loss, low-stock alerts and shortcuts.","overview","Owner and permitted staff"],
+  ["Sell","Create a checkout, scan or search products, set quantities, apply configured discounts, record split payments and issue a receipt.","sale","Cashier, manager and owner"],
+  ["Stock","Add or edit products, barcodes, prices and stock quantities. Record stock counts, batches and expiry dates. Product edits should not erase existing barcodes or stock.","inventory","Stock team, manager and owner"],
+  ["Expenses","Record money the business has spent, such as rent, transport, supplies or utilities. It records the payment; it does not send money.","expense","Permitted staff"],
+  ["Sales & receipts","Review recorded sales, find receipts, verify a receipt and process an authorised refund. A refund is recorded in Muathime; it does not itself send money back.","salesActivity","Based on staff permissions"],
+  ["Customer credit","Keep a customer balance, record purchases made on credit and record repayments. This is a business debt record, not a bank loan service.","credits","Owner and authorised roles"],
+  ["Suppliers & orders","Save supplier contacts, create purchase orders, receive goods into stock and track what is owed. Supplier payments are recorded, not transferred by Muathime.","suppliers","Inventory team; finance roles for costs and payments"],
+  ["Staff","Create employee access codes, assign roles, replace codes and revoke access. Removing access keeps the employee's past transaction history.","team","Owner"],
+  ["Accounts","See the chart of accounts, journal ledger, trial balance, profit and loss and balance sheet. These reports use posted, balanced journals—not unposted or unverified estimates.","accounting","Finance-authorised roles"],
+  ["Reports & audit","Review transaction activity and management records to help investigate who did what and when.","audit","Owner and authorised roles"],
+  ["Manu AI","Ask questions, get help finding screens, or upload supported documents and images for explanation. Manu advises; it does not post transactions or change settings.","manu","All signed-in users"],
+  ["Settings & customer display","Set appearance, language, payment instructions, customer display preferences and paired devices. Payment instructions do not mean Muathime has processed a payment.","settings","Owner for business-wide settings"],
+  ["Install & offline","Install Muathime as a web app where the browser supports it. The app shell and selected data can be available offline; not every workflow works without internet.","download","All signed-in users"]
+ ];
+ const cardHtml=cards.map(function(c){return '<section class="panel"><h3>'+escapeHtml(c[0])+'</h3><p class="muted">'+escapeHtml(c[1])+'</p><p class="tiny">Who can use it: '+escapeHtml(c[3])+'</p><button class="btn secondary" type="button" onclick="navigate(\''+c[2]+'\')">Open '+escapeHtml(c[0])+'</button></section>';}).join("");
+ return heading("Help & feature guide","A plain-language explanation of what each part of Muathime does.")+
+  '<div class="grid-two">'+cardHtml+'</div>'+
+  '<section class="panel"><h3>How Accounts works</h3><ul><li><strong>Chart of accounts:</strong> the list of money categories, such as cash, bank, stock, sales and expenses.</li><li><strong>Journal ledger:</strong> the detailed record showing where each transaction was debited and credited.</li><li><strong>Trial balance:</strong> checks that total debits equal total credits.</li><li><strong>Profit & loss:</strong> summarises income, cost of goods sold and expenses for a period.</li><li><strong>Balance sheet:</strong> shows assets, what the business owes and owner equity.</li><li><strong>Automatic bookkeeping:</strong> can post new eligible sales, expenses, repayments, received orders and refunds. The owner must verify opening balances and approve it first.</li><li><strong>Manual journal:</strong> for accountant-approved corrections or entries that are not generated by normal operations. Every journal must balance.</li></ul><p class="notice">Do not treat reports as final accounts until opening balances, transaction mappings and exceptions have been checked. Existing old transactions are not silently backdated.</p></section>'+
+  '<section class="panel"><h3>What Muathime does not do yet</h3><p class="muted">It does not automatically transfer or verify M-Pesa, card or bank payments; it does not yet provide a complete payroll engine, automated bank feeds, country-by-country tax filing, or a tested one-click disaster recovery restore. Do not use an export as proof that a restore has been tested.</p></section>';
+}
 function renderTutorial(){
  const language=readAppPreferences().tutorialLanguage||"en",t=MF_TUTORIAL_TEXT[language]||MF_TUTORIAL_TEXT.en;
  const index=Math.max(0,Math.min(t.steps.length-1,Number(state.tutorialIndex)||0)),step=t.steps[index];
@@ -8363,6 +8453,7 @@ function renderTutorial(){
         {page:"salesActivity",label:"Sales",terms:["sales history","past sale","previous sale","daily sales","transactions","receipt","refund","sales report","sales made","view sales","check a sale","cancel a sale"]},
         {page:"team",label:"Staff",terms:["staff","employee","team member","worker","employee code","access code","invite staff","remove staff","add employee","create employee","staff permissions","team access"]},
         {page:"accounting",label:"Accounts",terms:["accounting","ledger","ledgers","trial balance","profit and loss","profit & loss","balance sheet","cash flow","cashbook","accounts payable","accounts receivable","mpesa reconciliation","reconciliation","journal","chart of accounts","debtor","creditor","tax report"]},
+        {page:"help",label:"Help & feature guide",terms:["help","feature guide","explain features","what does this do","how does muathime work","how to use muathime","show me the guide"]},
         {page:"audit",label:"Reports",terms:["report","audit","business performance","overview report","activity log","who changed","who did what","user activity"]},
         {page:"overview",label:"Home",terms:["dashboard","business overview","summary","today overview","business performance overview","today's numbers","today numbers"]}
       ];
