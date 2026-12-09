@@ -751,7 +751,8 @@ async function refundSale_(ctx,d){
   if(!permissionsFor_(ctx.role).manageRefunds)throw new Error('A manager or owner must approve refunds.');
   const saleId=uuidText_(d&&d.saleId,'sale');
   const items=Array.isArray(d&&d.items)?d.items:[];
-  const clientTxId=cleanText_(d&&d.clientTxId||Utilities.getUuid(),100);
+  const clientTxId=cleanText_(d&&d.clientTxId,100);
+  if(!clientTxId)throw new Error('A refund reference is required. Refresh the receipt and try again.');
   const result=await sbRpc_('mf_refund_sale',{
     p_organisation_id:ctx.orgId,p_member_id:ctx.memberId,p_sale_id:saleId,
     p_items:items.map(x=>({saleItemId:uuidText_(x.saleItemId,'sale item'),quantity:quantityNumber_(x.quantity,'Refund quantity',0.001,1000000)})),
