@@ -1107,10 +1107,11 @@ function apiResponse(body,status,origin){
  if(origin&&allowedOrigins.has(origin))headers["Access-Control-Allow-Origin"]=origin;
  return new Response(JSON.stringify(body),{status,headers:headers});
 }
-async function readJsonBody_(req,maxBytes){
+async function readJsonBody_(req,maxBytes,streamOverride){
  const declared=Number(req.headers.get("content-length")||0);
  if(Number.isFinite(declared)&&declared>maxBytes)throw new Error("Request body is too large.");
- const reader=req.body&&req.body.getReader?req.body.getReader():null;
+ const bodyStream=streamOverride||req.body;
+ const reader=bodyStream&&bodyStream.getReader?bodyStream.getReader():null;
  if(!reader)throw new Error("Request body is missing.");
  const chunks=[];let total=0;
  while(true){
@@ -1125,6 +1126,39 @@ async function readJsonBody_(req,maxBytes){
  try{return JSON.parse(new TextDecoder().decode(bytes));}
  catch(_){throw new Error("Request body must contain valid JSON.");}
 }
+async function readApiRequestBody_(req,clientIp){
+ if(!req.body||typeof req.body.tee!=="function")throw new Error("Request body is missing.");
+ const [probeStream,bodyStream]=req.body.tee();
+ const probeReader=probeStream.getReader();
+ let prefix="",probed=0;
+ try{
+  while(probed<2048){
+   const part=await probeReader.read();
+   if(part.done)break;
+   const take=part.value.subarray(0,Math.min(part.value.byteLength,2048-probed));
+   prefix+=new TextDecoder().decode(take);
+   probed+=take.byteLength;
+   if(prefix.includes('"apiAction"')&&prefix.includes('"token"'))break;
+  }
+ }finally{try{await probeReader.cancel();}catch(_){}}
+ const isManu=/"action"\\s*:\\s*"api"/.test(prefix)&&/"apiAction"\\s*:\\s*"manuAsk"/.test(prefix);
+ const tokenMatch=prefix.match(/"token"\\s*:\\s*"([^"\\\\]{1,200})"/);
+ if(isManu&&!tokenMatch){try{await bodyStream.cancel();}catch(_){}throw new Error("Large Manu requests must include a valid signed-in session.");}
+ if(isManu){
+  // Authenticate before buffering an image/PDF payload. Large uploads are
+  // separately rate-limited by network to protect the public Edge endpoint.
+  await requireSession_(tokenMatch[1]);
+  const declared=Number(req.headers.get("content-length")||0);
+  if(Number.isFinite(declared)&&declared>1048576){
+   const ip=cleanText_(String(clientIp||"unknown").split(",")[0],100)||"unknown";
+   if(!await consumeRateLimit_("MF_MANU_LARGE_UPLOAD_IP_"+hashSecret_(ip).slice(0,32),10,900)){
+    try{await bodyStream.cancel();}catch(_){}
+    throw new Error("Too many large Manu uploads from this network. Wait 15 minutes and try again.");
+   }
+  }
+ }
+ return await readJsonBody_(req,isManu?22000000:1048576,bodyStream);
+}
 
 Deno.serve(async req=>{
  const origin=req.headers.get("Origin");
@@ -1133,10 +1167,10 @@ Deno.serve(async req=>{
  if(req.method!=="POST")return apiResponse({error:"Method not allowed."},405,origin);
  if(!APP_URL||!APP_KEY||!APP_PEPPER)return apiResponse({error:"Finance API is not configured. Add the missing Edge Function secrets shown by the health check."},503,origin);
  let actionForLog="unknown",subActionForLog="";
- try{const body=await readJsonBody_(req,1048576);let result;
+ const clientIp=req.headers.get("cf-connecting-ip")||"unknown";
+ try{const body=await readApiRequestBody_(req,clientIp);let result;
   actionForLog=cleanText_(body&&body.action,60)||"unknown";
   subActionForLog=cleanText_(body&&body.apiAction,60);
-  const clientIp=req.headers.get("cf-connecting-ip")||"unknown";
   if(body.action==="registerOrganisation")result=await registerOrganisation(body.payload||{},clientIp);
   else if(body.action==="requestCodeRecovery")result=await requestCodeRecovery_(body.payload||{},clientIp);
   else if(body.action==="verifyCodeRecovery")result=await verifyCodeRecovery_(body.payload||{},clientIp);
