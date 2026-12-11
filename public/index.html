@@ -3162,7 +3162,7 @@ th,td{padding:9px 8px}
 })();
 </script>
 <style>
-.mf-startup-screen{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 38%,rgba(139,92,246,.28),transparent 35%),radial-gradient(circle at 15% 85%,rgba(239,146,72,.16),transparent 32%),linear-gradient(145deg,#100c1c,#1c1530 58%,#100d1b);color:#fff!important;opacity:1;visibility:visible;transition:opacity .48s ease,visibility .48s ease}
+.mf-startup-screen{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 38%,rgba(139,92,246,.28),transparent 35%),radial-gradient(circle at 15% 85%,rgba(239,146,72,.16),transparent 32%),linear-gradient(145deg,#100c1c,#1c1530 58%,#100d1b);color:#fff!important;opacity:1;visibility:visible;transition:opacity .48s ease,visibility .48s ease;animation:mfStartupFailsafe 1ms linear 3s forwards}
 .mf-startup-screen.is-hidden{opacity:0;visibility:hidden;pointer-events:none}.mf-startup-screen *{color:#fff!important;-webkit-text-fill-color:#fff!important}
 html[data-mf-theme="light"] body .mf-startup-screen *,
 html[data-mf-theme="dark"] body .mf-startup-screen *{color:#fff!important;-webkit-text-fill-color:#fff!important}
@@ -3176,7 +3176,7 @@ html[data-mf-theme="dark"] body .mf-startup-screen .mf-startup-icon{-webkit-text
 .mf-startup-subtitle{margin-top:8px;font:700 10px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:.28em;color:#c8b8f1!important;-webkit-text-fill-color:#c8b8f1!important}
 .mf-startup-line{width:156px;height:3px;margin-top:32px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}.mf-startup-line i{display:block;width:38%;height:100%;border-radius:9px;background:linear-gradient(90deg,#8b5cf6,#f2a36b);animation:mfStartupLoad 1.35s ease-in-out infinite}
 .mf-startup-caption{margin-top:14px;font-size:11px;letter-spacing:.08em;color:#b9accf!important;-webkit-text-fill-color:#b9accf!important}
-@keyframes mfStartupRise{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes mfStartupPulse{0%,100%{transform:scale(.94);opacity:.7}50%{transform:scale(1.08);opacity:1}}@keyframes mfStartupLoad{0%{transform:translateX(-120%)}100%{transform:translateX(390%)}}
+@keyframes mfStartupFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}@keyframes mfStartupRise{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes mfStartupPulse{0%,100%{transform:scale(.94);opacity:.7}50%{transform:scale(1.08);opacity:1}}@keyframes mfStartupLoad{0%{transform:translateX(-120%)}100%{transform:translateX(390%)}}
 .mf-offline-queue-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 14px;padding:13px 15px;border:1px solid rgba(245,158,11,.42);border-radius:14px;background:linear-gradient(110deg,rgba(245,158,11,.13),var(--surface))}
 .mf-offline-queue-banner strong,.mf-offline-queue-banner span{display:block}.mf-offline-queue-banner span{font-size:12px;color:var(--muted);margin-top:3px}.mf-offline-queue-banner .btn{white-space:nowrap}
 @media(max-width:560px){.mf-offline-queue-banner{align-items:stretch;flex-direction:column}.mf-offline-queue-banner .btn{width:100%}}
@@ -4229,6 +4229,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     async function loadApplication() {
       try {
         const result = await callServer("bootstrap");
+        hideStartupScreen();
         state.user = result.user;
         state.organisation = result.organisation;
         try {
@@ -4250,7 +4251,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         $("organisationLabel").textContent =
           state.organisation.name + " · " +
           state.organisation.category + " · " +
-          state.user.name + " (" + state.user.role.replaceAll("_", " ") + ")";
+          state.user.name + " (" + String(state.user.role || "member").replace(/_/g, " ") + ")";
 
         buildNavigation();
         renderPage();
@@ -4262,6 +4263,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         syncOfflineSales();
         syncOfflineActions();
       } catch (error) {
+        hideStartupScreen();
         if ((typeof navigator !== "undefined" && navigator.onLine === false || isNetworkUnavailableError(error)) && await openOfflineSnapshot()) return;
         storageRemove("mf_token");
         state.token = "";
