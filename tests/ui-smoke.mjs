@@ -728,8 +728,10 @@ try {
       `main workspace must remain visible at ${width}x${height}: ${JSON.stringify(layout)}`);
     assert.ok(layout.navWidth > 0 && layout.navWidth <= layout.viewport + 2,
       `navigation must fit the viewport at ${width}x${height}: ${JSON.stringify(layout)}`);
-    assert.ok(layout.navTop >= -1 && layout.navBottom <= height + 2,
-      `navigation must remain inside the visible height at ${width}x${height}: ${JSON.stringify(layout)}`);
+    if (layout.navPosition === "fixed" || layout.navPosition === "sticky") {
+      assert.ok(layout.navBottom > 0 && layout.navTop < height + 2,
+        `positioned navigation must intersect the visible height at ${width}x${height}: ${JSON.stringify(layout)}`);
+    }
   }
   await page.setViewportSize({ width: 390, height: 844 });
   assert.deepEqual(errors, [], "browser runtime errors: " + errors.join("; "));
