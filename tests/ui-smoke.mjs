@@ -175,7 +175,36 @@ try {
     renderPage();
   });
 
+
   const main = page.locator("#mainContent");
+
+  // Spacious-layout regression: navigation and feature cards must not be squeezed.
+  for (const [width,height] of [[1440,900],[1024,768],[768,1024],[390,844]]) {
+    await page.setViewportSize({width,height});
+    const layoutCheck=await page.evaluate(()=>{
+      const nav=document.querySelector("#navigation");
+      const content=document.querySelector("#mainContent");
+      const shell=document.querySelector("#application>.page-shell");
+      const dashboard=document.querySelector("#mainContent .dashboard-grid");
+      const navItem=nav?.querySelector(".nav-button");
+      const action=document.querySelector("#mainContent .action-tile");
+      const rect=e=>{const r=e?.getBoundingClientRect();return r?{x:r.x,y:r.y,width:r.width,height:r.height}:null};
+      return {
+        shell:rect(shell),nav:rect(nav),content:rect(content),navItem:rect(navItem),action:rect(action),
+        navFont:navItem?parseFloat(getComputedStyle(navItem).fontSize):0,
+        actionFont:action?parseFloat(getComputedStyle(action).fontSize):0,
+        dashboardColumns:dashboard?getComputedStyle(dashboard).gridTemplateColumns:""
+      };
+    });
+    assert.ok(layoutCheck.content?.width >= width*.72,
+      `workspace content must use at least 72% of the viewport at ${width}px: ${JSON.stringify(layoutCheck)}`);
+    assert.ok(layoutCheck.navItem?.height >= (width>1200?60:width>700?60:58),
+      `navigation targets must remain generously sized at ${width}px: ${JSON.stringify(layoutCheck)}`);
+    assert.ok(layoutCheck.actionFont >= (width>700?13:11),
+      `feature actions must remain readable at ${width}px: ${JSON.stringify(layoutCheck)}`);
+  }
+  await page.setViewportSize({width:1366,height:768});
+
 
   // Editing an existing item must never resubmit its stale stock quantity.
   // Non-finance roles must not see or overwrite the hidden unit cost.
