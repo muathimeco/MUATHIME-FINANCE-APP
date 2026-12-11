@@ -8436,6 +8436,117 @@ html,body{scroll-padding-top:0!important}
  #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button small{font-size:10px!important}
 }
 
+
+/* SPACIOUS WORKSPACE — stop compressing every feature into a narrow column. */
+#application:not(.hidden)>.page-shell{
+ width:calc(100% - 40px)!important;max-width:1880px!important;
+}
+#application:not(.hidden)>.page-shell>.layout{
+ display:grid!important;grid-template-columns:250px minmax(0,1fr)!important;
+ gap:26px!important;align-items:start!important;padding:24px 0 48px!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation.sidebar{
+ position:sticky!important;top:86px!important;inset-inline:auto!important;
+ width:250px!important;min-width:250px!important;max-width:250px!important;
+ max-height:calc(100dvh - 104px)!important;overflow-y:auto!important;overflow-x:hidden!important;
+ display:flex!important;flex-direction:column!important;gap:9px!important;
+ padding:16px!important;border-radius:20px!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button{
+ width:100%!important;min-height:62px!important;flex:0 0 auto!important;
+ display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-start!important;gap:14px!important;padding:11px 14px!important;
+ text-align:left!important;font-size:15px!important;line-height:1.3!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button span{
+ width:42px!important;height:42px!important;flex:0 0 42px!important;font-size:21px!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button small{
+ display:block!important;font-size:14px!important;line-height:1.25!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#mainContent{
+ width:100%!important;min-width:0!important;max-width:none!important;
+ font-size:15px!important;line-height:1.5!important;
+}
+#application:not(.hidden) #mainContent .panel{
+ padding:24px!important;margin-bottom:18px!important;border-radius:18px!important;
+}
+#application:not(.hidden) #mainContent .metric{
+ min-height:100px!important;padding:19px!important;border-radius:16px!important;
+}
+#application:not(.hidden) #mainContent .metric-label{font-size:12px!important}
+#application:not(.hidden) #mainContent .metric-value{font-size:clamp(22px,2vw,30px)!important}
+#application:not(.hidden) #mainContent .action-tile{
+ min-height:62px!important;padding:14px 16px!important;font-size:14px!important;
+}
+#application:not(.hidden) #mainContent .action-tile span{font-size:18px!important}
+#application:not(.hidden) #mainContent .dashboard-grid{
+ grid-template-columns:minmax(0,1fr)!important;gap:18px!important;
+}
+#application:not(.hidden) #mainContent .quick-actions{
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;
+}
+#application:not(.hidden) #mainContent .page-heading{margin-bottom:18px!important}
+#application:not(.hidden) #mainContent .page-heading h2{font-size:clamp(23px,2vw,30px)!important}
+#application:not(.hidden) #mainContent h3{font-size:17px!important}
+#application:not(.hidden) #mainContent .table-wrap{font-size:14px!important}
+#application:not(.hidden) #mainContent th,
+#application:not(.hidden) #mainContent td{padding:12px 14px!important;font-size:13px!important}
+
+/* Medium screens: full-width horizontal navigation, never a squeezed two-column dashboard. */
+@media(max-width:1200px){
+ #application:not(.hidden)>.page-shell{width:calc(100% - 32px)!important}
+ #application:not(.hidden)>.page-shell>.layout{
+  display:flex!important;flex-direction:column!important;gap:16px!important;padding-top:14px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation.sidebar{
+  position:static!important;inset:auto!important;transform:none!important;
+  width:100%!important;min-width:0!important;max-width:none!important;max-height:none!important;
+  flex-direction:row!important;align-items:stretch!important;overflow-x:auto!important;overflow-y:hidden!important;
+  gap:9px!important;padding:10px!important;border-radius:16px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button{
+  flex:0 0 132px!important;width:132px!important;min-width:132px!important;
+  min-height:68px!important;flex-direction:column!important;justify-content:center!important;
+  align-items:center!important;gap:5px!important;padding:8px 6px!important;text-align:center!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button span{
+  width:34px!important;height:34px!important;flex:0 0 34px!important;font-size:18px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button small{font-size:12px!important;text-align:center!important}
+ #application:not(.hidden) #mainContent .dashboard-grid{grid-template-columns:minmax(0,1fr)!important}
+ #application:not(.hidden) #mainContent .quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #application:not(.hidden) #mainContent .metrics{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))!important}
+}
+
+/* Phones: retain a clear touch dock, while the actual workspace remains full width. */
+@media(max-width:700px){
+ #application:not(.hidden)>.page-shell{width:calc(100% - 20px)!important}
+ #application:not(.hidden)>.page-shell>.layout{padding:10px 0 calc(112px + env(safe-area-inset-bottom))!important;gap:12px!important}
+ #application:not(.hidden)>.page-shell>.layout>#navigation.sidebar{
+  position:fixed!important;left:8px!important;right:8px!important;top:auto!important;
+  bottom:max(8px,env(safe-area-inset-bottom))!important;z-index:100!important;
+  width:auto!important;max-width:none!important;min-width:0!important;max-height:82px!important;
+  flex-direction:row!important;gap:5px!important;padding:7px!important;overflow-x:auto!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button{
+  flex:0 0 76px!important;width:76px!important;min-width:76px!important;
+  min-height:66px!important;flex-direction:column!important;gap:4px!important;padding:5px 3px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button span{
+  width:34px!important;height:34px!important;flex-basis:34px!important;font-size:18px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button small{font-size:10px!important}
+ #application:not(.hidden) #mainContent .panel{padding:16px!important;margin-bottom:12px!important}
+ #application:not(.hidden) #mainContent .quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ #application:not(.hidden) #mainContent .action-tile{min-height:58px!important;padding:10px!important;font-size:12px!important}
+ #application:not(.hidden) #mainContent .metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+}
+@media(max-width:390px){
+ #application:not(.hidden) #mainContent .quick-actions{grid-template-columns:minmax(0,1fr)!important}
+ #application:not(.hidden) #mainContent .metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+
 </style>
 </body>
 </html>
