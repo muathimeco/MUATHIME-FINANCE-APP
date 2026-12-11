@@ -279,7 +279,16 @@ try {
     mainLeft: document.querySelector("#mainContent").getBoundingClientRect().left,
     navRight: document.querySelector("#navigation").getBoundingClientRect().right
   }));
-  assert.match(desktopLayout.columns, /208px|20[0-9]px|21[0-9]px/, "desktop must retain a dedicated left navigation column");
+  assert.match(desktopLayout.columns, /236px/, "desktop must retain the full-size 236px left navigation rail");
+  assert.ok(desktopLayout.navWidth >= 232, "desktop sidebar must not collapse into a narrow icon strip");
+  const desktopNavButtons = await page.locator("#navigation .nav-button").evaluateAll(items => items.map(el => ({
+    height: el.getBoundingClientRect().height,
+    labelSize: parseFloat(getComputedStyle(el.querySelector("small")).fontSize),
+    label: (el.innerText || "").trim()
+  })));
+  assert.ok(desktopNavButtons.length >= 5, "CEO sidebar must expose the full set of permitted sections");
+  assert.ok(desktopNavButtons.every(item => item.height >= 56 && item.labelSize >= 13 && item.label.length > 0),
+    "desktop navigation labels and touch targets must be large and readable");
   assert.ok(desktopLayout.mainLeft >= desktopLayout.navRight, "desktop sidebar must not overlap the workspace");
   assert.equal(desktopLayout.navTop, "88px", "desktop sidebar must remain sticky below the header");
 
