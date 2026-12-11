@@ -4248,6 +4248,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
         $("authentication").classList.add("hidden");
         $("application").classList.remove("hidden");
+        window.scrollTo(0, 0);
+        requestAnimationFrame(function(){ window.scrollTo(0, 0); });
         $("organisationLabel").textContent =
           state.organisation.name + " · " +
           state.organisation.category + " · " +
@@ -8127,6 +8129,65 @@ html[data-mf-theme="dark"] #application .app-header .tiny,
 body.dark #application .app-header .brand-lockup .brand,
 body.dark #application .app-header #organisationLabel,
 body.dark #application .app-header .tiny{color:var(--text)!important;-webkit-text-fill-color:var(--text)!important}
+
+/* POST-LOGIN VISIBILITY REPAIR — keep the workspace at the top and at readable scale. */
+#application:not(.hidden){
+ display:block!important;
+ position:relative!important;
+ inset:auto!important;
+ min-height:100vh!important;
+ min-height:100dvh!important;
+ width:100%!important;
+ margin:0!important;
+ padding:0!important;
+ align-self:stretch!important;
+}
+#application:not(.hidden)>.page-shell{
+ position:relative!important;
+ inset:auto!important;
+ top:0!important;
+ margin:0 auto!important;
+ padding-top:0!important;
+ width:min(1760px,calc(100% - 32px))!important;
+ max-width:1760px!important;
+ transform:none!important;
+ zoom:1!important;
+}
+#application:not(.hidden) .app-header{
+ position:relative!important;
+ top:0!important;
+ min-height:64px!important;
+ padding-block:12px!important;
+}
+#application:not(.hidden) .layout{
+ margin-top:0!important;
+ padding-top:14px!important;
+}
+#application:not(.hidden) #mainContent{
+ font-size:14px!important;
+ line-height:1.45!important;
+}
+#application:not(.hidden) .panel,
+#application:not(.hidden) .metric,
+#application:not(.hidden) .action-tile{
+ font-size:inherit!important;
+}
+#application:not(.hidden) .panel h1,
+#application:not(.hidden) .panel h2,
+#application:not(.hidden) .panel h3,
+#application:not(.hidden) .page-heading h1,
+#application:not(.hidden) .page-heading h2{
+ line-height:1.25!important;
+}
+@media(max-width:1100px){
+ #application:not(.hidden)>.page-shell{width:calc(100% - 24px)!important}
+ #application:not(.hidden) .layout{padding-top:10px!important}
+}
+@media(max-width:650px){
+ #application:not(.hidden)>.page-shell{width:calc(100% - 16px)!important}
+ #application:not(.hidden) .app-header{padding-block:9px!important}
+}
+
 </style>
 </body>
 </html>
