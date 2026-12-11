@@ -8190,6 +8190,16 @@ html,body{scroll-padding-top:0!important}
  #application:not(.hidden) .app-header{padding-block:9px!important}
 }
 
+
+/* CRITICAL AUTH SCREEN COLLAPSE:
+   #authentication.auth-shell has higher selector specificity than .hidden.
+   Without this override the hidden login screen still occupies a full viewport
+   and pushes the signed-in workspace below the visible screen. */
+#authentication.auth-shell.hidden{display:none!important;visibility:hidden!important;pointer-events:none!important}
+#authentication.auth-shell:not(.hidden){display:grid!important}
+#application.hidden{display:none!important}
+#application:not(.hidden){display:block!important}
+
 </style>
 </body>
 </html>
