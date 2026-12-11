@@ -164,6 +164,12 @@ try {
     s.currentPage = "overview";
     document.getElementById("authentication").classList.add("hidden");
     document.getElementById("application").classList.remove("hidden");
+    const authScreen=document.getElementById("authentication");
+    if(getComputedStyle(authScreen).display!=="none") throw new Error("Hidden login screen must collapse completely after sign-in.");
+    const appShell=document.querySelector("#application>.page-shell");
+    const appTop=appShell.getBoundingClientRect().top;
+    if(appTop>4) throw new Error("Signed-in workspace must start at the top of the screen; got "+appTop+"px.");
+
     document.getElementById("organisationLabel").textContent = "Test Shop";
     buildNavigation();
     renderPage();
