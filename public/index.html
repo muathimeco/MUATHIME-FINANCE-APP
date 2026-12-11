@@ -8131,6 +8131,8 @@ body.dark #application .app-header #organisationLabel,
 body.dark #application .app-header .tiny{color:var(--text)!important;-webkit-text-fill-color:var(--text)!important}
 
 /* POST-LOGIN VISIBILITY REPAIR — keep the workspace at the top and at readable scale. */
+html,body{scroll-padding-top:0!important}
+#application:not(.hidden) .page-shell{inset-block-start:0!important}
 #application:not(.hidden){
  display:block!important;
  position:relative!important;
