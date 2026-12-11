@@ -8101,6 +8101,18 @@ body{min-width:0!important;padding-bottom:0!important;overscroll-behavior-x:none
   width:auto!important;max-width:none!important;grid-column:1!important;grid-row:1!important;
  }
 }
+
+/* Manu AI keeps a recognisable focused workspace, using the new blue/teal palette. */
+#application .manu-hero{
+ position:relative!important;overflow:hidden!important;padding:clamp(20px,4vw,34px)!important;
+ border:1px solid rgba(74,144,226,.28)!important;border-radius:20px!important;
+ background:radial-gradient(circle at 92% 12%,rgba(45,212,191,.22),transparent 34%),
+ linear-gradient(120deg,#10213b,#173d67 58%,#176b78)!important;
+ color:#f8fbff!important;box-shadow:0 16px 42px rgba(20,48,90,.17)!important;
+}
+#application .manu-hero h2{color:#fff!important;font-size:clamp(23px,3vw,32px)!important;letter-spacing:-.04em!important}
+#application .manu-hero p{color:#d8e8f8!important;line-height:1.6!important}
+#application .manu-chat,#application .manu-compose{border-radius:14px!important}
 </style>
 </body>
 </html>
