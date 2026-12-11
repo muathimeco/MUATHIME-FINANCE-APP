@@ -674,6 +674,25 @@ try {
   await page.waitForTimeout(100);
   const narrow = await page.evaluate(() => ({ viewport:document.documentElement.clientWidth, page:document.documentElement.scrollWidth }));
   assert.ok(narrow.page <= narrow.viewport + 2, "320px phone layout must not create horizontal page overflow: " + JSON.stringify(narrow));
+
+  // Cross-device regression sweep: small phones, large phones, tablets,
+  // compact laptops and wide desktop must keep the workspace inside the viewport.
+  for (const width of [350, 360, 375, 430, 540, 720, 768, 820, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: width <= 720 ? 780 : 900 });
+    await page.waitForTimeout(25);
+    const layout = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      page: document.documentElement.scrollWidth,
+      main: document.getElementById("mainContent")?.getBoundingClientRect().width || 0,
+      nav: document.getElementById("navigation")?.getBoundingClientRect().width || 0
+    }));
+    assert.ok(layout.page <= layout.viewport + 2,
+      `responsive layout must not overflow at ${width}px: ${JSON.stringify(layout)}`);
+    assert.ok(layout.main > 0, `main workspace must remain visible at ${width}px`);
+    assert.ok(layout.nav > 0 && layout.nav <= layout.viewport + 2,
+      `navigation must fit the viewport at ${width}px: ${JSON.stringify(layout)}`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   assert.deepEqual(errors, [], "browser runtime errors: " + errors.join("; "));
   console.log("PASS: login screen, overview, sales, stock, expenses, sales history, staff, reports, accounting, Manu AI, mobile layout, no page errors.");
   await context.close();
