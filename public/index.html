@@ -8113,6 +8113,18 @@ body{min-width:0!important;padding-bottom:0!important;overscroll-behavior-x:none
 #application .manu-hero h2{color:#fff!important;font-size:clamp(23px,3vw,32px)!important;letter-spacing:-.04em!important}
 #application .manu-hero p{color:#d8e8f8!important;line-height:1.6!important}
 #application .manu-chat,#application .manu-compose{border-radius:14px!important}
+
+/* Theme text on the header/sidebar must inherit the active palette, not legacy white. */
+#application .app-header{color:var(--text)!important}
+#application .sidebar{color:var(--text)!important}
+html[data-mf-theme="dark"] #application .app-header,
+body.dark #application .app-header{background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important}
+html[data-mf-theme="dark"] #application .app-header .brand-lockup .brand,
+html[data-mf-theme="dark"] #application .app-header #organisationLabel,
+html[data-mf-theme="dark"] #application .app-header .tiny,
+body.dark #application .app-header .brand-lockup .brand,
+body.dark #application .app-header #organisationLabel,
+body.dark #application .app-header .tiny{color:var(--text)!important;-webkit-text-fill-color:var(--text)!important}
 </style>
 </body>
 </html>
