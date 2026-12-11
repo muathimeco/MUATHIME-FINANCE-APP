@@ -8072,5 +8072,35 @@ body{min-width:0!important;padding-bottom:0!important;overscroll-behavior-x:none
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
+
+/* Explicit frame-level layout contract: outrank older fixed-dock selectors. */
+#application>.page-shell>.layout{
+ display:grid!important;grid-template-columns:minmax(0,216px) minmax(0,1fr)!important;
+ gap:20px!important;align-items:start!important;
+}
+#application>.page-shell>.layout>#navigation.sidebar{
+ position:sticky!important;top:88px!important;left:auto!important;right:auto!important;bottom:auto!important;
+ transform:none!important;width:auto!important;max-width:none!important;min-width:0!important;
+ grid-column:1!important;grid-row:1!important;align-self:start!important;
+}
+#application>.page-shell>.layout>#mainContent{
+ grid-column:2!important;grid-row:1!important;min-width:0!important;width:100%!important;max-width:100%!important;
+}
+@media(max-width:1100px){
+ #application>.page-shell>.layout{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+ #application>.page-shell>.layout>#navigation.sidebar{
+  position:static!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;
+  transform:none!important;width:100%!important;max-width:100%!important;grid-column:1!important;grid-row:1!important;
+ }
+ #application>.page-shell>.layout>#mainContent{grid-column:1!important;grid-row:2!important}
+}
+@media(max-width:720px){
+ #application>.page-shell>.layout>#navigation.sidebar{
+  position:fixed!important;left:8px!important;right:8px!important;top:auto!important;
+  bottom:max(8px,env(safe-area-inset-bottom))!important;transform:none!important;
+  width:auto!important;max-width:none!important;grid-column:1!important;grid-row:1!important;
+ }
+}
+</style>
 </body>
 </html>
