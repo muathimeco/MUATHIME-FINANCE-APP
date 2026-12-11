@@ -78,6 +78,24 @@ try {
   assert.equal(await page.locator("#loginPane .form-heading p").innerText(), "Enter your access code to continue.", "the login helper text should stay short");
   assert.equal(await page.locator("#loginButton").innerText(), "Sign in", "the login action should have a short label");
   assert.match(await page.locator(".auth-code-hint").innerText(), /CEO or staff code, not the business code/, "the login must distinguish personal access codes from organisation codes");
+
+  // The sign-in card and its controls must resize without clipping on narrow,
+  // portrait, tablet and wide displays before a user even enters the app.
+  for (const [width,height] of [[280,640],[320,720],[375,812],[430,932],[768,1024],[1024,768],[1440,900]]) {
+    await page.setViewportSize({width,height});
+    const authLayout=await page.evaluate(()=>{
+      const card=document.querySelector("#authentication .auth-card");
+      const input=document.querySelector("#authentication input:not([type=checkbox])");
+      const r=card?.getBoundingClientRect();
+      return {viewport:document.documentElement.clientWidth,page:document.documentElement.scrollWidth,
+        cardLeft:r?.left??-1,cardRight:r?.right??99999,inputWidth:input?.getBoundingClientRect().width??0};
+    });
+    assert.ok(authLayout.page<=width+2,`login must not overflow at ${width}px: ${JSON.stringify(authLayout)}`);
+    assert.ok(authLayout.cardLeft>=-1&&authLayout.cardRight<=width+2,
+      `login card must fit at ${width}px: ${JSON.stringify(authLayout)}`);
+    assert.ok(authLayout.inputWidth>0,`login input must remain visible at ${width}px`);
+  }
+  await page.setViewportSize({width:1366,height:768});
   assert.equal(await page.locator(".auth-hero").count(), 0, "the previous split-screen login concept should be removed");
   assert.equal(await page.locator("#publicAbout").count(), 0, "the public explainer below sign-in should be removed");
 
@@ -675,22 +693,43 @@ try {
   const narrow = await page.evaluate(() => ({ viewport:document.documentElement.clientWidth, page:document.documentElement.scrollWidth }));
   assert.ok(narrow.page <= narrow.viewport + 2, "320px phone layout must not create horizontal page overflow: " + JSON.stringify(narrow));
 
-  // Cross-device regression sweep: small phones, large phones, tablets,
-  // compact laptops and wide desktop must keep the workspace inside the viewport.
-  for (const width of [350, 360, 375, 430, 540, 720, 768, 820, 1024, 1280, 1440]) {
-    await page.setViewportSize({ width, height: width <= 720 ? 780 : 900 });
-    await page.waitForTimeout(25);
-    const layout = await page.evaluate(() => ({
-      viewport: document.documentElement.clientWidth,
-      page: document.documentElement.scrollWidth,
-      main: document.getElementById("mainContent")?.getBoundingClientRect().width || 0,
-      nav: document.getElementById("navigation")?.getBoundingClientRect().width || 0
-    }));
+  // Test fluid resizing across narrow phones, foldables, tablets, laptops,
+  // desktop monitors, short landscape displays and browser zoom-like widths.
+  const viewportCases = [
+    [280, 640], [320, 720], [350, 780], [360, 800], [375, 812],
+    [390, 844], [430, 932], [540, 720], [600, 900], [720, 900],
+    [768, 1024], [820, 1180], [900, 600], [1024, 768],
+    [1100, 700], [1280, 720], [1440, 900], [1920, 1080],
+    [844, 390], [915, 412], [1024, 480]
+  ];
+  for (const [width, height] of viewportCases) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(30);
+    const layout = await page.evaluate(() => {
+      const nav = document.getElementById("navigation");
+      const main = document.getElementById("mainContent");
+      const shell = document.querySelector("#application>.page-shell");
+      const nr = nav?.getBoundingClientRect();
+      return {
+        viewport: document.documentElement.clientWidth,
+        page: document.documentElement.scrollWidth,
+        viewportHeight: window.innerHeight,
+        main: main?.getBoundingClientRect().width || 0,
+        shell: shell?.getBoundingClientRect().width || 0,
+        navWidth: nr?.width || 0,
+        navTop: nr?.top || 0,
+        navBottom: nr?.bottom || 0,
+        navPosition: nav ? getComputedStyle(nav).position : ""
+      };
+    });
     assert.ok(layout.page <= layout.viewport + 2,
-      `responsive layout must not overflow at ${width}px: ${JSON.stringify(layout)}`);
-    assert.ok(layout.main > 0, `main workspace must remain visible at ${width}px`);
-    assert.ok(layout.nav > 0 && layout.nav <= layout.viewport + 2,
-      `navigation must fit the viewport at ${width}px: ${JSON.stringify(layout)}`);
+      `responsive layout must not overflow at ${width}x${height}: ${JSON.stringify(layout)}`);
+    assert.ok(layout.main > 0 && layout.shell > 0,
+      `main workspace must remain visible at ${width}x${height}: ${JSON.stringify(layout)}`);
+    assert.ok(layout.navWidth > 0 && layout.navWidth <= layout.viewport + 2,
+      `navigation must fit the viewport at ${width}x${height}: ${JSON.stringify(layout)}`);
+    assert.ok(layout.navTop >= -1 && layout.navBottom <= height + 2,
+      `navigation must remain inside the visible height at ${width}x${height}: ${JSON.stringify(layout)}`);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   assert.deepEqual(errors, [], "browser runtime errors: " + errors.join("; "));
