@@ -264,7 +264,6 @@ try {
     content: document.querySelector("#mainContent").getBoundingClientRect().width,
     navPosition: getComputedStyle(document.querySelector("#navigation")).position
   }));
-  console.log("DESKTOP_GEOMETRY", JSON.stringify(desktopGeometry));
   assert.ok(desktopGeometry.content > desktopGeometry.shell * .55, "desktop dashboard must use the available workspace width");
   assert.notEqual(desktopGeometry.navPosition, "fixed", "desktop navigation must stay in the page sidebar, not float over content");
   const desktopLayout = await page.evaluate(() => ({
