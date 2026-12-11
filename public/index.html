@@ -8350,6 +8350,92 @@ html,body{scroll-padding-top:0!important}
  #application:not(.hidden) .nav-button{transition:none!important}
 }
 
+
+/* FINAL NAVIGATION CONTRACT — readable desktop rail; full-width touch dock on small screens. */
+#application:not(.hidden)>.page-shell>.layout{
+ display:grid!important;
+ grid-template-columns:236px minmax(0,1fr)!important;
+ gap:22px!important;
+ align-items:start!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation.sidebar{
+ position:sticky!important;top:88px!important;left:auto!important;right:auto!important;bottom:auto!important;
+ transform:none!important;width:236px!important;min-width:236px!important;max-width:236px!important;
+ max-height:calc(100dvh - 104px)!important;overflow-x:hidden!important;overflow-y:auto!important;
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;
+ padding:16px!important;border:1px solid var(--border)!important;border-radius:20px!important;
+ background:var(--surface)!important;box-shadow:var(--shadow)!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button{
+ display:flex!important;flex:0 0 auto!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-start!important;gap:14px!important;width:100%!important;min-width:0!important;
+ min-height:58px!important;padding:10px 13px!important;margin:0!important;
+ border:1px solid transparent!important;border-radius:14px!important;
+ text-align:left!important;white-space:normal!important;font-size:14px!important;
+ font-weight:750!important;line-height:1.25!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button span{
+ flex:0 0 40px!important;width:40px!important;height:40px!important;
+ display:grid!important;place-items:center!important;border-radius:12px!important;font-size:20px!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button small{
+ display:block!important;font-size:14px!important;line-height:1.25!important;font-weight:750!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button.active{
+ border-color:color-mix(in srgb,var(--blue) 30%,var(--border))!important;
+ background:color-mix(in srgb,var(--blue) 9%,var(--surface))!important;
+ box-shadow:inset 4px 0 0 var(--blue)!important;
+ color:var(--blue-deep)!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#mainContent{
+ min-width:0!important;width:100%!important;max-width:100%!important;
+}
+@media(max-width:1100px){
+ #application:not(.hidden)>.page-shell>.layout{
+  display:block!important;grid-template-columns:minmax(0,1fr)!important;
+  padding-bottom:122px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation.sidebar{
+  position:fixed!important;left:12px!important;right:12px!important;top:auto!important;
+  bottom:max(12px,env(safe-area-inset-bottom))!important;transform:none!important;
+  width:auto!important;min-width:0!important;max-width:none!important;max-height:88px!important;
+  overflow-x:auto!important;overflow-y:hidden!important;flex-direction:row!important;
+  align-items:stretch!important;justify-content:flex-start!important;gap:8px!important;
+  padding:9px!important;border-radius:18px!important;z-index:100!important;
+  scrollbar-width:none!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation.sidebar::-webkit-scrollbar{display:none!important}
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button{
+  flex:0 0 88px!important;flex-direction:column!important;justify-content:center!important;
+  align-items:center!important;gap:5px!important;width:88px!important;min-width:88px!important;
+  min-height:68px!important;padding:6px 4px!important;text-align:center!important;font-size:11px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button span{
+  flex:0 0 36px!important;width:36px!important;height:36px!important;font-size:19px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button small{
+  display:block!important;font-size:11px!important;line-height:1.15!important;text-align:center!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button.active{
+  box-shadow:inset 0 -3px 0 var(--blue)!important;
+ }
+}
+@media(max-width:520px){
+ #application:not(.hidden)>.page-shell>.layout{padding-bottom:110px!important}
+ #application:not(.hidden)>.page-shell>.layout>#navigation.sidebar{
+  left:7px!important;right:7px!important;bottom:max(7px,env(safe-area-inset-bottom))!important;
+  gap:4px!important;padding:7px!important;max-height:82px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button{
+  flex-basis:76px!important;width:76px!important;min-width:76px!important;
+  min-height:64px!important;padding:5px 3px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button span{
+  flex-basis:34px!important;width:34px!important;height:34px!important;font-size:18px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button small{font-size:10px!important}
+}
+
 </style>
 </body>
 </html>
