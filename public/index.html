@@ -5434,9 +5434,9 @@ body[data-mf-theme="light"] #application .nav-button.active span{
       const dark = document.documentElement.dataset.mfTheme === "dark";
       const palette = dark
         ? {nav:"#1b1c2d", text:"#f4f3fb", active:"#6d5ce8", icon:"#30314a", iconText:"#ffffff",
-           welcome:"#24263a", tile:"#24263a", tileBorder:"#3b3d54", tileIcon:"#383451"}
+           welcome:"#24263a", tile:"#24263a", tileBorder:"#3b3d54", tileIcon:"#383451", tileIconText:"#c5baff"}
         : {nav:"#25243d", text:"#202238", active:"#6d5ce8", icon:"#3b385b", iconText:"#ffffff",
-           welcome:"#ffffff", tile:"#ffffff", tileBorder:"#e4e4ef", tileIcon:"#efedff"};
+           welcome:"#ffffff", tile:"#ffffff", tileBorder:"#e4e4ef", tileIcon:"#efedff", tileIconText:"#5845d1"};
       const important = (el, name, value) => {
         if (el) el.style.setProperty(name, value, "important");
       };
@@ -5469,7 +5469,7 @@ body[data-mf-theme="light"] #application .nav-button.active span{
       const welcome=document.querySelector("#mainContent .welcome-strip");
       if(welcome){
         important(welcome,"background-color",palette.welcome);
-        important(welcome,"background-image",dark?"linear-gradient(115deg,#1c3448,#29465a)":"linear-gradient(115deg,#eaf0f4,#ffffff)");
+        important(welcome,"background-image",dark?"linear-gradient(115deg,#292842,#24263a)":"linear-gradient(115deg,#f0effb,#ffffff)");
         important(welcome,"color",palette.text);
         important(welcome,"border-color",dark?"#526b7d":"#d2dce4");
         welcome.querySelectorAll("*").forEach(el=>{
@@ -5489,8 +5489,8 @@ body[data-mf-theme="light"] #application .nav-button.active span{
         important(tile,"opacity","1");
         tile.querySelectorAll("*").forEach(el=>{
           const isIcon=el.classList&&el.classList.contains("action-icon");
-          important(el,"color",isIcon?palette.iconText:palette.text);
-          important(el,"-webkit-text-fill-color",isIcon?palette.iconText:palette.text);
+          important(el,"color",isIcon?palette.tileIconText:palette.text);
+          important(el,"-webkit-text-fill-color",isIcon?palette.tileIconText:palette.text);
           important(el,"opacity","1");
           if(isIcon) important(el,"background-color",palette.tileIcon);
         });
