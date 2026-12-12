@@ -106,7 +106,7 @@ const canvas=document.getElementById('dt-film-canvas'),ctx=canvas.getContext('2d
 const copy=document.getElementById('dt-film-copy'),title=document.getElementById('dt-film-title'),desc=document.getElementById('dt-film-desc'),kicker=document.getElementById('dt-film-kicker');
 const progress=document.getElementById('dt-film-progress'),timeLabel=document.getElementById('dt-film-time');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,baseDuration=92000;let duration=baseDuration,outroStarted=false;
-let start=0,raf=0,finished=false,audio=null,voiceLoading=false,lastChapter=-1,runToken=0;const skipButton=document.getElementById('dt-film-skip');
+let start=0,raf=0,finished=false,audio=null,voiceLoading=false,lastChapter=-1,runToken=0,voiceRunId=0;const skipButton=document.getElementById('dt-film-skip');
 let sfxEnabled=false,sfxContext=null,lastSfxAt=0;
 function sfx(kind="tick"){if(!sfxEnabled)return;const now=performance.now();if(now-lastSfxAt<75)return;lastSfxAt=now;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!sfxContext)sfxContext=new AC();if(sfxContext.state==="suspended")sfxContext.resume();const t=sfxContext.currentTime,g=sfxContext.createGain(),o=sfxContext.createOscillator();g.connect(sfxContext.destination);o.connect(g);const tones={tick:[920,680,.075],click:[520,360,.075],chapter:[620,880,.22],zoom:[180,620,.22],whoosh:[260,90,.16],logo:[420,980,.48],success:[740,1180,.42]};const a=tones[kind]||tones.tick;o.type=kind==="whoosh"?"sawtooth":"sine";o.frequency.setValueAtTime(a[0],t);o.frequency.exponentialRampToValueAtTime(Math.max(60,a[1]),t+a[2]);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(kind==="whoosh"?.018:.035,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+a[2]);o.start(t);o.stop(t+a[2]+.02)}catch{}}
 function setSfx(on){sfxEnabled=!!on;const b=document.getElementById("dt-film-soundfx");b?.setAttribute("aria-pressed",String(sfxEnabled));if(b)b.textContent=sfxEnabled?"♫ Effects on":"♫ Effects off";if(sfxEnabled)sfx("click")}
@@ -231,8 +231,38 @@ el.remove();if(target)target.style.visibility='';
 }
 const narration="Welcome to Daythime. Think of it as one calm place for the things that make up your day. Let’s take a look around. First, create your personal space with your name, email address and a password. When you return, sign in with the same details. Your workspace is ready. Home gives you a quick picture of what is happening, with open tasks, recent notes and upcoming events together. Need to remember something? Add a task, give it a clear title, and mark it complete when you finish. Your progress updates as you go. Notes are for the information you want to keep close. Add a title, write your thoughts, and save. Memories are for details you want to find again later. Keep them useful, and never store passwords or private security codes. Events help you keep track of important dates. Add a name and date, and Daythime brings your upcoming plans together. Now meet Daythime AI. Ask it to help write a message, organise an idea, explain a topic or make a plan. You can keep the conversation going with follow-up questions. Always check important details before acting on them. You can also choose a photo or document from your device. At the moment, this is a local file selection; cloud file storage and Gmail or Calendar connections are not switched on yet. And wherever you work, Daythime adapts. On a phone, the layout is compact. On a tablet, there is more room. On a laptop, you can see more of your workspace at once. One account, one familiar workspace, across your screens. That’s Daythime. Start with one small thing, and make room for your day.";
 let voiceEnabled=false,voiceUrl=null;
-async function soundOn(){if(voiceLoading||voiceEnabled)return;voiceLoading=true;const button=document.getElementById('dt-film-audio-hint');if(button)button.textContent='Loading voice…';try{audio=new Audio('/tutorial-voice.mp3');audio.preload='auto';await new Promise((resolve,reject)=>{audio.onloadedmetadata=resolve;audio.onerror=()=>reject(new Error('Narration audio could not be loaded.'))});if(Number.isFinite(audio.duration)&&audio.duration>10)duration=Math.max(baseDuration,audio.duration*1000+4300);audio.onended=()=>{voiceLoading=false;voiceEnabled=true;if(button)button.textContent=' ';if(!outroStarted){outroStarted=true;duration=Math.max(duration,audio.duration*1000+4300);if('speechSynthesis' in window){const line=new SpeechSynthesisUtterance('You’re ready to go.');line.lang='en-US';line.rate=.94;line.pitch=1.02;line.onend=()=>{voiceEnabled=false;if(button)button.textContent=' '};const voices=speechSynthesis.getVoices();const preferred=voices.find(v=>/Jenny|Aria|Samantha|Google US English|Natural/i.test(v.name)&&/^en/i.test(v.lang))||voices.find(v=>/^en-US/i.test(v.lang));if(preferred)line.voice=preferred;speechSynthesis.speak(line)}}};await audio.play();voiceEnabled=true;voiceLoading=false;if(button)button.textContent=' ';start=0;cancelAnimationFrame(raf);lastChapter=-1;raf=requestAnimationFrame(v=>frame(v,runToken))}catch(e){voiceLoading=false;voiceEnabled=false;audio=null;if(button)button.textContent='Tap anywhere to hear the voice';console.warn('Daythime narration:',e)}}
-function soundOff(){if(audio){audio.pause();audio.currentTime=0;audio=null}if('speechSynthesis' in window)speechSynthesis.cancel();voiceEnabled=false;voiceLoading=false;const hint=document.getElementById('dt-film-audio-hint');if(hint)hint.textContent=' '}
+const narrationParts=[
+"Welcome to Daythime. Think of it as one calm place for the things that make up your day. Let’s take a look around.",
+"First, create your personal space with your name, email address and a password.",
+"When you return, sign in with the same details.",
+"Your workspace is ready. Home gives you a quick picture of what is happening, with open tasks, recent notes and upcoming events together.",
+"Need to remember something? Add a task, give it a clear title, and mark it complete when you finish. Your progress updates as you go.",
+"Notes are for the information you want to keep close. Add a title, write your thoughts, and save.",
+"Memories are for details you want to find again later. Keep them useful, and never store passwords or private security codes.",
+"Events help you keep track of important dates. Add a name and date, and Daythime brings your upcoming plans together.",
+"Now meet Daythime AI. Ask it to help write a message, organise an idea, explain a topic or make a plan. You can keep the conversation going with follow-up questions. Always check important details before acting on them.",
+"You can also choose a photo or document from your device. At the moment, this is a local file selection; cloud file storage and Gmail or Calendar connections are not switched on yet.",
+"And wherever you work, Daythime adapts. On a phone, the layout is compact. On a tablet, there is more room. On a laptop, you can see more of your workspace at once. One account, one familiar workspace, across your screens.",
+"That’s Daythime. Start with one small thing, and make room for your day."
+];
+function speakNarrationAt(ms){
+ if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))throw new Error("Voice playback is not supported in this browser.");
+ const sceneTime=ms*baseDuration/duration;
+ const chapterIndex=chapters.reduce((a,c,j)=>sceneTime>=c.at?j:a,0);
+ const textToSpeak=narrationParts.slice(chapterIndex).join(" ");
+ const id=++voiceRunId;
+ speechSynthesis.cancel();
+ const line=new SpeechSynthesisUtterance(textToSpeak);
+ line.lang="en-US";line.rate=1.06;line.pitch=1.0;line.volume=1;
+ const voices=speechSynthesis.getVoices();
+ const preferred=voices.find(v=>/Jenny|Aria|Samantha|Google US English|Natural/i.test(v.name)&&/^en/i.test(v.lang))||voices.find(v=>/^en-US/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));
+ if(preferred)line.voice=preferred;
+ line.onend=()=>{if(id===voiceRunId)voiceEnabled=false};
+ line.onerror=()=>{if(id===voiceRunId)voiceEnabled=false};
+ voiceEnabled=true;speechSynthesis.speak(line);
+}
+async function soundOn(){if(voiceEnabled)return;const hint=document.getElementById("dt-film-audio-hint");try{const words=narrationParts.join(" ").trim().split(/\s+/).length;duration=Math.max(baseDuration,Math.round(words/2.48*1000+1800));speakNarrationAt(Math.max(0,performance.now()-start));if(hint)hint.textContent=" ";}catch(e){if(hint)hint.textContent="Tap anywhere to hear the voice";console.warn("Daythime narration:",e)}}
+function soundOff(){voiceRunId++;if("speechSynthesis" in window)speechSynthesis.cancel();voiceEnabled=false;voiceLoading=false;const hint=document.getElementById("dt-film-audio-hint");if(hint)hint.textContent=" ";}
 async function finish(token){
 if(finished||token!==runToken)return;finished=true;runToken++;const closeToken=runToken;skipButton.disabled=true;cancelAnimationFrame(raf);if('speechSynthesis' in window)speechSynthesis.cancel();soundOff();try{localStorage.setItem('daythime_intro_seen','1')}catch{}
 if(token&&localStorage.getItem('daythime_token')){await boot()}else if(typeof window.show==='function')window.show('auth');else{document.getElementById('landing')?.classList.add('hidden');document.getElementById('auth')?.classList.remove('hidden')}
@@ -244,7 +274,7 @@ async function begin(){
 if(film.style.display==='flex'&&!finished)return;runToken++;const token=runToken;finished=false;outroStarted=false;skipButton.disabled=true;start=0;lastChapter=-1;cancelAnimationFrame(raf);soundOff();film.classList.remove('out');film.style.display='flex';copy.style.opacity='0';progress.style.width='0%';duration=baseDuration;timeLabel.textContent='00:00 / 01:32';
 await openingLogo(token);if(token!==runToken)return;skipButton.disabled=false;copy.style.opacity='1';setChapter(0);raf=requestAnimationFrame(v=>frame(v,token));soundOn().catch(()=>{const hint=document.getElementById("dt-film-audio-hint");if(hint)hint.textContent="Tap anywhere to hear the voice"})
 }
-function seekTo(ms){const next=Math.max(0,Math.min(duration,ms));start=performance.now()-next;if(audio&&Number.isFinite(audio.duration)){try{audio.currentTime=Math.min(audio.duration,Math.max(0,next/1000))}catch{}}if(!finished){cancelAnimationFrame(raf);raf=requestAnimationFrame(v=>frame(v,runToken))}}
+function seekTo(ms){const next=Math.max(0,Math.min(duration,ms));start=performance.now()-next;if(voiceEnabled){try{speakNarrationAt(next)}catch(e){voiceEnabled=false}}if(!finished){cancelAnimationFrame(raf);raf=requestAnimationFrame(v=>frame(v,runToken))}}
 document.getElementById("dt-film-back").onclick=()=>{sfx("click");seekTo((performance.now()-start)-10000)};
 document.getElementById("dt-film-forward").onclick=()=>{sfx("click");seekTo((performance.now()-start)+10000)};
 const track=document.getElementById("dt-film-progress-track");track.addEventListener("click",e=>{const r=track.getBoundingClientRect();seekTo((e.clientX-r.left)/r.width*duration)});track.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"){e.preventDefault();seekTo((performance.now()-start)-5000)}if(e.key==="ArrowRight"){e.preventDefault();seekTo((performance.now()-start)+5000)}if(e.key==="Home"){e.preventDefault();seekTo(0)}if(e.key==="End"){e.preventDefault();seekTo(duration)}});
