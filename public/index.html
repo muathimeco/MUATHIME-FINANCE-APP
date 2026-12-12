@@ -3856,72 +3856,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
 
     function syncHighlightedDashboardTheme() {
-      const dark = document.documentElement.dataset.mfTheme === "dark";
-      const palette = dark
-        ? {nav:"#1b1c2d", text:"#f4f3fb", active:"#624fd6", icon:"#30314a", iconText:"#ffffff",
-           welcome:"#24263a", tile:"#24263a", tileBorder:"#3b3d54", tileIcon:"#383451", tileIconText:"#c5baff"}
-        : {nav:"#25243d", text:"#202238", active:"#624fd6", icon:"#3b385b", iconText:"#ffffff",
-           welcome:"#ffffff", tile:"#ffffff", tileBorder:"#e4e4ef", tileIcon:"#efedff", tileIconText:"#5845d1"};
-      const important = (el, name, value) => {
-        if (el) el.style.setProperty(name, value, "important");
-      };
-      const nav = $("navigation");
-      if (nav) {
-        important(nav,"background-color",palette.nav);
-        important(nav,"color",palette.text);
-        important(nav,"border-color",dark?"#4a6071":"#d2dce4");
-        nav.querySelectorAll(".nav-button").forEach(button => {
-          const active=button.classList.contains("active");
-          const labelColor="#f4f3fb";
-          important(button,"background-color",active?palette.active:"transparent");
-          important(button,"color",labelColor);
-          important(button,"-webkit-text-fill-color",labelColor);
-          important(button,"opacity","1");
-          const label=button.querySelector("small");
-          important(label,"color",labelColor);
-          important(label,"-webkit-text-fill-color",labelColor);
-          const icon=button.querySelector("span");
-          important(icon,"background-color",palette.icon);
-          important(icon,"color",palette.iconText);
-          important(icon,"-webkit-text-fill-color",palette.iconText);
-          if(active){
-            important(icon,"background-color","#51477f");
-            important(icon,"color","#ffffff");
-            important(icon,"-webkit-text-fill-color","#ffffff");
-          }
-        });
-      }
-      const welcome=document.querySelector("#mainContent .welcome-strip");
-      if(welcome){
-        important(welcome,"background-color",palette.welcome);
-        important(welcome,"background-image",dark?"linear-gradient(115deg,#292842,#24263a)":"linear-gradient(115deg,#f0effb,#ffffff)");
-        important(welcome,"color",palette.text);
-        important(welcome,"border-color",dark?"#526b7d":"#d2dce4");
-        welcome.querySelectorAll("*").forEach(el=>{
-          const isMark=el.classList&&el.classList.contains("welcome-mark");
-          important(el,"color",isMark?"#ffffff":palette.text);
-          important(el,"-webkit-text-fill-color",isMark?"#ffffff":palette.text);
-          important(el,"opacity","1");
-          if(isMark) important(el,"background-color","#624fd6");
-        });
-      }
-      document.querySelectorAll("#mainContent .mf-setup-panel .quick-actions .action-tile").forEach(tile=>{
-        important(tile,"background-color",palette.tile);
-        important(tile,"background-image","none");
-        important(tile,"color",palette.text);
-        important(tile,"-webkit-text-fill-color",palette.text);
-        important(tile,"border-color",palette.tileBorder);
-        important(tile,"opacity","1");
-        tile.querySelectorAll("*").forEach(el=>{
-          const isIcon=el.classList&&el.classList.contains("action-icon");
-          important(el,"color",isIcon?palette.tileIconText:palette.text);
-          important(el,"-webkit-text-fill-color",isIcon?palette.tileIconText:palette.text);
-          important(el,"opacity","1");
-          if(isIcon) important(el,"background-color",palette.tileIcon);
-        });
-      });
+      // Theme colours are controlled by the responsive design tokens in CSS.
+      // Avoid writing inline !important colours that fight the active theme.
     }
-
     function applyTheme(theme, persist) {
       const dark = String(theme || "").toLowerCase() === "dark";
       const value = dark ? "dark" : "light";
@@ -8548,5 +8485,171 @@ html,body{scroll-padding-top:0!important}
 }
 
 </style>
+
+<style id="muathime-final-responsive-fix">
+/* One final responsive contract. Existing screens and business logic stay intact. */
+:root{
+ --page:#f4f7fb;--surface:#fff;--surface-soft:#edf3ff;--text:#162236;--muted:#68778d;
+ --border:#e2e9f2;--accent:#2563eb;--accent-soft:#eaf1ff;--success:#0b8f68;--danger:#d9485b;
+}
+html[data-mf-theme="dark"],body.dark{
+ --page:#0b1220;--surface:#121d2e;--surface-soft:#1b2a40;--text:#edf4ff;--muted:#a6b6cb;
+ --border:#2a3b53;--accent:#78aaff;--accent-soft:#1b3153;--success:#55d6a8;--danger:#ff8494;
+ color-scheme:dark;
+}
+#application:not(.hidden)>.page-shell{
+ width:min(1680px,calc(100% - 40px))!important;max-width:1680px!important;margin:0 auto!important;
+}
+#application:not(.hidden)>.page-shell>.app-header{
+ min-height:70px!important;padding:10px 0!important;gap:14px!important;
+ background:var(--surface)!important;border-color:var(--border)!important;
+}
+#application:not(.hidden)>.page-shell>.layout{
+ display:grid!important;grid-template-columns:244px minmax(0,1fr)!important;
+ gap:22px!important;align-items:start!important;padding:20px 0 44px!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation.sidebar{
+ position:sticky!important;top:86px!important;left:auto!important;right:auto!important;bottom:auto!important;
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+ width:244px!important;min-width:244px!important;max-width:244px!important;max-height:calc(100dvh - 104px)!important;
+ overflow-x:hidden!important;overflow-y:auto!important;gap:6px!important;padding:12px!important;
+ border:1px solid var(--border)!important;border-radius:18px!important;background:var(--surface)!important;
+ color:var(--text)!important;box-shadow:0 8px 26px rgba(20,43,78,.06)!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button{
+ display:flex!important;flex:0 0 auto!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-start!important;gap:12px!important;width:100%!important;min-width:0!important;
+ min-height:50px!important;padding:8px 11px!important;margin:0!important;border:1px solid transparent!important;
+ border-radius:12px!important;background:transparent!important;color:var(--muted)!important;
+ text-align:left!important;white-space:normal!important;font-size:13px!important;font-weight:760!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button span{
+ display:grid!important;place-items:center!important;flex:0 0 34px!important;width:34px!important;height:34px!important;
+ border-radius:10px!important;background:var(--surface-soft)!important;color:var(--accent)!important;font-size:17px!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button small{
+ display:block!important;color:inherit!important;font-size:13px!important;line-height:1.25!important;font-weight:760!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button.active{
+ border-color:color-mix(in srgb,var(--accent) 22%,var(--border))!important;
+ background:var(--accent-soft)!important;color:var(--accent)!important;box-shadow:inset 3px 0 0 var(--accent)!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#navigation .nav-button.active span{
+ background:var(--accent)!important;color:#fff!important;
+}
+#application:not(.hidden)>.page-shell>.layout>#mainContent{min-width:0!important;width:100%!important;max-width:100%!important}
+#application:not(.hidden) #mainContent .dashboard-grid{
+ display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(260px,.75fr)!important;gap:16px!important;
+}
+#application:not(.hidden) #mainContent .metrics{
+ display:grid!important;grid-template-columns:repeat(auto-fit,minmax(155px,1fr))!important;gap:11px!important;
+}
+#application:not(.hidden) #mainContent .metric{min-width:0!important;min-height:94px!important;padding:16px!important}
+#application:not(.hidden) #mainContent .metric-value{overflow-wrap:anywhere!important;font-variant-numeric:tabular-nums!important}
+#application:not(.hidden) #mainContent .panel{
+ min-width:0!important;padding:19px!important;margin-bottom:14px!important;border-radius:16px!important;
+ background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important;
+}
+#application:not(.hidden) #mainContent .quick-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+#application:not(.hidden) #mainContent .action-tile{
+ min-width:0!important;min-height:58px!important;padding:12px!important;border-radius:13px!important;
+ background:var(--surface)!important;color:var(--text)!important;border-color:var(--border)!important;
+}
+#application:not(.hidden) #mainContent .table-wrap{max-width:100%!important;overflow-x:auto!important;overscroll-behavior-x:contain!important}
+#application:not(.hidden) #mainContent button,#application:not(.hidden) #mainContent input,
+#application:not(.hidden) #mainContent select,#application:not(.hidden) #mainContent textarea{
+ max-width:100%!important;min-height:42px;
+}
+#application:not(.hidden) #mainContent .pos-sales-shell{
+ display:grid!important;grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr)!important;gap:16px!important;
+}
+#application:not(.hidden) #mainContent .pos-products-column,
+#application:not(.hidden) #mainContent .pos-checkout-column{min-width:0!important}
+#application:not(.hidden) #mainContent .pos-product-grid{
+ display:grid!important;grid-template-columns:repeat(auto-fit,minmax(132px,1fr))!important;gap:9px!important;
+}
+#application:not(.hidden) #mainContent .pos-product-card{min-width:0!important;min-height:112px!important;padding:12px!important}
+#application:not(.hidden) #mainContent .pos-cart-panel{min-width:0!important}
+#application:not(.hidden) #mainContent .pos-cart-items{max-width:100%!important;overflow-x:auto!important}
+#application:not(.hidden) .toast{max-width:min(420px,calc(100vw - 24px))!important}
+@media(max-width:1120px){
+ #application:not(.hidden)>.page-shell{width:calc(100% - 28px)!important}
+ #application:not(.hidden)>.page-shell>.layout{
+  display:flex!important;flex-direction:column!important;gap:14px!important;padding:14px 0 30px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation.sidebar{
+  position:static!important;inset:auto!important;transform:none!important;z-index:2!important;
+  display:flex!important;flex-direction:row!important;align-items:stretch!important;justify-content:flex-start!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;max-height:none!important;height:auto!important;
+  overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain!important;
+  padding:8px!important;gap:6px!important;border-radius:15px!important;scrollbar-width:thin!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button{
+  flex:0 0 104px!important;width:104px!important;min-width:104px!important;min-height:66px!important;
+  flex-direction:column!important;justify-content:center!important;align-items:center!important;gap:5px!important;
+  padding:6px 5px!important;text-align:center!important;font-size:11px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button span{
+  flex:0 0 32px!important;width:32px!important;height:32px!important;font-size:17px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button small{font-size:11px!important;text-align:center!important}
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button.active{box-shadow:inset 0 -3px 0 var(--accent)!important}
+ #application:not(.hidden) #mainContent .dashboard-grid{grid-template-columns:minmax(0,1fr)!important}
+ #application:not(.hidden) #mainContent .pos-sales-shell{grid-template-columns:minmax(0,1fr) minmax(300px,.9fr)!important}
+}
+@media(max-width:720px){
+ #application:not(.hidden)>.page-shell{width:calc(100% - 20px)!important}
+ #application:not(.hidden)>.page-shell>.app-header{
+  position:relative!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  gap:9px!important;padding:10px 0!important;
+ }
+ #application:not(.hidden)>.page-shell>.app-header>div:first-child{width:100%!important;gap:7px!important}
+ #application:not(.hidden)>.page-shell>.app-header .header-tools{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;width:100%!important;gap:8px!important;
+ }
+ #application:not(.hidden)>.page-shell>.app-header .global-search{width:100%!important;max-width:none!important}
+ #application:not(.hidden)>.page-shell>.app-header .header-actions{
+  display:flex!important;justify-content:flex-start!important;gap:6px!important;flex-wrap:wrap!important;width:100%!important;
+ }
+ #application:not(.hidden)>.page-shell>.app-header .header-actions .btn{
+  flex:1 1 auto!important;min-width:88px!important;min-height:42px!important;padding:8px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout{padding:9px 0 24px!important;gap:10px!important}
+ #application:not(.hidden)>.page-shell>.layout>#navigation.sidebar{
+  position:static!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;max-height:none!important;height:auto!important;
+  overflow-x:auto!important;overflow-y:hidden!important;flex-direction:row!important;gap:5px!important;padding:7px!important;
+  border-radius:13px!important;box-shadow:none!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button{
+  flex:0 0 76px!important;width:76px!important;min-width:76px!important;min-height:62px!important;
+  padding:5px 3px!important;gap:4px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button span{
+  flex:0 0 31px!important;width:31px!important;height:31px!important;font-size:16px!important;
+ }
+ #application:not(.hidden)>.page-shell>.layout>#navigation .nav-button small{font-size:10px!important}
+ #application:not(.hidden) #mainContent .panel{padding:14px!important;margin-bottom:10px!important}
+ #application:not(.hidden) #mainContent .metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ #application:not(.hidden) #mainContent .metric{min-height:84px!important;padding:12px!important}
+ #application:not(.hidden) #mainContent .metric-value{font-size:clamp(17px,5vw,22px)!important}
+ #application:not(.hidden) #mainContent .quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+ #application:not(.hidden) #mainContent .action-tile{min-height:56px!important;padding:9px!important;font-size:12px!important}
+ #application:not(.hidden) #mainContent .pos-sales-shell{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ #application:not(.hidden) #mainContent .pos-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #application:not(.hidden) #mainContent .pos-add-row{display:flex!important;flex-wrap:wrap!important}
+ #application:not(.hidden) #mainContent .pos-add-row input{flex:1 1 80px!important;min-width:0!important}
+}
+@media(max-width:380px){
+ #application:not(.hidden)>.page-shell>.app-header .header-actions .btn{min-width:76px!important;font-size:10px!important}
+ #application:not(.hidden) #mainContent .metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #application:not(.hidden) #mainContent .quick-actions{grid-template-columns:minmax(0,1fr)!important}
+ #application:not(.hidden) #mainContent .pos-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+
 </body>
 </html>
