@@ -261,7 +261,7 @@ function speakNarrationAt(ms){
  line.onerror=()=>{if(id===voiceRunId)voiceEnabled=false};
  voiceEnabled=true;speechSynthesis.speak(line);
 }
-async function soundOn(){if(voiceEnabled)return;const hint=document.getElementById("dt-film-audio-hint");try{const words=narrationParts.join(" ").trim().split(/\s+/).length;duration=Math.max(baseDuration,Math.round(words/2.48*1000+1800));speakNarrationAt(Math.max(0,performance.now()-start));if(hint)hint.textContent=" ";}catch(e){if(hint)hint.textContent="Tap anywhere to hear the voice";console.warn("Daythime narration:",e)}}
+async function soundOn(){if(voiceEnabled)return;const hint=document.getElementById("dt-film-audio-hint");try{const words=narrationParts.join(" ").trim().split(/\s+/).length;duration=Math.max(baseDuration,Math.round(words/2.48*1000+1800));speakNarrationAt(0);if(hint)hint.textContent=" ";}catch(e){if(hint)hint.textContent="Tap anywhere to hear the voice";console.warn("Daythime narration:",e)}}
 function soundOff(){voiceRunId++;if("speechSynthesis" in window)speechSynthesis.cancel();voiceEnabled=false;voiceLoading=false;const hint=document.getElementById("dt-film-audio-hint");if(hint)hint.textContent=" ";}
 async function finish(token){
 if(finished||token!==runToken)return;finished=true;runToken++;const closeToken=runToken;skipButton.disabled=true;cancelAnimationFrame(raf);if('speechSynthesis' in window)speechSynthesis.cancel();soundOff();try{localStorage.setItem('daythime_intro_seen','1')}catch{}
