@@ -8,6 +8,13 @@ on:
       - "index.html"
       - ".github/workflows/pages.yml"
       - "tests/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - "public/**"
+      - "index.html"
+      - ".github/workflows/pages.yml"
+      - "tests/**"
   workflow_dispatch:
 
 permissions:
@@ -126,6 +133,7 @@ jobs:
           path: _site
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
