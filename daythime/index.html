@@ -56,7 +56,7 @@ document.addEventListener("change",async e=>{const c=e.target.closest("[data-che
 $("send").onclick=async()=>{const message=$("prompt").value.trim();if(!message)return;$("prompt").value="";$("chat").insertAdjacentHTML("beforeend",'<div class="bubble me">'+esc(message)+'</div>');$("send").disabled=true;try{const d=await api("/api/assistant","POST",{message});$("chat").insertAdjacentHTML("beforeend",'<div class="bubble">'+esc(d.reply)+'</div>')}catch(x){$("chat").insertAdjacentHTML("beforeend",'<div class="bubble">'+esc(x.message)+'</div>')}finally{$("send").disabled=false;$("chat").scrollTop=$("chat").scrollHeight}};
 $("prompt").onkeydown=e=>{if(e.key==="Enter")$("send").click()};$("file").onchange=e=>{$("fileLabel").textContent=e.target.files[0]?"Selected: "+e.target.files[0].name:"No file selected"};
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));["home","tasks","notes","memories","events","assistant","files"].forEach(x=>$(x).classList.toggle("hidden",x!==b.dataset.tab));$("heading").textContent=({home:"Your day at a glance",tasks:"Your tasks",notes:"Your notes",memories:"Your memories",events:"Your events",assistant:"Daythime AI",files:"Files & camera"})[b.dataset.tab]});
-$("logout").onclick=async()=>{try{await api("/api/logout","POST")}catch{}token="";localStorage.removeItem("daythime_token");show("landing")};if(token)boot();
+$("logout").onclick=async()=>{try{await api("/api/logout","POST")}catch{}token="";localStorage.removeItem("daythime_token");window.daythimeReplayTutorial?.()};if(token)boot();
 </script>
 <style id="dt-film-css">
 #dt-film{position:fixed;inset:0;z-index:100000;background:#0c1020;color:#fff;overflow:hidden;display:none;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif;opacity:1}
@@ -73,6 +73,9 @@ $("logout").onclick=async()=>{try{await api("/api/logout","POST")}catch{}token="
 .dt-film-time{font-size:11px;color:#d0cddd;font-variant-numeric:tabular-nums;min-width:84px}
 .dt-film-btn{border:1px solid #ffffff35;background:#ffffff12;color:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-size:12px;cursor:pointer;backdrop-filter:blur(12px);white-space:nowrap}
 .dt-film-btn:hover{background:#ffffff24}
+.dt-film-btn:focus-visible{outline:2px solid #c8bbff;outline-offset:3px}
+#dt-film-soundfx[aria-pressed="true"]{background:#b9aaff25;border-color:#b9aaff88;color:#e8e1ff}
+@media(max-width:520px){#dt-film-soundfx{display:none}}
 .dt-flight{position:fixed;z-index:100010;display:flex;align-items:center;gap:13px;pointer-events:none;transform-origin:center;filter:drop-shadow(0 12px 30px #7963ff55)}
 .dt-flight-mark{display:grid;place-items:center;flex:0 0 auto;border-radius:25%;background:linear-gradient(145deg,#b7a4ff,#6950d4);color:white;font-weight:950;letter-spacing:-.08em;box-shadow:0 14px 40px #7359e966,inset 0 1px 0 #ffffff70}
 .dt-flight-word{font-size:clamp(34px,6vw,64px);font-weight:900;letter-spacing:-.075em;color:#fff;white-space:nowrap;opacity:0;transform:translateX(-12px);transition:opacity .65s ease,transform .65s cubic-bezier(.2,.8,.2,1)}
@@ -93,7 +96,7 @@ $("logout").onclick=async()=>{try{await api("/api/logout","POST")}catch{}token="
 @media(max-width:760px){.dt-film-copy{left:14px;right:14px;bottom:92px;width:auto;max-width:none;padding:16px 18px;border-radius:20px}.dt-film-copy h1{font-size:clamp(29px,7.7vw,42px);max-width:15ch;margin-bottom:9px}.dt-film-copy p{font-size:13px;line-height:1.48}.dt-film-copy small{font-size:9px;margin-bottom:9px}.dt-film-controls{left:9px;right:9px;bottom:8px;padding:7px;gap:6px}.dt-film-btn{min-height:36px;padding:8px 10px;font-size:10px}.dt-film-time{min-width:58px;font-size:9px}}
 @media(min-width:761px) and (max-height:720px){.dt-film-copy{bottom:100px;padding:16px 20px}.dt-film-copy h1{font-size:clamp(30px,4vw,46px)}}
 @media(prefers-reduced-motion:reduce){#dt-film,#dt-film *{transition:none!important;animation:none!important}.dt-flight-word{transition:none!important}}</style>
-<div id="dt-film" role="dialog" aria-modal="true" aria-label="Daythime animated product tour"><canvas id="dt-film-canvas" aria-hidden="true"></canvas><div class="dt-film-copy" id="dt-film-copy"><small id="dt-film-kicker">A LITTLE MORE ROOM FOR YOUR DAY</small><h1 id="dt-film-title">Meet your new everyday workspace.</h1><p id="dt-film-desc">See how Daythime helps you bring your day together.</p></div><div class="dt-film-controls"><button class="dt-film-btn" id="dt-film-sound" type="button">▶ Play narration</button><div class="dt-film-progress"><span id="dt-film-progress"></span></div><span class="dt-film-time" id="dt-film-time">00:00 / 01:32</span><button class="dt-film-btn" id="dt-film-skip" type="button">Skip tour</button></div></div>
+<div id="dt-film" role="dialog" aria-modal="true" aria-label="Daythime animated product tour"><canvas id="dt-film-canvas" aria-hidden="true"></canvas><div class="dt-film-copy" id="dt-film-copy"><small id="dt-film-kicker">A LITTLE MORE ROOM FOR YOUR DAY</small><h1 id="dt-film-title">Meet your new everyday workspace.</h1><p id="dt-film-desc">See how Daythime helps you bring your day together.</p></div><div class="dt-film-controls"><button class="dt-film-btn" id="dt-film-sound" type="button">▶ Play narration</button><button class="dt-film-btn" id="dt-film-soundfx" type="button" aria-pressed="false" title="Enable subtle sound effects">♫ Sound effects off</button><div class="dt-film-progress"><span id="dt-film-progress"></span></div><span class="dt-film-time" id="dt-film-time">00:00 / 01:32</span><button class="dt-film-btn" id="dt-film-skip" type="button">Skip tour</button></div></div>
 <script id="dt-film-script">
 (()=> {
 const film=document.getElementById('dt-film');
@@ -104,6 +107,9 @@ const copy=document.getElementById('dt-film-copy'),title=document.getElementById
 const progress=document.getElementById('dt-film-progress'),timeLabel=document.getElementById('dt-film-time');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,baseDuration=92000;let duration=baseDuration,outroStarted=false;
 let start=0,raf=0,finished=false,audio=null,voiceLoading=false,lastChapter=-1,runToken=0;const skipButton=document.getElementById('dt-film-skip');
+let sfxEnabled=false,sfxContext=null,lastSfxAt=0;
+function sfx(kind="tick"){if(!sfxEnabled)return;const now=performance.now();if(now-lastSfxAt<75)return;lastSfxAt=now;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!sfxContext)sfxContext=new AC();if(sfxContext.state==="suspended")sfxContext.resume();const t=sfxContext.currentTime,g=sfxContext.createGain(),o=sfxContext.createOscillator();g.connect(sfxContext.destination);o.connect(g);const tones={tick:[920,680,.075],click:[520,360,.075],chapter:[620,880,.22],zoom:[180,620,.22],whoosh:[260,90,.16],logo:[420,980,.48],success:[740,1180,.42]};const a=tones[kind]||tones.tick;o.type=kind==="whoosh"?"sawtooth":"sine";o.frequency.setValueAtTime(a[0],t);o.frequency.exponentialRampToValueAtTime(Math.max(60,a[1]),t+a[2]);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(kind==="whoosh"?.018:.035,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+a[2]);o.start(t);o.stop(t+a[2]+.02)}catch{}}
+function setSfx(on){sfxEnabled=!!on;const b=document.getElementById("dt-film-soundfx");b?.setAttribute("aria-pressed",String(sfxEnabled));if(b)b.textContent=sfxEnabled?"♫ Sound effects on":"♫ Sound effects off";if(sfxEnabled)sfx("click")}
 const chapters=[
 {at:0,k:'WELCOME TO DAYTHIME',h:'Your day, together.',p:'One calm workspace for the things you need to do, the ideas you want to keep and the plans you do not want to forget.',device:'laptop',scene:'home'},
 {at:6500,k:'1 · CREATE YOUR ACCOUNT',h:'Your own space starts here.',p:'Choose Create your space. Add your name, email and a password. Your account gives you a personal place to organise your day.',device:'phone',scene:'register'},
@@ -191,12 +197,12 @@ const tag=type==='phone'?'PHONE VIEW':type==='tablet'?'TABLET VIEW · iPAD SIZE'
 }
 if(t>duration-4200){const a=Math.min(1,(t-(duration-4200))/4200);ctx.fillStyle='rgba(10,13,27,'+a*.72+')';ctx.fillRect(0,0,w,h)}
 }
-function setChapter(i){if(i===lastChapter)return;lastChapter=i;const c=chapters[i];copy.classList.add('changing');setTimeout(()=>{if(finished)return;kicker.textContent=c.k;title.textContent=c.h;desc.textContent=c.p;copy.classList.remove('changing')},reduced?0:220)}
+function setChapter(i){if(i===lastChapter)return;lastChapter=i;sfx("chapter");const c=chapters[i];copy.classList.add('changing');setTimeout(()=>{if(finished)return;kicker.textContent=c.k;title.textContent=c.h;desc.textContent=c.p;copy.classList.remove('changing')},reduced?0:220)}
 function formatTime(ms){const sec=Math.floor(ms/1000);return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
 function wait(ms){return new Promise(r=>setTimeout(r,reduced?0:ms))}
 function logoEl(mark,word){const el=document.createElement('div');el.className='dt-flight';el.innerHTML='<span class="dt-flight-mark"></span><span class="dt-flight-word">day<span>thime</span></span>';const m=el.querySelector('.dt-flight-mark');m.textContent='D';m.style.width=mark+'px';m.style.height=mark+'px';m.style.fontSize=(mark*.65)+'px';el.querySelector('.dt-flight-word').style.fontSize=word+'px';document.body.appendChild(el);return el}
 async function openingLogo(token){
-const source=document.querySelector('#landing:not(.hidden) .brand .dt-logo-mark')||document.querySelector('#auth:not(.hidden) .brand .dt-logo-mark')||document.querySelector('.brand .dt-logo-mark');
+sfx("logo");const source=document.querySelector('#landing:not(.hidden) .brand .dt-logo-mark')||document.querySelector('#auth:not(.hidden) .brand .dt-logo-mark')||document.querySelector('.brand .dt-logo-mark');
 const rect=source?source.getBoundingClientRect():{left:24,top:24,width:38,height:38};
 if(source)source.style.visibility='hidden';
 const el=logoEl(Math.max(36,rect.width),Math.max(30,rect.width*.78));el.style.left=rect.left+'px';el.style.top=rect.top+'px';el.style.gap='0px';
@@ -204,12 +210,13 @@ const size=Math.min(86,Math.max(66,Math.min(innerWidth,innerHeight)*.12)),center
 await el.animate([{left:rect.left+'px',top:rect.top+'px',gap:'0px',transform:'scale(.9)',filter:'blur(1px)'},{left:centerX+'px',top:centerY+'px',gap:'0px',transform:'rotate(180deg) scale(1.08)',filter:'blur(0)'},{left:centerX+'px',top:centerY+'px',gap:'0px',transform:'rotate(360deg) scale(1)',filter:'blur(0)'}],{duration:reduced?1:1900,easing:'cubic-bezier(.22,.72,.18,1)',fill:'forwards'}).finished.catch(()=>{});
 m.style.width=size+'px';m.style.height=size+'px';m.style.fontSize=size*.65+'px';m.style.borderRadius='24px';
 const word=el.querySelector('.dt-flight-word');el.style.gap='14px';word.style.opacity='1';word.style.transform='translateX(0)';
-await wait(1350);
+await wait(1350);sfx("whoosh");
 await el.animate([{left:centerX+'px',top:centerY+'px',opacity:1,transform:'scale(1)'},{left:(innerWidth*.78)+'px',top:'18px',opacity:0,transform:'scale(.42) rotate(24deg)',filter:'blur(5px)'}],{duration:reduced?1:1450,easing:'cubic-bezier(.55,.05,.18,1)',fill:'forwards'}).finished.catch(()=>{});
 el.remove();if(source)source.style.visibility='';
 }
 async function closingLogo(){
-const target=document.querySelector('#auth:not(.hidden) .brand .dt-logo-mark')||document.querySelector('#landing:not(.hidden) .brand .dt-logo-mark');
+sfx("success");
+const target=document.querySelector('#auth:not(.hidden) .brand .dt-logo-mark')||document.querySelector('#landing:not(.hidden) .brand .dt-logo-mark')||document.querySelector('#app:not(.hidden) .brand .dt-logo-mark');
 const rect=target?target.getBoundingClientRect():{left:24,top:24,width:38,height:38};
 if(target)target.style.visibility='hidden';
 const el=logoEl(74,Math.min(62,Math.max(40,innerWidth*.055)));
@@ -228,22 +235,23 @@ async function soundOn(){if(voiceLoading||voiceEnabled)return;voiceLoading=true;
 function soundOff(){if(audio){audio.pause();audio.currentTime=0;audio=null}if('speechSynthesis' in window)speechSynthesis.cancel();voiceEnabled=false;voiceLoading=false;document.getElementById('dt-film-sound').textContent='▶ Play narration'}
 async function finish(token){
 if(finished||token!==runToken)return;finished=true;runToken++;const closeToken=runToken;skipButton.disabled=true;cancelAnimationFrame(raf);if('speechSynthesis' in window)speechSynthesis.cancel();soundOff();try{localStorage.setItem('daythime_intro_seen','1')}catch{}
-if(typeof window.show==='function')window.show('auth');else{document.getElementById('landing')?.classList.add('hidden');document.getElementById('auth')?.classList.remove('hidden')}
+if(token&&localStorage.getItem('daythime_token')){await boot()}else if(typeof window.show==='function')window.show('auth');else{document.getElementById('landing')?.classList.add('hidden');document.getElementById('auth')?.classList.remove('hidden')}
 copy.style.opacity='0';progress.style.width='100%';await closingLogo();
-if(closeToken!==runToken)return;film.classList.add('out');await wait(700);film.style.display='none';film.classList.remove('out');copy.style.opacity='';const brand=document.querySelector('#auth .brand');if(brand)brand.classList.add('dt-login-brand');
+if(closeToken!==runToken)return;film.classList.add('out');await wait(700);film.style.display='none';film.classList.remove('out');copy.style.opacity='';const brand=document.querySelector('#auth .brand, #app .brand');if(brand)brand.classList.add('dt-login-brand');
 }
 function frame(ts,token){if(finished||token!==runToken)return;if(!start)start=ts;const t=Math.min(duration,ts-start),sceneT=t*baseDuration/duration;draw(sceneT);const i=chapters.reduce((a,c,j)=>sceneT>=c.at?j:a,0);setChapter(i);progress.style.width=(t/duration*100)+'%';timeLabel.textContent=formatTime(t)+' / '+formatTime(duration);if(t>=duration){finish(token);return}raf=requestAnimationFrame(v=>frame(v,token))}
 async function begin(){
 if(film.style.display==='flex'&&!finished)return;runToken++;const token=runToken;finished=false;outroStarted=false;skipButton.disabled=true;start=0;lastChapter=-1;cancelAnimationFrame(raf);soundOff();film.classList.remove('out');film.style.display='flex';copy.style.opacity='0';progress.style.width='0%';duration=baseDuration;timeLabel.textContent='00:00 / 01:32';
 await openingLogo(token);if(token!==runToken)return;skipButton.disabled=false;copy.style.opacity='1';setChapter(0);raf=requestAnimationFrame(v=>frame(v,token))
 }
-document.getElementById('dt-film-sound').onclick=()=>voiceEnabled||voiceLoading?soundOff():soundOn();
+document.getElementById('dt-film-sound').onclick=()=>{if(voiceEnabled||voiceLoading)soundOff();else{setSfx(true);soundOn()}};
+document.getElementById('dt-film-soundfx').onclick=()=>setSfx(!sfxEnabled);
 document.getElementById('dt-film-skip').onclick=()=>finish(runToken);
 window.daythimeReplayTutorial=()=>{window.show?.('auth');begin()};
 const auth=document.getElementById('auth'),descEl=document.getElementById('authDesc');
 if(auth&&descEl&&!document.getElementById('dt-tutorial-login')){const b=document.createElement('button');b.id='dt-tutorial-login';b.type='button';b.textContent='▶  Watch the Daythime tour again';b.onclick=()=>window.daythimeReplayTutorial();descEl.insertAdjacentElement('afterend',b)}
-let seen=false,hasToken=false;try{seen=localStorage.getItem('daythime_intro_seen')==='1';hasToken=!!localStorage.getItem('daythime_token')}catch{seen=true}
-if(!seen&&!hasToken)begin();else film.style.display='none';
+let hasToken=false;try{hasToken=!!localStorage.getItem('daythime_token')}catch{}
+film.style.display='none';begin();
 })();
 </script>
 </body></html>
