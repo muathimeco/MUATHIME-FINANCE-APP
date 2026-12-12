@@ -258,7 +258,7 @@ onboardForm.addEventListener('submit',async e=>{e.preventDefault();const submit=
 
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,baseDuration=118000;let duration=baseDuration,outroStarted=false;
 let start=0,raf=0,finished=false,paused=false,pauseAt=0,audio=null,voiceLoading=false,lastChapter=-1,runToken=0,voiceRunId=0;const skipButton=document.getElementById('dt-film-skip');
-let sfxEnabled=false,audioUnlocked=false,sfxContext=null,lastSfxAt=0,musicGain=null,musicOscillators=[],musicTimer=null,musicMelodyTimer=null,musicMoodIndex=-1,musicTarget=.026,voiceDuck=false;
+let sfxEnabled=false,audioUnlocked=false,sfxContext=null,lastSfxAt=0,musicGain=null,musicOscillators=[],musicTimer=null,musicMelodyTimer=null,musicStopTimer=null,musicMoodIndex=-1,musicTarget=.026,voiceDuck=false;
 const moodTracks=[
  {name:"cinematic",chords:[[130.81,164.81,196,246.94],[110,146.83,174.61,220],[98,130.81,164.81,196],[116.54,146.83,174.61,233.08]],bass:[65.41,55,49,58.27],melody:[392,493.88,587.33,493.88,440,392,329.63,392],wave:"sine",tempo:1500},
  {name:"hopeful",chords:[[146.83,185,220,293.66],[130.81,164.81,196,261.63],[164.81,207.65,246.94,329.63],[146.83,185,220,293.66]],bass:[73.42,65.41,82.41,73.42],melody:[440,523.25,587.33,659.25,587.33,523.25,493.88,440],wave:"triangle",tempo:1050},
@@ -301,7 +301,7 @@ function setMusicMood(index,immediate=false){
 }
 function startMusic(){
  try{
-  const c=audioContext();if(!c||musicGain)return;const master=c.createGain(),low=c.createBiquadFilter(),warmth=c.createBiquadFilter();
+  const c=audioContext();if(!c)return;if(musicStopTimer){clearTimeout(musicStopTimer);musicStopTimer=null}if(musicGain){musicGain.gain.setTargetAtTime(voiceDuck?.006:musicTarget,c.currentTime,.35);return}const master=c.createGain(),low=c.createBiquadFilter(),warmth=c.createBiquadFilter();
   low.type="lowpass";low.frequency.value=2600;warmth.type="lowshelf";warmth.frequency.value=220;warmth.gain.value=2.5;master.gain.value=.0001;low.connect(warmth);warmth.connect(master);master.connect(c.destination);musicGain=master;
   const initial=moodTracks[Math.max(0,musicMoodIndex)].chords[0],bass=moodTracks[Math.max(0,musicMoodIndex)].bass[0];
   [bass,...initial].forEach((hz,i)=>{const o=c.createOscillator(),g=c.createGain(),filter=c.createBiquadFilter();o.type=i===0?"sine":"triangle";o.frequency.value=hz;o.detune.value=i===0?0:(i%2?4:-4);filter.type="lowpass";filter.frequency.value=i===0?240:1450;g.gain.value=i===0?.12:.022;o.connect(filter);filter.connect(g);g.connect(low);o.start();musicOscillators.push(o)});
@@ -310,7 +310,7 @@ function startMusic(){
   let note=0;musicMelodyTimer=setInterval(()=>{if(!sfxEnabled||!musicGain||!sfxContext||voiceDuck)return;const tr=moodTracks[Math.max(0,musicMoodIndex)],at=sfxContext.currentTime,hz=tr.melody[note++%tr.melody.length],o=sfxContext.createOscillator(),g=sfxContext.createGain(),filter=sfxContext.createBiquadFilter();o.type="sine";o.frequency.value=hz;filter.type="lowpass";filter.frequency.value=2400;g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(.0018,at+.07);g.gain.exponentialRampToValueAtTime(.0001,at+.85);o.connect(filter);filter.connect(g);g.connect(musicGain);o.start(at);o.stop(at+.9)},1250);
  }catch(e){console.warn("Daythime music:",e)}
 }
-function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null}if(musicMelodyTimer){clearInterval(musicMelodyTimer);musicMelodyTimer=null}if(musicGain&&sfxContext){try{musicGain.gain.setTargetAtTime(.0001,sfxContext.currentTime,.3);setTimeout(()=>{musicOscillators.forEach(o=>{try{o.stop()}catch{}});musicOscillators=[];musicGain=null;musicMoodIndex=-1},1100)}catch{}}}
+function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null}if(musicMelodyTimer){clearInterval(musicMelodyTimer);musicMelodyTimer=null}if(musicGain&&sfxContext){try{musicGain.gain.setTargetAtTime(.0001,sfxContext.currentTime,.3);if(musicStopTimer)clearTimeout(musicStopTimer);musicStopTimer=setTimeout(()=>{musicOscillators.forEach(o=>{try{o.stop()}catch{}});musicOscillators=[];musicGain=null;musicMoodIndex=-1;musicStopTimer=null},1100)}catch{}}}
 function enableFilmAudio(){audioUnlocked=true;sfxEnabled=true;startMusic();setMusicMood(Math.max(0,lastChapter),true);const b=document.getElementById("dt-film-audio");if(b){b.textContent="♫ Sound on";b.setAttribute("aria-label","Turn tutorial sound off");b.setAttribute("aria-pressed","true")}}
 function disableFilmAudio(){sfxEnabled=false;audioUnlocked=false;voiceRunId++;if(window.speechSynthesis)window.speechSynthesis.cancel();voiceEnabled=false;voiceDuck=false;stopMusic();const b=document.getElementById("dt-film-audio");if(b){b.textContent="♫ Sound off";b.setAttribute("aria-label","Enable tutorial sound");b.setAttribute("aria-pressed","false")}}
 const chapters=[
