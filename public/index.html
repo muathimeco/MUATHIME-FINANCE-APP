@@ -8488,6 +8488,29 @@ html,body{scroll-padding-top:0!important}
 
 <style id="muathime-final-responsive-fix">
 /* One final responsive contract. Existing screens and business logic stay intact. */
+/* Explicit theme tokens on BODY prevent legacy body.dark declarations from leaking
+   dark text colours into the light workspace during rapid theme changes. */
+html[data-mf-theme="light"] body{
+ color-scheme:light!important;
+ --page:#f4f7fb!important;--surface:#fff!important;--surface-soft:#edf3ff!important;
+ --text:#162236!important;--muted:#68778d!important;--border:#e2e9f2!important;
+ --accent:#2563eb!important;--accent-soft:#eaf1ff!important;--success:#0b8f68!important;--danger:#d9485b!important;
+}
+html[data-mf-theme="dark"] body{
+ color-scheme:dark!important;
+ --page:#0b1220!important;--surface:#121d2e!important;--surface-soft:#1b2a40!important;
+ --text:#edf4ff!important;--muted:#a6b6cb!important;--border:#2a3b53!important;
+ --accent:#78aaff!important;--accent-soft:#1b3153!important;--success:#55d6a8!important;--danger:#ff8494!important;
+}
+html[data-mf-theme="light"] #application #navigation .nav-button{color:#68778d!important;-webkit-text-fill-color:#68778d!important}
+html[data-mf-theme="light"] #application #navigation .nav-button.active{background:#eaf1ff!important;color:#1d4ed8!important;-webkit-text-fill-color:#1d4ed8!important}
+html[data-mf-theme="light"] #application #navigation .nav-button.active small{color:#1d4ed8!important;-webkit-text-fill-color:#1d4ed8!important}
+html[data-mf-theme="light"] #application #navigation .nav-button span{background:#edf3ff!important;color:#2563eb!important;-webkit-text-fill-color:#2563eb!important}
+html[data-mf-theme="dark"] #application #navigation .nav-button{color:#a6b6cb!important;-webkit-text-fill-color:#a6b6cb!important}
+html[data-mf-theme="dark"] #application #navigation .nav-button.active{background:#1b3153!important;color:#9bc0ff!important;-webkit-text-fill-color:#9bc0ff!important}
+html[data-mf-theme="dark"] #application #navigation .nav-button.active small{color:#9bc0ff!important;-webkit-text-fill-color:#9bc0ff!important}
+html[data-mf-theme="dark"] #application #navigation .nav-button span{background:#263a56!important;color:#9bc0ff!important;-webkit-text-fill-color:#9bc0ff!important}
+
 :root{
  --page:#f4f7fb;--surface:#fff;--surface-soft:#edf3ff;--text:#162236;--muted:#68778d;
  --border:#e2e9f2;--accent:#2563eb;--accent-soft:#eaf1ff;--success:#0b8f68;--danger:#d9485b;
