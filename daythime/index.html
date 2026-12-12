@@ -556,7 +556,7 @@ replayYes.onclick=()=>{replayConfirm.classList.remove('show');replayConfirm.styl
 replayCancel.onclick=()=>{replayConfirm.classList.remove('show');replayConfirm.style.display='none'};
 window.daythimeReplayTutorial=()=>{if(!localStorage.getItem('daythime_token')){replayMode=false;begin();return}replayConfirm.querySelector('#dt-replay-name').textContent=localStorage.getItem('daythime_user_name')||'Your saved name';replayConfirm.querySelector('#dt-replay-email').textContent=localStorage.getItem('daythime_user_email')||'Your signed-in account';replayConfirm.style.display='flex';replayConfirm.classList.add('show');replayYes.focus()};
 const auth=document.getElementById('auth'),descEl=document.getElementById('authDesc');
-if(auth&&descEl&&!document.getElementById('dt-tutorial-login')){const b=document.createElement('button');b.id='dt-tutorial-login';b.type='button';b.textContent='▶  Watch the Daythime tour again';b.onclick=()=>window.daythimeReplayTutorial();descEl.insertAdjacentElement('afterend',b)}
+if(auth&&descEl&&!document.getElementById('dt-tutorial-login')){const b=document.createElement('button');b.id='dt-tutorial-login';b.type='button';b.textContent='▶  Preview the Daythime tour';b.onclick=()=>window.daythimeReplayTutorial();descEl.insertAdjacentElement('afterend',b)}
 let hasToken=false;try{hasToken=!!localStorage.getItem('daythime_token')}catch{}
 film.style.display='none';begin();
 })();
