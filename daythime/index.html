@@ -70,17 +70,17 @@ $("logout").onclick=async()=>{try{await api("/api/logout","POST")}catch{}token="
 .dt-film-controls{position:absolute;z-index:8;left:clamp(14px,4vw,56px);right:clamp(14px,4vw,56px);bottom:18px;display:flex;align-items:center;gap:12px}
 .dt-film-progress{height:3px;background:#ffffff35;flex:1;border-radius:8px;overflow:hidden}
 .dt-film-progress span{height:100%;display:block;width:0;background:linear-gradient(90deg,#a995ff,#e1d9ff);box-shadow:0 0 12px #ad99ff}
-.dt-film-time{font-size:11px;color:#d0cddd;font-variant-numeric:tabular-nums;min-width:84px}#dt-film-progress-track{cursor:pointer;touch-action:pan-y;outline:none}#dt-film-progress-track:focus-visible{box-shadow:0 0 0 3px #b9aaff66}#dt-film-audio-hint{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);font-size:11px;color:#e6e0ff;text-shadow:0 2px 12px #000;pointer-events:none;white-space:nowrap}
+.dt-film-time{font-size:11px;color:#d0cddd;font-variant-numeric:tabular-nums;min-width:84px}#dt-film-progress-track{cursor:pointer;touch-action:pan-y;outline:none}#dt-film-progress-track:focus-visible{box-shadow:0 0 0 3px #b9aaff66}
 .dt-film-btn{border:1px solid #ffffff35;background:#ffffff12;color:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-size:12px;cursor:pointer;backdrop-filter:blur(12px);white-space:nowrap}
 .dt-film-btn:hover{background:#ffffff24}
 .dt-film-btn:focus-visible{outline:2px solid #c8bbff;outline-offset:3px}
-#dt-film-soundfx[aria-pressed="true"]{background:#b9aaff25;border-color:#b9aaff88;color:#e8e1ff}
-@media(max-width:520px){#dt-film-soundfx{display:inline-flex;min-height:34px;padding:7px 8px;font-size:10px}.dt-film-controls{flex-wrap:wrap}.dt-film-progress{min-width:72px}.dt-film-time{min-width:56px}#dt-film-audio-hint{bottom:94px}}
+
+@media(max-width:520px){.dt-film-controls{flex-wrap:wrap}.dt-film-progress{min-width:72px}.dt-film-time{min-width:56px}}
 .dt-flight{position:fixed;z-index:100010;display:flex;align-items:center;gap:13px;pointer-events:none;transform-origin:center;filter:drop-shadow(0 12px 30px #7963ff55)}
 .dt-flight-mark{display:grid;place-items:center;flex:0 0 auto;border-radius:25%;background:linear-gradient(145deg,#b7a4ff,#6950d4);color:white;font-weight:950;letter-spacing:-.08em;box-shadow:0 14px 40px #7359e966,inset 0 1px 0 #ffffff70}
 .dt-flight-word{font-size:clamp(34px,6vw,64px);font-weight:900;letter-spacing:-.075em;color:#fff;white-space:nowrap;opacity:0;transform:translateX(-12px);transition:opacity .65s ease,transform .65s cubic-bezier(.2,.8,.2,1)}
 .dt-flight-word span{color:#b9aaff}
-@media(max-width:760px){.dt-film-copy{left:22px;right:22px;bottom:105px;width:auto;max-width:520px}.dt-film-copy h1{font-size:clamp(31px,8.5vw,46px)}.dt-film-copy p{font-size:14px}.dt-film-controls{left:12px;right:12px;bottom:12px;gap:7px}.dt-film-btn{padding:8px 10px;font-size:11px}.dt-film-time{min-width:60px;font-size:10px}}
+@media(max-width:760px){.dt-film-copy{left:14px;right:14px;bottom:82px;width:auto;max-width:none}.dt-film-copy h1{font-size:clamp(25px,7vw,36px)}.dt-film-copy p{font-size:12px;line-height:1.42}.dt-film-controls{left:9px;right:9px;bottom:8px;gap:6px}.dt-film-btn{padding:7px 9px;font-size:10px}.dt-film-time{min-width:54px;font-size:9px}}
 /* Cinematic tutorial refinements */
 .dt-film-copy{padding:clamp(18px,2vw,26px);border:1px solid #ffffff20;border-radius:24px;background:linear-gradient(135deg,#171d39d9,#10162bd1);backdrop-filter:blur(18px);box-shadow:0 24px 80px #03061166;max-width:480px}
 .dt-film-copy small{font-size:11px;letter-spacing:.22em;color:#c8bbff}
@@ -96,7 +96,7 @@ $("logout").onclick=async()=>{try{await api("/api/logout","POST")}catch{}token="
 @media(max-width:760px){.dt-film-copy{left:14px;right:14px;bottom:92px;width:auto;max-width:none;padding:16px 18px;border-radius:20px}.dt-film-copy h1{font-size:clamp(29px,7.7vw,42px);max-width:15ch;margin-bottom:9px}.dt-film-copy p{font-size:13px;line-height:1.48}.dt-film-copy small{font-size:9px;margin-bottom:9px}.dt-film-controls{left:9px;right:9px;bottom:8px;padding:7px;gap:6px}.dt-film-btn{min-height:36px;padding:8px 10px;font-size:10px}.dt-film-time{min-width:58px;font-size:9px}}
 @media(min-width:761px) and (max-height:720px){.dt-film-copy{bottom:100px;padding:16px 20px}.dt-film-copy h1{font-size:clamp(30px,4vw,46px)}}
 @media(prefers-reduced-motion:reduce){#dt-film,#dt-film *{transition:none!important;animation:none!important}.dt-flight-word{transition:none!important}}</style>
-<div id="dt-film" role="dialog" aria-modal="true" aria-label="Daythime animated product tour"><canvas id="dt-film-canvas" aria-hidden="true"></canvas><div class="dt-film-copy" id="dt-film-copy"><small id="dt-film-kicker">A LITTLE MORE ROOM FOR YOUR DAY</small><h1 id="dt-film-title">Meet your new everyday workspace.</h1><p id="dt-film-desc">See how Daythime helps you bring your day together.</p></div><div class="dt-film-controls"><button class="dt-film-btn" id="dt-film-back" type="button" aria-label="Go back 10 seconds">−10s</button><button class="dt-film-btn" id="dt-film-forward" type="button" aria-label="Go forward 10 seconds">+10s</button><button class="dt-film-btn" id="dt-film-soundfx" type="button" aria-pressed="false" title="Toggle subtle sound effects">♫ Effects off</button><div class="dt-film-progress" id="dt-film-progress-track" role="slider" tabindex="0" aria-label="Tutorial position" aria-valuemin="0" aria-valuemax="92000" aria-valuenow="0"><span id="dt-film-progress"></span></div><span class="dt-film-time" id="dt-film-time">00:00 / 01:32</span><button class="dt-film-btn" id="dt-film-skip" type="button">Skip tour</button><span id="dt-film-audio-hint" aria-live="polite"> </span></div></div>
+<div id="dt-film" role="dialog" aria-modal="true" aria-label="Daythime animated product tour"><canvas id="dt-film-canvas" aria-hidden="true"></canvas><div class="dt-film-copy" id="dt-film-copy"><small id="dt-film-kicker">A LITTLE MORE ROOM FOR YOUR DAY</small><h1 id="dt-film-title">Meet your new everyday workspace.</h1><p id="dt-film-desc">See how Daythime helps you bring your day together.</p></div><div class="dt-film-controls"><button class="dt-film-btn" id="dt-film-back" type="button" aria-label="Go back 10 seconds">−10s</button><button class="dt-film-btn" id="dt-film-forward" type="button" aria-label="Go forward 10 seconds">+10s</button><div class="dt-film-progress" id="dt-film-progress-track" role="slider" tabindex="0" aria-label="Tutorial position" aria-valuemin="0" aria-valuemax="92000" aria-valuenow="0"><span id="dt-film-progress"></span></div><span class="dt-film-time" id="dt-film-time">00:00 / 01:32</span><button class="dt-film-btn" id="dt-film-skip" type="button">Skip tour</button></div></div>
 <script id="dt-film-script">
 (()=> {
 const film=document.getElementById('dt-film');
@@ -107,9 +107,12 @@ const copy=document.getElementById('dt-film-copy'),title=document.getElementById
 const progress=document.getElementById('dt-film-progress'),timeLabel=document.getElementById('dt-film-time');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,baseDuration=92000;let duration=baseDuration,outroStarted=false;
 let start=0,raf=0,finished=false,audio=null,voiceLoading=false,lastChapter=-1,runToken=0,voiceRunId=0;const skipButton=document.getElementById('dt-film-skip');
-let sfxEnabled=false,sfxContext=null,lastSfxAt=0;
+let sfxEnabled=true,sfxContext=null,lastSfxAt=0,musicGain=null,musicOscillators=[];
 function sfx(kind="tick"){if(!sfxEnabled)return;const now=performance.now();if(now-lastSfxAt<75)return;lastSfxAt=now;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!sfxContext)sfxContext=new AC();if(sfxContext.state==="suspended")sfxContext.resume();const t=sfxContext.currentTime,g=sfxContext.createGain(),o=sfxContext.createOscillator();g.connect(sfxContext.destination);o.connect(g);const tones={tick:[920,680,.075],click:[520,360,.075],chapter:[620,880,.22],zoom:[180,620,.22],whoosh:[260,90,.16],logo:[420,980,.48],success:[740,1180,.42]};const a=tones[kind]||tones.tick;o.type=kind==="whoosh"?"sawtooth":"sine";o.frequency.setValueAtTime(a[0],t);o.frequency.exponentialRampToValueAtTime(Math.max(60,a[1]),t+a[2]);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(kind==="whoosh"?.018:.035,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+a[2]);o.start(t);o.stop(t+a[2]+.02)}catch{}}
-function setSfx(on){sfxEnabled=!!on;const b=document.getElementById("dt-film-soundfx");b?.setAttribute("aria-pressed",String(sfxEnabled));if(b)b.textContent=sfxEnabled?"♫ Effects on":"♫ Effects off";if(sfxEnabled)sfx("click")}
+function setSfx(on){sfxEnabled=!!on}
+function startMusic(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!sfxContext)sfxContext=new AC();if(sfxContext.state==="suspended")sfxContext.resume().catch(()=>{});if(musicGain)return;const master=sfxContext.createGain();master.gain.value=.0001;master.connect(sfxContext.destination);musicGain=master;[130.81,164.81,196,246.94].forEach((hz,i)=>{const o=sfxContext.createOscillator(),g=sfxContext.createGain();o.type=i===0?"sine":"triangle";o.frequency.value=hz;g.gain.value=i===0?.12:.035;o.connect(g);g.connect(master);o.start();musicOscillators.push(o)});const now=sfxContext.currentTime;master.gain.setValueAtTime(.0001,now);master.gain.exponentialRampToValueAtTime(.035,now+2.8)}catch(e){console.warn("Daythime music:",e)}}
+function stopMusic(){if(musicGain&&sfxContext){try{musicGain.gain.setTargetAtTime(.0001,sfxContext.currentTime,.35);setTimeout(()=>{musicOscillators.forEach(o=>{try{o.stop()}catch{}});musicOscillators=[];musicGain=null},1400)}catch{}}}
+function enableFilmAudio(){startMusic();if(sfxContext?.state==="suspended")sfxContext.resume().catch(()=>{})}
 const chapters=[
 {at:0,k:'WELCOME TO DAYTHIME',h:'Your day, together.',p:'One calm workspace for the things you need to do, the ideas you want to keep and the plans you do not want to forget.',device:'laptop',scene:'home'},
 {at:6500,k:'1 · CREATE YOUR ACCOUNT',h:'Your own space starts here.',p:'Choose Create your space. Add your name, email and a password. Your account gives you a personal place to organise your day.',device:'phone',scene:'register'},
@@ -174,30 +177,33 @@ else if(type==='tablet'){sw=w*.91;sh=h*.94;sx=-sw/2;sy=-sh/2;round(sx-8,sy-8,sw+
 else{sw=w*.84;sh=h*.96;sx=-sw/2;sy=-sh/2;round(sx-8,sy-8,sw+16,sh+16,27,'#171a24','#616778');round(sx,sy,sw,sh,19,'#f5f6fb');screenContent(sx+3,sy+3,sw-6,sh-6,scene,true);ctx.beginPath();ctx.arc(0,sy+sh-8,2,0,Math.PI*2);ctx.fillStyle='#596071';ctx.fill()}
 ctx.restore()
 }
+function drawCursor(x,y,scale,pulse){
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);if(pulse!==null){const a=Math.max(0,1-pulse);ctx.beginPath();ctx.arc(0,0,8+(1-a)*20,0,Math.PI*2);ctx.strokeStyle='rgba(137,119,255,'+a*.8+')';ctx.lineWidth=2;ctx.stroke()}
+ ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,24);ctx.lineTo(6,18);ctx.lineTo(12,29);ctx.lineTo(17,26);ctx.lineTo(11,15);ctx.lineTo(20,14);ctx.closePath();ctx.fillStyle='#fff';ctx.strokeStyle='#25243a';ctx.lineWidth=2;ctx.lineJoin='round';ctx.fill();ctx.stroke();ctx.restore()
+}
+function drawScreenRecording(scene,t,at,responsive=false){
+ const w=innerWidth,h=innerHeight,elapsed=Math.max(0,t-at),p=Math.max(0,Math.min(1,elapsed/7600)),isPhone=['register','login','memories','files'].includes(scene);
+ let px,py,pw,ph,phone=isPhone;
+ if(responsive){const morph=Math.max(0,Math.min(1,(elapsed-1300)/4300)),aspect=1.62+(0.58-1.62)*morph;pw=Math.min(w*.52,Math.max(230,Math.min(780,w*.58)));ph=Math.min(h*.57,pw/aspect);if(morph>.78){phone=true;pw=Math.min(w*.27,300);ph=Math.min(h*.62,540)}px=w*.57-pw/2;py=h*.12+(h*.56-ph)/2}
+ else if(isPhone){pw=Math.min(w<650?w*.72:340,360);ph=Math.min(h*.61,pw*1.78);if(h<650)ph=Math.min(h*.56,pw*1.78);px=w<650?(w-pw)/2:w*.68-pw/2;py=h*.07+(h*.65-ph)/2}
+ else{pw=Math.min(w<650?w*.94:w*.59,980);ph=Math.min(h*.59,pw/1.62);if(h<680)ph=Math.min(h*.48,pw/1.62);px=w<650?(w-pw)/2:w*.66-pw/2;py=h*.08+(h*.62-ph)/2}
+ const intro=Math.min(1,elapsed/1050),ease=1-Math.pow(1-intro,3);px+=w<650?0:(1-ease)*70;py+=(1-ease)*20;
+ ctx.save();ctx.globalAlpha=intro;ctx.shadowColor='#0009';ctx.shadowBlur=38;ctx.shadowOffsetY=18;round(px-1,py-1,pw+2,ph+2,15,'#111729','#ffffff22');ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ const topBar=phone?0:25;if(topBar){round(px,py,pw,topBar,14,'#20263a');ctx.fillStyle='#20263a';ctx.fillRect(px,py+13,pw,12);['#ff6b69','#f5c45d','#65c98a'].forEach((c,i)=>{ctx.beginPath();ctx.arc(px+14+i*14,py+12,3.5,0,Math.PI*2);ctx.fillStyle=c;ctx.fill()});text('daythime.app',px+pw/2,py+16,9,'#dce0ed','600','center')}
+ const sx=px+1,sy=py+topBar,sw=pw-2,sh=ph-topBar-1;screenContent(sx,sy,sw,sh,scene,phone);
+ const paths={home:[[.52,.36],[.27,.53],[.36,.66],[.74,.42],[.71,.72]],register:[[.53,.32],[.52,.44],[.52,.57],[.51,.73]],login:[[.52,.42],[.52,.58],[.52,.72]],tasks:[[.47,.37],[.30,.49],[.32,.69],[.77,.49],[.79,.72]],notes:[[.48,.36],[.43,.51],[.52,.68],[.62,.82]],memories:[[.52,.37],[.51,.54],[.51,.69],[.52,.80]],events:[[.51,.35],[.66,.51],[.70,.71],[.52,.82]],ai:[[.56,.43],[.65,.63],[.71,.77],[.82,.84]],files:[[.52,.38],[.50,.57],[.51,.74]],responsive:[[.5,.3],[.65,.5],[.5,.75]]};
+ const path=paths[scene]||paths.home,steps=path.length-1,segment=p*steps,idx=Math.min(steps-1,Math.floor(segment)),mix=Math.max(0,segment-idx),a=path[idx],b=path[Math.min(idx+1,steps)],cx=px+sw*(a[0]+(b[0]-a[0])*mix),cy=sy+sh*(a[1]+(b[1]-a[1])*mix);
+ const clickAt=[.24,.52,.78],nearest=clickAt.find(v=>Math.abs(p-v)<.11),pulse=nearest===undefined?null:Math.abs(p-nearest)/.11;drawCursor(cx,cy,Math.max(.72,Math.min(1.05,pw/760)),pulse);
+ if(nearest!==undefined&&pulse<.35){const label=scene==='tasks'?'Task added':scene==='notes'?'Note saved':scene==='events'?'Event added':scene==='ai'?'Message sent':scene==='files'?'File selected':'Saved',tw=Math.min(170,pw*.34);round(px+pw-tw-14,py+ph-48,tw,31,10,'#252044ee','#ffffff24');text('✓  '+label,px+pw-tw/2+1,py+ph-28,Math.max(8,pw*.014),'#e9e3ff','700','center')}
+ ctx.restore();const tag=responsive?'RESPONSIVE LAYOUT':phone?'MOBILE APP · LIVE WALKTHROUGH':'DAYTHIME · LIVE PRODUCT WALKTHROUGH';round(px,py-31,Math.min(220,pw*.54),22,11,'#ffffff12','#ffffff20');text('●  '+tag,px+10,py-16,Math.max(7,Math.min(9,pw*.013)),'#e6e0ff','750');
+}
 function draw(t){
-const w=innerWidth,h=innerHeight;ctx.clearRect(0,0,w,h);
-const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#171b35');bg.addColorStop(.55,'#10162a');bg.addColorStop(1,'#090d1b');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
-const ch=chapters.reduce((a,c,i)=>t>=c.at?i:a,0),c=chapters[ch],next=chapters[Math.min(ch+1,chapters.length-1)],p=Math.max(0,Math.min(1,(t-c.at)/((next.at||duration)-c.at)));
-for(let i=0;i<55;i++){const x=(i*137.7+t*.004*(i%3+1))%w,y=(i*83.1+Math.sin(t*.00025+i)*17)%h;ctx.fillStyle='rgba(225,221,255,'+(.06+(i%4)*.025)+')';ctx.beginPath();ctx.arc(x,y,(i%3)*.3+.5,0,Math.PI*2);ctx.fill()}
-const mobile=w<650,tablet=w>=650&&w<1000;
-const cx=mobile?w*.5:tablet?w*.65:w*.68,cy=mobile?h*.32:tablet?h*.42:h*.43;
-const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*.5);glow.addColorStop(0,'#7762dc55');glow.addColorStop(1,'#7762dc00');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
-if(c.scene==='responsive'){
-const show=Math.max(0,Math.min(1,(t-c.at)/1100));if(mobile){drawDevice('tablet',w*.23,h*.31,Math.min(125,w*.33),Math.min(175,h*.22),'home',.74*show,-.12);drawDevice('laptop',w*.77,h*.29,Math.min(155,w*.42),Math.min(105,h*.14),'home',.74*show,.09);drawDevice('phone',w*.5,h*.48,Math.min(170,w*.45),Math.min(355,h*.46),'home',show,0)}
-else if(tablet){drawDevice('phone',w*.2,h*.44,135,280,'home',.9*show,-.08);drawDevice('laptop',w*.68,h*.39,Math.min(430,w*.55),Math.min(270,h*.36),'home',show,0);drawDevice('tablet',w*.88,h*.54,145,200,'home',.9*show,.07)}
-else{drawDevice('phone',w*.18,h*.47,150,315,'home',.96*show,-.07);drawDevice('laptop',w*.55,h*.43,Math.min(490,w*.43),Math.min(315,h*.45),'home',show,0);drawDevice('tablet',w*.87,h*.48,235,310,'home',.96*show,.06)}
-}else{
-let type=c.device,dw,dh;
-if(type==='phone'){dw=mobile?Math.min(205,w*.52):tablet?205:220;dh=Math.min(mobile?h*.45:tablet?h*.53: h*.55,430);if(mobile)dh=Math.min(dh,h*.39,350)}
-else if(type==='tablet'){dw=mobile?Math.min(300,w*.75):tablet?330:365;dh=Math.min(mobile?h*.39: h*.55,440)}
-else{dw=mobile?Math.min(360,w*.91):tablet?Math.min(470,w*.62):Math.min(590,w*.51);dh=Math.min(mobile?h*.3:tablet?h*.4:h*.48,370)}
-const enter=reduced?1:Math.max(0,Math.min(1,(t-c.at)/1450));const settle=1-Math.pow(1-enter,3);drawDevice(type,cx+(1-settle)*70,cy+(1-settle)*24,dw*(.9+.1*settle),dh*(.9+.1*settle),c.scene,enter,Math.sin(t*.00025)*.006);
-if(!mobile){const drift=Math.sin(t*.0011)*7;const bx=Math.min(w-178,cx+dw*.34);round(bx,cy-dh*.42+drift,164,34,12,'#ffffff20','#ffffff42');text('✦  Your day, organised',bx+82,cy-dh*.42+drift+22,10,'#f1edff','750','center');round(Math.max(12,bx-34),cy+dh*.39-drift,146,32,11,'#ffffff18','#ffffff36');text('✓  Ready when you are',Math.max(12,bx-34)+73,cy+dh*.39-drift+21,9,'#dcd5ff','700','center')}
-const tag=type==='phone'?'PHONE VIEW':type==='tablet'?'TABLET VIEW · iPAD SIZE':'LAPTOP VIEW';round(cx-68,cy+dh*.56,136,25,13,'#ffffff18','#ffffff36');text(tag,cx,cy+dh*.56+16,9,'#e7e2ff','750','center')
+ const w=innerWidth,h=innerHeight;ctx.clearRect(0,0,w,h);const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#171b35');bg.addColorStop(.55,'#10162a');bg.addColorStop(1,'#090d1b');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ const ch=chapters.reduce((a,c,i)=>t>=c.at?i:a,0),c=chapters[ch];for(let i=0;i<55;i++){const x=(i*137.7+t*.004*(i%3+1))%w,y=(i*83.1+Math.sin(t*.00025+i)*17)%h;ctx.fillStyle='rgba(225,221,255,'+(.06+(i%4)*.025)+')';ctx.beginPath();ctx.arc(x,y,(i%3)*.3+.5,0,Math.PI*2);ctx.fill()}
+ const mobile=w<650,cx=mobile?w*.5:w*.68,cy=h*.43,glow=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*.5);glow.addColorStop(0,'#7762dc40');glow.addColorStop(1,'#7762dc00');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);drawScreenRecording(c.scene,t,c.at,c.scene==='responsive');
+ if(t>duration-4200){const a=Math.min(1,(t-(duration-4200))/4200);ctx.fillStyle='rgba(10,13,27,'+a*.72+')';ctx.fillRect(0,0,w,h)}
 }
-if(t>duration-4200){const a=Math.min(1,(t-(duration-4200))/4200);ctx.fillStyle='rgba(10,13,27,'+a*.72+')';ctx.fillRect(0,0,w,h)}
-}
-function setChapter(i){if(i===lastChapter)return;lastChapter=i;const previous=chapters[Math.max(0,i-1)];sfx(i>0&&previous.device!==chapters[i].device?"zoom":"chapter");const c=chapters[i];copy.classList.add('changing');setTimeout(()=>{if(finished)return;kicker.textContent=c.k;title.textContent=c.h;desc.textContent=c.p;copy.classList.remove('changing')},reduced?0:220)}
+function setChapter(i){if(i===lastChapter)return;lastChapter=i;sfx(i>0?"chapter":"logo");const c=chapters[i];copy.classList.add("changing");setTimeout(()=>{if(finished)return;kicker.textContent=c.k;title.textContent=c.h;desc.textContent=c.p;copy.classList.remove("changing")},reduced?0:220);speakNarrationChapter(i)}
 function formatTime(ms){const sec=Math.floor(ms/1000);return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
 function wait(ms){return new Promise(r=>setTimeout(r,reduced?0:ms))}
 function logoEl(mark,word){const el=document.createElement('div');el.className='dt-flight';el.innerHTML='<span class="dt-flight-mark"></span><span class="dt-flight-word">day<span>thime</span></span>';const m=el.querySelector('.dt-flight-mark');m.textContent='D';m.style.width=mark+'px';m.style.height=mark+'px';m.style.fontSize=(mark*.65)+'px';el.querySelector('.dt-flight-word').style.fontSize=word+'px';document.body.appendChild(el);return el}
@@ -231,38 +237,11 @@ el.remove();if(target)target.style.visibility='';
 }
 const narration="Welcome to Daythime. Think of it as one calm place for the things that make up your day. Let’s take a look around. First, create your personal space with your name, email address and a password. When you return, sign in with the same details. Your workspace is ready. Home gives you a quick picture of what is happening, with open tasks, recent notes and upcoming events together. Need to remember something? Add a task, give it a clear title, and mark it complete when you finish. Your progress updates as you go. Notes are for the information you want to keep close. Add a title, write your thoughts, and save. Memories are for details you want to find again later. Keep them useful, and never store passwords or private security codes. Events help you keep track of important dates. Add a name and date, and Daythime brings your upcoming plans together. Now meet Daythime AI. Ask it to help write a message, organise an idea, explain a topic or make a plan. You can keep the conversation going with follow-up questions. Always check important details before acting on them. You can also choose a photo or document from your device. At the moment, this is a local file selection; cloud file storage and Gmail or Calendar connections are not switched on yet. And wherever you work, Daythime adapts. On a phone, the layout is compact. On a tablet, there is more room. On a laptop, you can see more of your workspace at once. One account, one familiar workspace, across your screens. That’s Daythime. Start with one small thing, and make room for your day.";
 let voiceEnabled=false,voiceUrl=null;
-const narrationParts=[
-"Welcome to Daythime. Think of it as one calm place for the things that make up your day. Let’s take a look around.",
-"First, create your personal space with your name, email address and a password.",
-"When you return, sign in with the same details.",
-"Your workspace is ready. Home gives you a quick picture of what is happening, with open tasks, recent notes and upcoming events together.",
-"Need to remember something? Add a task, give it a clear title, and mark it complete when you finish. Your progress updates as you go.",
-"Notes are for the information you want to keep close. Add a title, write your thoughts, and save.",
-"Memories are for details you want to find again later. Keep them useful, and never store passwords or private security codes.",
-"Events help you keep track of important dates. Add a name and date, and Daythime brings your upcoming plans together.",
-"Now meet Daythime AI. Ask it to help write a message, organise an idea, explain a topic or make a plan. You can keep the conversation going with follow-up questions. Always check important details before acting on them.",
-"You can also choose a photo or document from your device. At the moment, this is a local file selection; cloud file storage and Gmail or Calendar connections are not switched on yet.",
-"And wherever you work, Daythime adapts. On a phone, the layout is compact. On a tablet, there is more room. On a laptop, you can see more of your workspace at once. One account, one familiar workspace, across your screens.",
-"That’s Daythime. Start with one small thing, and make room for your day."
-];
-function speakNarrationAt(ms){
- if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))throw new Error("Voice playback is not supported in this browser.");
- const sceneTime=ms*baseDuration/duration;
- const chapterIndex=chapters.reduce((a,c,j)=>sceneTime>=c.at?j:a,0);
- const textToSpeak=narrationParts.slice(chapterIndex).join(" ");
- const id=++voiceRunId;
- speechSynthesis.cancel();
- const line=new SpeechSynthesisUtterance(textToSpeak);
- line.lang="en-US";line.rate=1.06;line.pitch=1.0;line.volume=1;
- const voices=speechSynthesis.getVoices();
- const preferred=voices.find(v=>/Jenny|Aria|Samantha|Google US English|Natural/i.test(v.name)&&/^en/i.test(v.lang))||voices.find(v=>/^en-US/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));
- if(preferred)line.voice=preferred;
- line.onend=()=>{if(id===voiceRunId)voiceEnabled=false};
- line.onerror=()=>{if(id===voiceRunId)voiceEnabled=false};
- voiceEnabled=true;speechSynthesis.speak(line);
-}
-async function soundOn(){if(voiceEnabled)return;const hint=document.getElementById("dt-film-audio-hint");try{const words=narrationParts.join(" ").trim().split(/\s+/).length;duration=Math.max(baseDuration,Math.round(words/2.48*1000+1800));speakNarrationAt(0);if(hint)hint.textContent=" ";}catch(e){if(hint)hint.textContent="Tap anywhere to hear the voice";console.warn("Daythime narration:",e)}}
-function soundOff(){voiceRunId++;if("speechSynthesis" in window)speechSynthesis.cancel();voiceEnabled=false;voiceLoading=false;const hint=document.getElementById("dt-film-audio-hint");if(hint)hint.textContent=" ";}
+const narrationParts=["Welcome to Daythime. One calm workspace for your everyday life.","Start by creating your account. Add your name, email and password.","Already have an account? Sign in and return to your space.","Your Home screen brings your day together. See tasks, notes and upcoming events at a glance.","Open Tasks. Add a priority, then tick it off when it is done.","Open Notes. Write something useful, save it, and find it here again.","Use Memories for details you want to keep close. Never save passwords or security codes.","Add an event and date. Your upcoming plans stay together in one place.","Ask Daythime AI to help write, plan, explain or organise. Keep asking until the result is useful.","Choose a photo or document from your device. This is a local file selection in this version.","Daythime adjusts to your screen. The same workspace follows you from desktop to tablet to phone.","That’s Daythime. Your day, together. Let’s get started."];
+function speakNarrationAt(ms){const sceneTime=ms*baseDuration/duration;const index=chapters.reduce((a,c,j)=>sceneTime>=c.at?j:a,0);speakNarrationChapter(index)}
+function speakNarrationChapter(index){if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))return;const id=++voiceRunId;speechSynthesis.cancel();const line=new SpeechSynthesisUtterance(narrationParts[index]||narrationParts[0]);line.lang="en-US";line.rate=1.08;line.pitch=1;line.volume=1;const voices=speechSynthesis.getVoices();const preferred=voices.find(v=>/Jenny|Aria|Samantha|Google US English|Natural/i.test(v.name)&&/^en/i.test(v.lang))||voices.find(v=>/^en-US/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));if(preferred)line.voice=preferred;line.onend=()=>{if(id===voiceRunId)voiceEnabled=false};line.onerror=()=>{if(id===voiceRunId)voiceEnabled=false};voiceEnabled=true;try{speechSynthesis.speak(line)}catch{voiceEnabled=false}}
+function soundOn(){enableFilmAudio();speakNarrationAt(Math.max(0,performance.now()-start))}
+function soundOff(){voiceRunId++;if("speechSynthesis" in window)speechSynthesis.cancel();voiceEnabled=false;stopMusic()}
 async function finish(token){
 if(finished||token!==runToken)return;finished=true;runToken++;const closeToken=runToken;skipButton.disabled=true;cancelAnimationFrame(raf);if('speechSynthesis' in window)speechSynthesis.cancel();soundOff();try{localStorage.setItem('daythime_intro_seen','1')}catch{}
 if(token&&localStorage.getItem('daythime_token')){await boot()}else if(typeof window.show==='function')window.show('auth');else{document.getElementById('landing')?.classList.add('hidden');document.getElementById('auth')?.classList.remove('hidden')}
@@ -271,15 +250,15 @@ if(closeToken!==runToken)return;film.classList.add('out');await wait(700);film.s
 }
 function frame(ts,token){if(finished||token!==runToken)return;if(!start)start=ts;const t=Math.min(duration,ts-start),sceneT=t*baseDuration/duration;draw(sceneT);const i=chapters.reduce((a,c,j)=>sceneT>=c.at?j:a,0);setChapter(i);progress.style.width=(t/duration*100)+'%';timeLabel.textContent=formatTime(t)+' / '+formatTime(duration);const track=document.getElementById("dt-film-progress-track");if(track){track.setAttribute("aria-valuemax",String(duration));track.setAttribute("aria-valuenow",String(Math.round(t)))}if(t>=duration){finish(token);return}raf=requestAnimationFrame(v=>frame(v,token))}
 async function begin(){
-if(film.style.display==='flex'&&!finished)return;runToken++;const token=runToken;finished=false;outroStarted=false;skipButton.disabled=true;start=0;lastChapter=-1;cancelAnimationFrame(raf);soundOff();film.classList.remove('out');film.style.display='flex';copy.style.opacity='0';progress.style.width='0%';duration=baseDuration;timeLabel.textContent='00:00 / 01:32';
-await openingLogo(token);if(token!==runToken)return;skipButton.disabled=false;copy.style.opacity='1';setChapter(0);raf=requestAnimationFrame(v=>frame(v,token));soundOn().catch(()=>{const hint=document.getElementById("dt-film-audio-hint");if(hint)hint.textContent="Tap anywhere to hear the voice"})
+if(film.style.display==='flex'&&!finished)return;runToken++;const token=runToken;finished=false;outroStarted=false;skipButton.disabled=true;start=0;lastChapter=-1;cancelAnimationFrame(raf);soundOff();enableFilmAudio();film.classList.remove('out');film.style.display='flex';copy.style.opacity='0';progress.style.width='0%';duration=baseDuration;timeLabel.textContent='00:00 / 01:32';
+await openingLogo(token);if(token!==runToken)return;skipButton.disabled=false;copy.style.opacity='1';setChapter(0);raf=requestAnimationFrame(v=>frame(v,token))
 }
 function seekTo(ms){const next=Math.max(0,Math.min(duration,ms));start=performance.now()-next;if(voiceEnabled){try{speakNarrationAt(next)}catch(e){voiceEnabled=false}}if(!finished){cancelAnimationFrame(raf);raf=requestAnimationFrame(v=>frame(v,runToken))}}
 document.getElementById("dt-film-back").onclick=()=>{sfx("click");seekTo((performance.now()-start)-10000)};
 document.getElementById("dt-film-forward").onclick=()=>{sfx("click");seekTo((performance.now()-start)+10000)};
 const track=document.getElementById("dt-film-progress-track");track.addEventListener("click",e=>{const r=track.getBoundingClientRect();seekTo((e.clientX-r.left)/r.width*duration)});track.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"){e.preventDefault();seekTo((performance.now()-start)-5000)}if(e.key==="ArrowRight"){e.preventDefault();seekTo((performance.now()-start)+5000)}if(e.key==="Home"){e.preventDefault();seekTo(0)}if(e.key==="End"){e.preventDefault();seekTo(duration)}});
 document.getElementById("dt-film-audio-hint").textContent=" ";film.addEventListener("click",e=>{if(e.target.closest("button")||e.target===track)return;const hint=document.getElementById("dt-film-audio-hint");if(hint?.textContent.includes("Tap")){hint.textContent=" ";setSfx(true);soundOn()}});
-document.getElementById("dt-film-soundfx").onclick=()=>{setSfx(!sfxEnabled);if(!voiceEnabled&&!voiceLoading&&sfxEnabled){const hint=document.getElementById("dt-film-audio-hint");if(hint?.textContent.includes("Tap")){hint.textContent=" ";soundOn()}}};
+film.addEventListener("pointerdown",()=>{enableFilmAudio();if(!voiceEnabled&&lastChapter>=0)speakNarrationChapter(lastChapter)});
 document.getElementById('dt-film-skip').onclick=()=>finish(runToken);
 window.daythimeReplayTutorial=()=>{window.show?.('auth');begin()};
 const auth=document.getElementById('auth'),descEl=document.getElementById('authDesc');
