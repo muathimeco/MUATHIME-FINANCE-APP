@@ -8685,5 +8685,30 @@ html[data-mf-theme="dark"],body.dark{
 }
 </style>
 
+
+<style id="muathime-theme-contrast-final">
+/* Final contrast rules come last so legacy theme selectors cannot override them. */
+html[data-mf-theme="light"] #application:not(.hidden) #navigation.sidebar .nav-button{
+ color:#68778d!important;-webkit-text-fill-color:#68778d!important;
+}
+html[data-mf-theme="light"] #application:not(.hidden) #navigation.sidebar .nav-button.active,
+html[data-mf-theme="light"] #application:not(.hidden) #navigation.sidebar .nav-button.active small{
+ background:#eaf1ff!important;color:#1d4ed8!important;-webkit-text-fill-color:#1d4ed8!important;
+}
+html[data-mf-theme="light"] #application:not(.hidden) #navigation.sidebar .nav-button span{
+ background:#edf3ff!important;color:#2563eb!important;-webkit-text-fill-color:#2563eb!important;
+}
+html[data-mf-theme="dark"] #application:not(.hidden) #navigation.sidebar .nav-button{
+ color:#a6b6cb!important;-webkit-text-fill-color:#a6b6cb!important;
+}
+html[data-mf-theme="dark"] #application:not(.hidden) #navigation.sidebar .nav-button.active,
+html[data-mf-theme="dark"] #application:not(.hidden) #navigation.sidebar .nav-button.active small{
+ background:#1b3153!important;color:#9bc0ff!important;-webkit-text-fill-color:#9bc0ff!important;
+}
+html[data-mf-theme="dark"] #application:not(.hidden) #navigation.sidebar .nav-button span{
+ background:#263a56!important;color:#9bc0ff!important;-webkit-text-fill-color:#9bc0ff!important;
+}
+</style>
+
 </body>
 </html>
