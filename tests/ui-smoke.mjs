@@ -722,16 +722,21 @@ try {
     main: document.getElementById("mainContent").getBoundingClientRect().width
   }));
   assert.ok(dimensions.page <= dimensions.viewport + 2, "mobile page should not overflow horizontally: " + JSON.stringify(dimensions));
-  const mobileDock = await page.evaluate(() => ({
-    position: getComputedStyle(document.querySelector("#navigation")).position,
-    bottom: getComputedStyle(document.querySelector("#navigation")).bottom,
-    width: document.querySelector("#navigation").getBoundingClientRect().width,
-    viewport: document.documentElement.clientWidth,
-    mainWidth: document.getElementById("mainContent").getBoundingClientRect().width
-  }));
-  assert.equal(mobileDock.position, "fixed", "mobile navigation must stay in a fixed bottom dock");
-  assert.ok(mobileDock.width <= mobileDock.viewport, "mobile navigation dock must fit the viewport");
-  assert.ok(mobileDock.mainWidth > 0, "mobile workspace must remain visible beside the dock");
+  const mobileNav = await page.evaluate(() => {
+    const nav=document.querySelector("#navigation"),main=document.getElementById("mainContent");
+    return {
+      position:getComputedStyle(nav).position,
+      width:nav.getBoundingClientRect().width,
+      viewport:document.documentElement.clientWidth,
+      navBottom:nav.getBoundingClientRect().bottom,
+      mainTop:main.getBoundingClientRect().top,
+      mainWidth:main.getBoundingClientRect().width
+    };
+  });
+  assert.equal(mobileNav.position, "static", "mobile navigation must remain in page flow instead of covering content");
+  assert.ok(mobileNav.width <= mobileNav.viewport, "mobile navigation must fit the viewport");
+  assert.ok(mobileNav.mainWidth > 0 && mobileNav.navBottom <= mobileNav.mainTop + 1,
+    "mobile navigation must sit above the workspace without covering it");
   await page.setViewportSize({ width: 320, height: 720 });
   await page.waitForTimeout(100);
   const narrow = await page.evaluate(() => ({ viewport:document.documentElement.clientWidth, page:document.documentElement.scrollWidth }));
