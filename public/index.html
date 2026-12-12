@@ -3856,8 +3856,75 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     }
 
     function syncHighlightedDashboardTheme() {
-      // Theme colours are controlled by the responsive design tokens in CSS.
-      // Avoid writing inline !important colours that fight the active theme.
+      const dark = document.documentElement.dataset.mfTheme === "dark";
+      const palette = dark ? {
+        nav:"#121d2e", text:"#edf4ff", muted:"#a6b6cb", active:"#1b3153",
+        activeText:"#9bc0ff", icon:"#263a56", iconText:"#9bc0ff",
+        welcome:"#121d2e", welcomeGradient:"linear-gradient(115deg,#1b2a40,#121d2e)",
+        tile:"#121d2e", tileBorder:"#2a3b53", tileIcon:"#263a56", tileIconText:"#9bc0ff"
+      } : {
+        nav:"#ffffff", text:"#162236", muted:"#68778d", active:"#eaf1ff",
+        activeText:"#1d4ed8", icon:"#edf3ff", iconText:"#2563eb",
+        welcome:"#ffffff", welcomeGradient:"linear-gradient(115deg,#edf3ff,#ffffff)",
+        tile:"#ffffff", tileBorder:"#e2e9f2", tileIcon:"#edf3ff", tileIconText:"#2563eb"
+      };
+      const important = (el, name, value) => {
+        if (el) el.style.setProperty(name, value, "important");
+      };
+      const nav = $("navigation");
+      if (nav) {
+        important(nav,"background-color",palette.nav);
+        important(nav,"color",palette.text);
+        important(nav,"border-color",dark?"#2a3b53":"#e2e9f2");
+        nav.querySelectorAll(".nav-button").forEach(button => {
+          const active = button.classList.contains("active");
+          const color = active ? palette.activeText : palette.muted;
+          important(button,"background-color",active?palette.active:"transparent");
+          important(button,"background-image","none");
+          important(button,"color",color);
+          important(button,"-webkit-text-fill-color",color);
+          important(button,"opacity","1");
+          const label = button.querySelector("small");
+          important(label,"color",color);
+          important(label,"-webkit-text-fill-color",color);
+          important(label,"opacity","1");
+          const icon = button.querySelector("span");
+          important(icon,"background-color",active?(dark?palette.icon:"#2563eb"):palette.icon);
+          important(icon,"color",active?(dark?palette.iconText:"#ffffff"):palette.iconText);
+          important(icon,"-webkit-text-fill-color",active?(dark?palette.iconText:"#ffffff"):palette.iconText);
+        });
+      }
+      const welcome = document.querySelector("#mainContent .welcome-strip");
+      if (welcome) {
+        important(welcome,"background-color",palette.welcome);
+        important(welcome,"background-image",palette.welcomeGradient);
+        important(welcome,"color",palette.text);
+        important(welcome,"border-color",dark?"#2a3b53":"#e2e9f2");
+        welcome.querySelectorAll("*").forEach(el => {
+          const isMark = el.classList && el.classList.contains("welcome-mark");
+          const color = isMark ? "#ffffff" : palette.text;
+          important(el,"color",color);
+          important(el,"-webkit-text-fill-color",color);
+          important(el,"opacity","1");
+          if (isMark) important(el,"background-color",dark?"#45669a":"#2563eb");
+        });
+      }
+      document.querySelectorAll("#mainContent .mf-setup-panel .quick-actions .action-tile").forEach(tile => {
+        important(tile,"background-color",palette.tile);
+        important(tile,"background-image","none");
+        important(tile,"color",palette.text);
+        important(tile,"-webkit-text-fill-color",palette.text);
+        important(tile,"border-color",palette.tileBorder);
+        important(tile,"opacity","1");
+        tile.querySelectorAll("*").forEach(el => {
+          const isIcon = el.classList && el.classList.contains("action-icon");
+          const color = isIcon ? palette.tileIconText : palette.text;
+          important(el,"color",color);
+          important(el,"-webkit-text-fill-color",color);
+          important(el,"opacity","1");
+          if (isIcon) important(el,"background-color",palette.tileIcon);
+        });
+      });
     }
     function applyTheme(theme, persist) {
       const dark = String(theme || "").toLowerCase() === "dark";
