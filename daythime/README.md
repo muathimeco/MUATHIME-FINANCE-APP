@@ -13,7 +13,7 @@ The static frontend is `index.html`. It calls the Daythime API Worker for accoun
 
 ## Guided product tour
 
-The first-visit introduction is a continuous, approximately 92-second animated product tour. It is designed to explain the app in plain language rather than show a sequence of slides.
+The first-visit introduction is a continuous, approximately 92-second animated product tour without narration. With the optional narration enabled, the timeline expands to approximately 99 seconds so the spoken explanation can finish naturally. It is designed to explain the app in plain language rather than show a sequence of slides.
 
 - The Daythime D mark travels from its position into the centre, reveals the Daythime wordmark, then moves aside as the tour begins.
 - Twelve chapters demonstrate account creation, sign-in, Home, Tasks, Notes, Memories, Events, Daythime AI, Files & camera, and responsive layouts.
