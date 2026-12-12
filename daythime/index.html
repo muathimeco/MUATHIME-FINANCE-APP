@@ -398,12 +398,12 @@ if(side){ctx.fillStyle='#17152f';ctx.fillRect(x,y+header,side,h-header);const na
 if(scene==='register'||scene==='login'){
 const boxW=Math.min(contentW*.9,small?contentW:260),bx=x+(w-boxW)/2,by=top+Math.max(4,h*.035);
 if(replayMode){
-text('Your saved details',bx,by+12,Math.max(11,w*.043),'#25283d','800');
-text('Is this still right?',bx,by+29,Math.max(8,w*.028),'#6d5be7','750');
+text(scene==='register'?'Your saved details':'You are signed in',bx,by+12,Math.max(11,w*.043),'#25283d','800');
+text(scene==='register'?'Is this still right?':'You are ready to continue.',bx,by+29,Math.max(8,w*.028),'#6d5be7','750');
 let yy=by+53;
 const savedName=(localStorage.getItem('daythime_user_name')||'Your name').slice(0,34),savedEmail=(localStorage.getItem('daythime_user_email')||'Your signed-in account').slice(0,42);
 [['NAME',savedName],['EMAIL',savedEmail]].forEach(([label,value])=>{text(label,bx,yy+7,Math.max(6,w*.019),'#85899a','750');round(bx,yy+13,boxW,Math.max(25,h*.075),7,'#fff','#e1e4ed');text(value,bx+8,yy+31,Math.max(7,w*.022),'#30344a','650');yy+=Math.max(43,h*.11)});
-round(bx,yy+3,boxW,Math.max(25,h*.075),7,'#e9e5ff','#d9d2ff');text('✓  Yes, that is correct',bx+boxW/2,yy+21,Math.max(8,w*.025),'#5547bb','750','center');
+round(bx,yy+3,boxW,Math.max(25,h*.075),7,'#e9e5ff','#d9d2ff');text(scene==='register'?'✓  Yes, that is correct':'✓  Continue to your workspace',bx+boxW/2,yy+21,Math.max(8,w*.025),'#5547bb','750','center');
 }else{
 text(scene==='register'?'Create your space':'Welcome back',bx,by+12,Math.max(11,w*.043),'#25283d','800');
 text(scene==='register'?'A workspace made for you':'Sign in to Daythime',bx,by+27,Math.max(7,w*.025),'#81879a');
