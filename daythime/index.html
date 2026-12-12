@@ -75,7 +75,7 @@ $("logout").onclick=async()=>{try{await api("/api/logout","POST")}catch{}token="
 .dt-film-btn:hover{background:#ffffff24}
 .dt-film-btn:focus-visible{outline:2px solid #c8bbff;outline-offset:3px}
 #dt-film-soundfx[aria-pressed="true"]{background:#b9aaff25;border-color:#b9aaff88;color:#e8e1ff}
-@media(max-width:520px){#dt-film-soundfx{display:none}}
+@media(max-width:520px){#dt-film-soundfx{display:inline-flex;min-height:34px;padding:7px 8px;font-size:10px}}
 .dt-flight{position:fixed;z-index:100010;display:flex;align-items:center;gap:13px;pointer-events:none;transform-origin:center;filter:drop-shadow(0 12px 30px #7963ff55)}
 .dt-flight-mark{display:grid;place-items:center;flex:0 0 auto;border-radius:25%;background:linear-gradient(145deg,#b7a4ff,#6950d4);color:white;font-weight:950;letter-spacing:-.08em;box-shadow:0 14px 40px #7359e966,inset 0 1px 0 #ffffff70}
 .dt-flight-word{font-size:clamp(34px,6vw,64px);font-weight:900;letter-spacing:-.075em;color:#fff;white-space:nowrap;opacity:0;transform:translateX(-12px);transition:opacity .65s ease,transform .65s cubic-bezier(.2,.8,.2,1)}
@@ -197,7 +197,7 @@ const tag=type==='phone'?'PHONE VIEW':type==='tablet'?'TABLET VIEW · iPAD SIZE'
 }
 if(t>duration-4200){const a=Math.min(1,(t-(duration-4200))/4200);ctx.fillStyle='rgba(10,13,27,'+a*.72+')';ctx.fillRect(0,0,w,h)}
 }
-function setChapter(i){if(i===lastChapter)return;lastChapter=i;sfx("chapter");const c=chapters[i];copy.classList.add('changing');setTimeout(()=>{if(finished)return;kicker.textContent=c.k;title.textContent=c.h;desc.textContent=c.p;copy.classList.remove('changing')},reduced?0:220)}
+function setChapter(i){if(i===lastChapter)return;lastChapter=i;const previous=chapters[Math.max(0,i-1)];sfx(i>0&&previous.device!==chapters[i].device?"zoom":"chapter");const c=chapters[i];copy.classList.add('changing');setTimeout(()=>{if(finished)return;kicker.textContent=c.k;title.textContent=c.h;desc.textContent=c.p;copy.classList.remove('changing')},reduced?0:220)}
 function formatTime(ms){const sec=Math.floor(ms/1000);return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
 function wait(ms){return new Promise(r=>setTimeout(r,reduced?0:ms))}
 function logoEl(mark,word){const el=document.createElement('div');el.className='dt-flight';el.innerHTML='<span class="dt-flight-mark"></span><span class="dt-flight-word">day<span>thime</span></span>';const m=el.querySelector('.dt-flight-mark');m.textContent='D';m.style.width=mark+'px';m.style.height=mark+'px';m.style.fontSize=(mark*.65)+'px';el.querySelector('.dt-flight-word').style.fontSize=word+'px';document.body.appendChild(el);return el}
