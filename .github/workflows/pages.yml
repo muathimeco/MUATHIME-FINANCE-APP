@@ -7,6 +7,14 @@ on:
       - "public/**"
       - "index.html"
       - ".github/workflows/pages.yml"
+      - "tests/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - "public/**"
+      - "index.html"
+      - ".github/workflows/pages.yml"
+      - "tests/**"
   workflow_dispatch:
 
 permissions:
@@ -88,6 +96,25 @@ jobs:
           test -f public/receipt.html
           test -d public/icons
 
+      - name: Install browser smoke-test dependency
+        run: npm install --no-save playwright
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser and responsive workflow tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 4173 --directory public >/tmp/muathime-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/smoke.mjs
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
 
@@ -106,6 +133,7 @@ jobs:
           path: _site
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
