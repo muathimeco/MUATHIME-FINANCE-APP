@@ -35,3 +35,5 @@ The tour describes the current interface and does not present planned integratio
 ## Voice narration
 
 The guided tour includes a pre-generated English AI narration using Deepgram Aura-2 through Cloudflare Workers AI. The MP3 is served as a static Pages asset, so visitors do not trigger a new model request or incur a per-replay generation cost. Voice is optional and starts only when the visitor taps the Voice button. The animation timeline expands to match the narration length. The voice is AI-generated, not a human recording.
+
+The narrated tour ends with a short “You’re ready to go” sign-off using the browser's available English speech voice, then plays the slower closing logo animation. Voice availability and voice quality depend on the visitor's browser and operating system.
