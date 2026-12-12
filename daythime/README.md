@@ -13,13 +13,16 @@ The static frontend is `index.html`. It calls the Daythime API Worker for accoun
 
 ## Guided product tour
 
-The first-visit introduction is a continuous, approximately 92-second animated product tour without narration. With the optional narration enabled, the timeline expands to approximately 99 seconds so the spoken explanation can finish naturally. It is designed to explain the app in plain language rather than show a sequence of slides.
+The first-visit introduction is a 118-second animated product tour. It is designed as a continuous cinematic walkthrough rather than a static slide deck.
 
-- The Daythime D mark travels from its position into the centre, reveals the Daythime wordmark, then moves aside as the tour begins.
 - Twelve chapters demonstrate account creation, sign-in, Home, Tasks, Notes, Memories, Events, Daythime AI, Files & camera, and responsive layouts.
 - Product scenes show app-like interfaces inside phone, tablet and laptop mockups, including a final view of all three device sizes.
-- The closing sequence reveals the Daythime wordmark, then returns the D mark to the sign-in screen.
-- Users can skip the tour, replay it from the sign-in screen, and optionally enable sound. Sound is off by default.
+- The D mark and Daythime wordmark animate into the opening and closing sequences; the closing animation welcomes the signed-in user by name.
+- Users can pause, skip, scrub, jump backward or forward, and replay the tour from the sign-in screen.
+- Sound is off until the visitor interacts with the tour or enables the sound control. The sound control switches the score, sound effects and narration together.
+- The original Web Audio score changes mood by chapter: cinematic opening/ending, hopeful onboarding, focused task scenes, warm notes/memories, and a brighter technology tone for AI.
+- Layered interface and cinematic effects include soft clicks, pops, sweeps, whooshes, paper texture, camera-style accents, transitions and reveal cues. Effects are deliberately kept below the narrator.
+- Narration uses the visitor's available English browser speech voice. Voice quality and available voices depend on the browser and operating system; it is not a human recording or a fixed studio voice track.
 - Reduced-motion preferences are respected.
 
 ## Current feature boundaries
