@@ -234,9 +234,9 @@ function speakNarrationChapter(index){if(!("speechSynthesis" in window)||!("Spee
 function soundOn(){enableFilmAudio();speakNarrationAt(Math.max(0,performance.now()-start))}
 function soundOff(){voiceRunId++;if("speechSynthesis" in window)speechSynthesis.cancel();voiceEnabled=false;stopMusic()}
 async function finish(token){
-if(finished||token!==runToken)return;finished=true;runToken++;const closeToken=runToken;skipButton.disabled=true;cancelAnimationFrame(raf);if('speechSynthesis' in window)speechSynthesis.cancel();soundOff();try{localStorage.setItem('daythime_intro_seen','1')}catch{}
+if(finished||token!==runToken)return;finished=true;runToken++;const closeToken=runToken;skipButton.disabled=true;cancelAnimationFrame(raf);voiceRunId++;if('speechSynthesis' in window)speechSynthesis.cancel();voiceEnabled=false;try{localStorage.setItem('daythime_intro_seen','1')}catch{}
 if(token&&localStorage.getItem('daythime_token')){await boot()}else if(typeof window.show==='function')window.show('auth');else{document.getElementById('landing')?.classList.add('hidden');document.getElementById('auth')?.classList.remove('hidden')}
-copy.style.opacity='0';progress.style.width='100%';await closingLogo();
+copy.style.opacity='0';progress.style.width='100%';await closingLogo();stopMusic();
 if(closeToken!==runToken)return;film.classList.add('out');await wait(700);film.style.display='none';film.classList.remove('out');copy.style.opacity='';const brand=document.querySelector('#auth .brand, #app .brand');if(brand)brand.classList.add('dt-login-brand');
 }
 function frame(ts,token){if(finished||token!==runToken)return;if(!start)start=ts;const t=Math.min(duration,ts-start),sceneT=t*baseDuration/duration;draw(sceneT);const i=chapters.reduce((a,c,j)=>sceneT>=c.at?j:a,0);setChapter(i);progress.style.width=(t/duration*100)+'%';timeLabel.textContent=formatTime(t)+' / '+formatTime(duration);const track=document.getElementById("dt-film-progress-track");if(track){track.setAttribute("aria-valuemax",String(duration));track.setAttribute("aria-valuenow",String(Math.round(t)))}if(t>=duration){finish(token);return}raf=requestAnimationFrame(v=>frame(v,token))}
