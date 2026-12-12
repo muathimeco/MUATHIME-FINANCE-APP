@@ -1,5 +1,33 @@
 # Daythime
 
-Static frontend source for Cloudflare Pages. Set the Pages root directory to `/daythime` and production branch to `daythime-app`.
+Daythime is a responsive personal workspace for everyday tasks, notes, memories, events, files and AI assistance.
 
-The welcome experience is a continuous canvas-rendered animated film, not a slideshow. It includes animated product scenes, captions, original optional ambient music and UI sound effects, a skip control, and a replay button on the login screen. Sound is off by default.
+## Cloudflare Pages
+
+- Production branch: `daythime-app`
+- Pages project root directory: `daythime`
+- Build output directory: `.`
+- Production URL: https://daythime.pages.dev
+
+The static frontend is `index.html`. It calls the Daythime API Worker for account access and workspace data.
+
+## Guided product tour
+
+The first-visit introduction is a continuous, approximately 92-second animated product tour. It is designed to explain the app in plain language rather than show a sequence of slides.
+
+- The Daythime D mark travels from its position into the centre, reveals the Daythime wordmark, then moves aside as the tour begins.
+- Twelve chapters demonstrate account creation, sign-in, Home, Tasks, Notes, Memories, Events, Daythime AI, Files & camera, and responsive layouts.
+- Product scenes show app-like interfaces inside phone, tablet and laptop mockups, including a final view of all three device sizes.
+- The closing sequence reveals the Daythime wordmark, then returns the D mark to the sign-in screen.
+- Users can skip the tour, replay it from the sign-in screen, and optionally enable sound. Sound is off by default.
+- Reduced-motion preferences are respected.
+
+## Current feature boundaries
+
+- Account creation and sign-in currently use email and password.
+- Tasks, notes, memories and events are saved through the API.
+- Daythime AI sends prompts to the assistant API.
+- The file picker can select a local photo or document. Cloud file storage is not active.
+- Gmail and Calendar connections are not active yet.
+
+The tour describes the current interface and does not present planned integrations as working features.
