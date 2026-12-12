@@ -78,6 +78,20 @@ $("logout").onclick=async()=>{try{await api("/api/logout","POST")}catch{}token="
 .dt-flight-word{font-size:clamp(34px,6vw,64px);font-weight:900;letter-spacing:-.075em;color:#fff;white-space:nowrap;opacity:0;transform:translateX(-12px);transition:opacity .65s ease,transform .65s cubic-bezier(.2,.8,.2,1)}
 .dt-flight-word span{color:#b9aaff}
 @media(max-width:760px){.dt-film-copy{left:22px;right:22px;bottom:105px;width:auto;max-width:520px}.dt-film-copy h1{font-size:clamp(31px,8.5vw,46px)}.dt-film-copy p{font-size:14px}.dt-film-controls{left:12px;right:12px;bottom:12px;gap:7px}.dt-film-btn{padding:8px 10px;font-size:11px}.dt-film-time{min-width:60px;font-size:10px}}
+/* Cinematic tutorial refinements */
+.dt-film-copy{padding:clamp(18px,2vw,26px);border:1px solid #ffffff20;border-radius:24px;background:linear-gradient(135deg,#171d39d9,#10162bd1);backdrop-filter:blur(18px);box-shadow:0 24px 80px #03061166;max-width:480px}
+.dt-film-copy small{font-size:11px;letter-spacing:.22em;color:#c8bbff}
+.dt-film-copy h1{line-height:1.04;max-width:12ch;text-wrap:balance}
+.dt-film-copy p{font-size:clamp(15px,1.35vw,18px);line-height:1.62}
+.dt-film-controls{padding:10px 12px;border:1px solid #ffffff1c;border-radius:18px;background:#0d1225bd;backdrop-filter:blur(18px);box-shadow:0 12px 36px #03061155}
+.dt-film-progress{height:5px;background:#ffffff29}
+.dt-film-btn{min-height:40px;padding:10px 16px;font-size:13px;transition:background .2s,transform .2s,border-color .2s}
+.dt-film-btn:active{transform:scale(.97)}
+.dt-flight{filter:drop-shadow(0 18px 44px #7963ff77)}
+.dt-flight-mark{box-shadow:0 18px 55px #7359e999,inset 0 1px 0 #ffffff90,0 0 0 1px #ffffff28}
+@media(min-width:761px){.dt-film-copy{left:clamp(24px,4.5vw,80px);bottom:clamp(115px,16vh,170px);width:min(460px,34vw)}}
+@media(max-width:760px){.dt-film-copy{left:14px;right:14px;bottom:92px;width:auto;max-width:none;padding:16px 18px;border-radius:20px}.dt-film-copy h1{font-size:clamp(29px,7.7vw,42px);max-width:15ch;margin-bottom:9px}.dt-film-copy p{font-size:13px;line-height:1.48}.dt-film-copy small{font-size:9px;margin-bottom:9px}.dt-film-controls{left:9px;right:9px;bottom:8px;padding:7px;gap:6px}.dt-film-btn{min-height:36px;padding:8px 10px;font-size:10px}.dt-film-time{min-width:58px;font-size:9px}}
+@media(min-width:761px) and (max-height:720px){.dt-film-copy{bottom:100px;padding:16px 20px}.dt-film-copy h1{font-size:clamp(30px,4vw,46px)}}
 @media(prefers-reduced-motion:reduce){#dt-film,#dt-film *{transition:none!important;animation:none!important}.dt-flight-word{transition:none!important}}</style>
 <div id="dt-film" role="dialog" aria-modal="true" aria-label="Daythime animated product tour"><canvas id="dt-film-canvas" aria-hidden="true"></canvas><div class="dt-film-copy" id="dt-film-copy"><small id="dt-film-kicker">A LITTLE MORE ROOM FOR YOUR DAY</small><h1 id="dt-film-title">Meet your new everyday workspace.</h1><p id="dt-film-desc">See how Daythime helps you bring your day together.</p></div><div class="dt-film-controls"><button class="dt-film-btn" id="dt-film-sound" type="button">♫ Voice off</button><div class="dt-film-progress"><span id="dt-film-progress"></span></div><span class="dt-film-time" id="dt-film-time">00:00 / 01:32</span><button class="dt-film-btn" id="dt-film-skip" type="button">Skip tour</button></div></div>
 <script id="dt-film-script">
@@ -172,6 +186,7 @@ if(type==='phone'){dw=mobile?Math.min(205,w*.52):tablet?205:220;dh=Math.min(mobi
 else if(type==='tablet'){dw=mobile?Math.min(300,w*.75):tablet?330:365;dh=Math.min(mobile?h*.39: h*.55,440)}
 else{dw=mobile?Math.min(360,w*.91):tablet?Math.min(470,w*.62):Math.min(590,w*.51);dh=Math.min(mobile?h*.3:tablet?h*.4:h*.48,370)}
 const enter=reduced?1:Math.max(0,Math.min(1,(t-c.at)/1450));const settle=1-Math.pow(1-enter,3);drawDevice(type,cx+(1-settle)*70,cy+(1-settle)*24,dw*(.9+.1*settle),dh*(.9+.1*settle),c.scene,enter,Math.sin(t*.00025)*.006);
+if(!mobile){const drift=Math.sin(t*.0011)*7;const bx=Math.min(w-178,cx+dw*.34);round(bx,cy-dh*.42+drift,164,34,12,'#ffffff20','#ffffff42');text('✦  Your day, organised',bx+82,cy-dh*.42+drift+22,10,'#f1edff','750','center');round(Math.max(12,bx-34),cy+dh*.39-drift,146,32,11,'#ffffff18','#ffffff36');text('✓  Ready when you are',Math.max(12,bx-34)+73,cy+dh*.39-drift+21,9,'#dcd5ff','700','center')}
 const tag=type==='phone'?'PHONE VIEW':type==='tablet'?'TABLET VIEW · iPAD SIZE':'LAPTOP VIEW';round(cx-68,cy+dh*.56,136,25,13,'#ffffff18','#ffffff36');text(tag,cx,cy+dh*.56+16,9,'#e7e2ff','750','center')
 }
 if(t>duration-4200){const a=Math.min(1,(t-(duration-4200))/4200);ctx.fillStyle='rgba(10,13,27,'+a*.72+')';ctx.fillRect(0,0,w,h)}
