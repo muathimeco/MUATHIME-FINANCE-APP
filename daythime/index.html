@@ -59,52 +59,174 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.query
 $("logout").onclick=async()=>{try{await api("/api/logout","POST")}catch{}token="";localStorage.removeItem("daythime_token");show("landing")};if(token)boot();
 </script>
 <style id="dt-film-css">
-#dt-film{position:fixed;inset:0;z-index:100000;background:#0b1020;color:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif;opacity:1;transition:opacity 1.35s ease}#dt-film.out{opacity:0;pointer-events:none}#dt-film canvas{position:absolute;inset:0;width:100%;height:100%}
-.dt-film-brand{position:absolute;z-index:2;top:clamp(18px,4vh,40px);left:clamp(18px,5vw,62px);display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.2em;font-weight:800;color:#e5e0f7}.dt-film-mark{width:30px;height:30px;border-radius:10px;background:linear-gradient(145deg,#b6a4ff,#7358df);display:grid;place-items:center;font-size:18px;box-shadow:0 8px 30px #8769ff55}
-.dt-film-copy{position:absolute;z-index:3;left:clamp(22px,8vw,120px);bottom:clamp(115px,17vh,165px);max-width:min(610px,78vw);text-shadow:0 2px 30px #070a16;pointer-events:none}.dt-film-copy small{display:block;color:#bcaeff;font-size:10px;letter-spacing:.23em;font-weight:800;margin-bottom:17px}.dt-film-copy h1{font-size:clamp(32px,5.5vw,66px);line-height:.99;letter-spacing:-.058em;font-weight:760;margin:0 0 15px;max-width:610px;transition:opacity .42s ease,transform .5s ease}.dt-film-copy p{font-size:clamp(14px,1.5vw,18px);line-height:1.65;color:#d0cddd;max-width:510px;margin:0;transition:opacity .42s ease}.dt-film-copy.changing h1,.dt-film-copy.changing p{opacity:0;transform:translateY(12px)}
-.dt-film-controls{position:absolute;z-index:5;left:clamp(18px,5vw,62px);right:clamp(18px,5vw,62px);bottom:26px;display:flex;align-items:center;gap:12px}.dt-film-progress{height:2px;background:#ffffff35;flex:1;border-radius:8px;overflow:hidden}.dt-film-progress span{height:100%;display:block;width:0;background:linear-gradient(90deg,#a995ff,#e1d9ff);box-shadow:0 0 12px #ad99ff}.dt-film-time{font-size:11px;color:#d0cddd;font-variant-numeric:tabular-nums;min-width:76px}.dt-film-btn{border:1px solid #ffffff35;background:#ffffff12;color:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-size:12px;cursor:pointer;backdrop-filter:blur(12px);white-space:nowrap;transition:background .2s,transform .2s}.dt-film-btn:hover{background:#ffffff24;transform:translateY(-1px)}
-.dt-login-brand{display:flex!important;align-items:center;gap:10px}.dt-login-mark{width:34px;height:34px;flex:0 0 34px;border-radius:11px;display:inline-grid;place-items:center;background:linear-gradient(145deg,#a994ff,#7155d9);color:#fff;font-size:21px;font-weight:850;box-shadow:0 8px 24px #7e63eb40}
-#dt-tutorial-login{display:flex;align-items:center;justify-content:center;width:100%;margin:12px 0 18px;padding:10px 14px;border:1px solid #e3defb;border-radius:12px;background:linear-gradient(100deg,#f7f5ff,#fff);color:#6554c6;font-weight:700;font-size:13px;cursor:pointer}#dt-tutorial-login:hover{box-shadow:0 8px 22px #6759e81a;transform:translateY(-1px)}
-@media(max-width:640px){.dt-film-copy{left:22px;right:22px;bottom:112px;max-width:none}.dt-film-copy h1{font-size:clamp(31px,9vw,48px)}.dt-film-copy p{font-size:14px}.dt-film-controls{left:13px;right:13px;bottom:14px;gap:7px}.dt-film-btn{padding:8px 10px;font-size:11px}.dt-film-time{min-width:53px;font-size:10px}.dt-film-brand{top:16px;left:16px}}
-@media(prefers-reduced-motion:reduce){#dt-film,#dt-film *{transition:none!important;animation:none!important}}
-</style>
-<div id="dt-film" role="dialog" aria-modal="true" aria-label="Daythime video introduction"><canvas id="dt-film-canvas" aria-hidden="true"></canvas><div class="dt-film-brand"><span class="dt-film-mark">D</span><span>DAYTHIME</span></div><div class="dt-film-copy" id="dt-film-copy"><small id="dt-film-kicker">A LITTLE MORE ROOM FOR YOUR DAY</small><h1 id="dt-film-title">Your day has a lot going on.</h1><p id="dt-film-desc">The little things, the big plans, the thoughts you don't want to lose. Let's bring them together.</p></div><div class="dt-film-controls"><button class="dt-film-btn" id="dt-film-sound" type="button">♫ Sound off</button><div class="dt-film-progress"><span id="dt-film-progress"></span></div><span class="dt-film-time" id="dt-film-time">00:00 / 00:39</span><button class="dt-film-btn" id="dt-film-skip" type="button">Skip intro</button></div></div>
+#dt-film{position:fixed;inset:0;z-index:100000;background:#0c1020;color:#fff;overflow:hidden;display:none;align-items:center;justify-content:center;font-family:Inter,system-ui,sans-serif;opacity:1}
+#dt-film.out{opacity:0;pointer-events:none;transition:opacity .65s ease}
+#dt-film canvas{position:absolute;inset:0;width:100%;height:100%}
+.dt-film-copy{position:absolute;z-index:4;left:clamp(22px,6vw,86px);bottom:clamp(105px,14vh,145px);width:min(410px,36vw);text-shadow:0 2px 25px #070a16;pointer-events:none;transition:opacity .4s,transform .4s}
+.dt-film-copy.changing{opacity:0;transform:translateY(12px)}
+.dt-film-copy small{display:block;color:#bcaeff;font-size:10px;letter-spacing:.2em;font-weight:850;margin-bottom:15px}
+.dt-film-copy h1{font-size:clamp(34px,4.6vw,60px);line-height:1;letter-spacing:-.055em;font-weight:780;margin:0 0 15px}
+.dt-film-copy p{font-size:clamp(14px,1.25vw,17px);line-height:1.65;color:#d0cddd;max-width:400px;margin:0}
+.dt-film-controls{position:absolute;z-index:8;left:clamp(14px,4vw,56px);right:clamp(14px,4vw,56px);bottom:18px;display:flex;align-items:center;gap:12px}
+.dt-film-progress{height:3px;background:#ffffff35;flex:1;border-radius:8px;overflow:hidden}
+.dt-film-progress span{height:100%;display:block;width:0;background:linear-gradient(90deg,#a995ff,#e1d9ff);box-shadow:0 0 12px #ad99ff}
+.dt-film-time{font-size:11px;color:#d0cddd;font-variant-numeric:tabular-nums;min-width:84px}
+.dt-film-btn{border:1px solid #ffffff35;background:#ffffff12;color:#fff;border-radius:999px;padding:9px 14px;font:inherit;font-size:12px;cursor:pointer;backdrop-filter:blur(12px);white-space:nowrap}
+.dt-film-btn:hover{background:#ffffff24}
+.dt-flight{position:fixed;z-index:100010;display:flex;align-items:center;gap:13px;pointer-events:none;transform-origin:center;filter:drop-shadow(0 12px 30px #7963ff55)}
+.dt-flight-mark{display:grid;place-items:center;flex:0 0 auto;border-radius:25%;background:linear-gradient(145deg,#b7a4ff,#6950d4);color:white;font-weight:950;letter-spacing:-.08em;box-shadow:0 14px 40px #7359e966,inset 0 1px 0 #ffffff70}
+.dt-flight-word{font-size:clamp(34px,6vw,64px);font-weight:900;letter-spacing:-.075em;color:#fff;white-space:nowrap;opacity:0;transform:translateX(-12px);transition:opacity .65s ease,transform .65s cubic-bezier(.2,.8,.2,1)}
+.dt-flight-word span{color:#b9aaff}
+@media(max-width:760px){.dt-film-copy{left:22px;right:22px;bottom:105px;width:auto;max-width:520px}.dt-film-copy h1{font-size:clamp(31px,8.5vw,46px)}.dt-film-copy p{font-size:14px}.dt-film-controls{left:12px;right:12px;bottom:12px;gap:7px}.dt-film-btn{padding:8px 10px;font-size:11px}.dt-film-time{min-width:60px;font-size:10px}}
+@media(prefers-reduced-motion:reduce){#dt-film,#dt-film *{transition:none!important;animation:none!important}.dt-flight-word{transition:none!important}}</style>
+<div id="dt-film" role="dialog" aria-modal="true" aria-label="Daythime animated product tour"><canvas id="dt-film-canvas" aria-hidden="true"></canvas><div class="dt-film-copy" id="dt-film-copy"><small id="dt-film-kicker">A LITTLE MORE ROOM FOR YOUR DAY</small><h1 id="dt-film-title">Meet your new everyday workspace.</h1><p id="dt-film-desc">See how Daythime helps you bring your day together.</p></div><div class="dt-film-controls"><button class="dt-film-btn" id="dt-film-sound" type="button">♫ Sound off</button><div class="dt-film-progress"><span id="dt-film-progress"></span></div><span class="dt-film-time" id="dt-film-time">00:00 / 01:32</span><button class="dt-film-btn" id="dt-film-skip" type="button">Skip tour</button></div></div>
 <script id="dt-film-script">
-(()=>{const film=document.getElementById('dt-film');if(!film||window.__daythimeFilmLoaded)return;window.__daythimeFilmLoaded=true;const canvas=document.getElementById('dt-film-canvas'),ctx=canvas.getContext('2d'),copy=document.getElementById('dt-film-copy'),title=document.getElementById('dt-film-title'),desc=document.getElementById('dt-film-desc'),kicker=document.getElementById('dt-film-kicker'),progress=document.getElementById('dt-film-progress'),timeLabel=document.getElementById('dt-film-time');const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,duration=71500;let start=0,raf=0,finished=false,audio=null,musicTimer=null,lastChapter=-1;
+(()=> {
+const film=document.getElementById('dt-film');
+if(!film||window.__daythimeFilmLoaded)return;
+window.__daythimeFilmLoaded=true;
+const canvas=document.getElementById('dt-film-canvas'),ctx=canvas.getContext('2d');
+const copy=document.getElementById('dt-film-copy'),title=document.getElementById('dt-film-title'),desc=document.getElementById('dt-film-desc'),kicker=document.getElementById('dt-film-kicker');
+const progress=document.getElementById('dt-film-progress'),timeLabel=document.getElementById('dt-film-time');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,duration=92000;
+let start=0,raf=0,finished=false,audio=null,musicTimer=null,lastChapter=-1,runToken=0;
 const chapters=[
-{at:0,k:'WELCOME TO DAYTHIME',h:'Your day, together.',p:'Daythime brings your everyday tasks, notes, memories, dates, files and AI helper into one simple workspace. Let’s take a quick tour.'},
-{at:6500,k:'CREATE YOUR ACCOUNT',h:'Start with your own space.',p:'Choose Create account. Enter your name, email address and a password you can remember. This creates your personal Daythime sign-in.'},
-{at:13000,k:'SIGN IN SECURELY',h:'Come back whenever you need.',p:'Already registered? Choose Sign in and enter your email and password. After successful sign-in, Daythime opens your dashboard. Keep your password private.'},
-{at:19500,k:'YOUR HOME DASHBOARD',h:'Everything starts from Home.',p:'See your open tasks, saved notes and upcoming events at a glance. Use the navigation to move between features. Quick add lets you capture a task without leaving Home.'},
-{at:26000,k:'TASKS',h:'Turn plans into clear next steps.',p:'Write a task and press Add. Tick its box when it is complete, or remove it when it is no longer needed. Your open-task count updates on Home.'},
-{at:32500,k:'NOTES',h:'Save ideas before they disappear.',p:'Give a note a title, add the details and press Save. Keep meeting notes, lists, useful information and ideas together so you can find them again.'},
-{at:39000,k:'MEMORIES',h:'Keep important details close.',p:'Save a title and details you want to remember later. Return to Memories whenever you need to look them up. Never store passwords, PINs or secrets here.'},
-{at:45500,k:'EVENTS',h:'See what is coming up.',p:'Add an event name and date. Your saved events stay in Events, and upcoming dates appear on your Home dashboard so you can see what is ahead.'},
-{at:52000,k:'DAYTHIME AI',h:'Ask for a hand with the hard part.',p:'Ask Daythime to draft a message, organise a plan, explain an idea or help you get started. Read the reply and ask follow-up questions. Always check important facts.'},
-{at:58500,k:'FILES & CAMERA',h:'Bring your documents and photos.',p:'Choose a photo or document from your device. File selection is available now; cloud file storage and Gmail or Calendar connections are not active yet.'},
-{at:65000,k:'YOU’RE READY',h:'A clearer day starts with one step.',p:'Create your account or sign in, add your first task and explore at your own pace. You can replay this guided tour from the login screen.'}
+{at:0,k:'WELCOME TO DAYTHIME',h:'Your day, together.',p:'One calm workspace for the things you need to do, the ideas you want to keep and the plans you do not want to forget.',device:'laptop',scene:'home'},
+{at:6500,k:'1 · CREATE YOUR ACCOUNT',h:'Your own space starts here.',p:'Choose Create your space. Add your name, email and a password. Your account gives you a personal place to organise your day.',device:'phone',scene:'register'},
+{at:14000,k:'2 · SIGN IN',h:'Come back to everything.',p:'Already have an account? Enter your email and password, then tap Sign in. Daythime takes you into your workspace.',device:'phone',scene:'login'},
+{at:21500,k:'3 · HOME DASHBOARD',h:'See the day at a glance.',p:'Your Home page brings open tasks, saved notes and upcoming events together. Quick add lets you capture a task without switching screens.',device:'laptop',scene:'home'},
+{at:29500,k:'4 · TASKS',h:'Make the next step obvious.',p:'Type a task and press Add. Tick it when it is done, or remove it if plans change. Your open-task number updates on Home.',device:'laptop',scene:'tasks'},
+{at:37500,k:'5 · NOTES',h:'Give your thoughts a home.',p:'Add a title, write the details and press Save. Keep lists, meeting notes and useful information together, ready to find again.',device:'tablet',scene:'notes'},
+{at:45500,k:'6 · MEMORIES',h:'Keep the details that matter.',p:'Save a title and a short detail you want to remember. Open Memories whenever you need to look it up. Do not save passwords or private security codes.',device:'phone',scene:'memories'},
+{at:53000,k:'7 · EVENTS',h:'Know what is coming next.',p:'Add an event name and date. Your upcoming events are collected here and can also appear on your Home page.',device:'tablet',scene:'events'},
+{at:61000,k:'8 · DAYTHIME AI',h:'A helpful hand, whenever you need it.',p:'Ask Daythime AI to draft a message, organise a plan, explain something or help you get started. You can ask follow-up questions. Check important facts before acting on them.',device:'laptop',scene:'ai'},
+{at:70000,k:'9 · FILES & CAMERA',h:'Bring a file into your workspace.',p:'Choose a photo or document from your device. This version lets you select a local file; online file storage and Gmail or Calendar connections are not active yet.',device:'phone',scene:'files'},
+{at:78000,k:'10 · YOUR DEVICES',h:'One workspace. Three screen sizes.',p:'Daythime adapts its layout for a phone, an iPad-sized tablet and a laptop. The navigation and content rearrange to fit the screen you are using.',device:'trio',scene:'responsive'},
+{at:85500,k:'YOU’RE READY',h:'Make room for your day.',p:'Start with one task, save one useful note and explore at your own pace. You can replay this guided tour from the sign-in screen.',device:'trio',scene:'responsive'}
 ];
-function fit(){const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*d);canvas.height=Math.round(innerHeight*d);ctx.setTransform(d,0,0,d,0,0)}fit();addEventListener('resize',fit,{passive:true});function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}function ease(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
-function card(x,y,w,h,a,angle,kind){ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=a;ctx.shadowColor='#0005';ctx.shadowBlur=38;ctx.shadowOffsetY=18;rr(-w/2,-h/2,w,h,22);ctx.fillStyle='rgba(26,31,58,.91)';ctx.fill();ctx.shadowColor='transparent';ctx.strokeStyle='#ffffff28';ctx.stroke();ctx.fillStyle='#f0edf9';ctx.font='600 12px system-ui';ctx.fillText(kind,-w/2+20,-h/2+27);const x0=-w/2+20,y0=-h/2+48,bw=w-40;
-if(kind==='Login'){rr(x0,y0,bw*.82,126,10);ctx.fillStyle='#ffffff';ctx.fill();ctx.fillStyle='#f0edf9';ctx.font='600 11px system-ui';ctx.fillText('Welcome back',x0+10,y0+19);for(let q=0;q<2;q++){rr(x0+10,y0+31+q*34,bw*.72,23,6);ctx.fillStyle='#ffffff';ctx.fill();ctx.fillStyle='#8f8da3';ctx.font='9px system-ui';ctx.fillText(q===0?'Email address':'Password',x0+18,y0+46+q*34)}rr(x0+10,y0+101,bw*.72,19,6);ctx.fillStyle='#8b73e8';ctx.fill()}else if(kind==='Dashboard'){for(let q=0;q<3;q++){rr(x0+q*(bw/3),y0,bw/3-6,48,7);ctx.fillStyle='#ffffff';ctx.fill();ctx.fillStyle='#a997ff';ctx.font='bold 14px system-ui';ctx.fillText(['3','8','2'][q],x0+q*(bw/3)+10,y0+24);ctx.fillStyle='#85839a';ctx.font='8px system-ui';ctx.fillText(['Tasks','Notes','Events'][q],x0+q*(bw/3)+10,y0+38)}rr(x0,y0+60,bw*.9,55,8);ctx.fillStyle='#ffffff';ctx.fill();ctx.fillStyle='#a997ff';ctx.fillRect(x0+12,y0+74,bw*.5,5);ctx.fillRect(x0+12,y0+88,bw*.7,4)}else if(kind==='Daythime AI'){rr(x0,y0,bw*.77,34,10);ctx.fillStyle='#9682ff3d';ctx.fill();ctx.fillStyle='#ddd5ff';ctx.font='11px system-ui';ctx.fillText('Let’s make a plan…',x0+12,y0+21);rr(x0+bw*.22,y0+48,bw*.78,35,10);ctx.fillStyle='#ffffff1c';ctx.fill();ctx.fillStyle='#e8e6f1';ctx.fillText('Here’s a simple first step.',x0+bw*.22+11,y0+70)}
-else if(kind==='Tasks'){for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(x0+9,y0+14+i*34,7,0,Math.PI*2);ctx.strokeStyle=i===0?'#a997ff':'#ffffff55';ctx.stroke();ctx.fillStyle='#ffffffc7';ctx.fillRect(x0+26,y0+10+i*34,bw*(.78-i*.12),5);ctx.fillStyle='#ffffff30';ctx.fillRect(x0+26,y0+19+i*34,bw*.38,3)}}
-else if(kind==='Notes'){rr(x0,y0,bw*.46,85,9);ctx.fillStyle='#f4cd7f30';ctx.fill();ctx.fillStyle='#f1d89d';ctx.font='600 11px system-ui';ctx.fillText('A thought to keep',x0+12,y0+22);ctx.fillStyle='#ffffff80';ctx.fillRect(x0+12,y0+35,bw*.3,4);ctx.fillRect(x0+12,y0+46,bw*.25,4)}
-else if(kind==='Memories'){rr(x0,y0,bw*.82,82,9);ctx.fillStyle='#ffffff';ctx.fill();ctx.fillStyle='#f1d89d';ctx.font='600 11px system-ui';ctx.fillText('A detail to remember',x0+12,y0+23);ctx.fillStyle='#ffffff80';ctx.fillRect(x0+12,y0+38,bw*.6,4);ctx.fillRect(x0+12,y0+50,bw*.42,4)}else if(kind==='Calendar'||kind==='Events'){for(let i=0;i<7;i++){ctx.fillStyle='#ffffff85';ctx.font='9px system-ui';ctx.fillText('MTWTFSS'[i],x0+i*bw/7+4,y0+12);for(let j=0;j<3;j++){ctx.beginPath();ctx.arc(x0+i*bw/7+8,y0+30+j*20,5,0,Math.PI*2);ctx.fillStyle=(i+j)%5===0?'#a997ff':'#ffffff25';ctx.fill()}}}
-else if(kind==='Files'){for(let i=0;i<3;i++){rr(x0+i*bw/3,y0+5,bw/3-8,75,10);ctx.fillStyle=['#9a84ff33','#73bfbb2b','#f0c27d2b'][i];ctx.fill();ctx.fillStyle='#ffffffa6';ctx.fillRect(x0+i*bw/3+10,y0+55,30,4)}}
-else{for(let i=0;i<3;i++){rr(x0,y0+i*26,bw*.86,16,7);ctx.fillStyle='#ffffff20';ctx.fill();rr(x0+8,y0+5+i*26,bw*(.25+i*.15),5,4);ctx.fillStyle='#a795ffb3';ctx.fill()}}ctx.restore()}
-function draw(t){const w=innerWidth,h=innerHeight,cx=w*(w<650?.58:.64),cy=h*.43,small=w<650;ctx.clearRect(0,0,w,h);const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#171b35');bg.addColorStop(.52,'#12172a');bg.addColorStop(1,'#090e1d');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*.62);glow.addColorStop(0,'#6f58c252');glow.addColorStop(1,'#6f58c200');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);for(let i=0;i<44;i++){const x=(i*137.7+t*.006*(i%3+1))%w,y=(i*83.1+Math.sin(t*.0003+i)*18)%h;ctx.fillStyle='rgba(225,221,255,'+(.1+(i%4)*.045)+')';ctx.beginPath();ctx.arc(x,y,(i%3)*.35+.55,0,Math.PI*2);ctx.fill()}
-const ch=chapters.reduce((a,c,i)=>t>=c.at?i:a,0),phase=(t-chapters[ch].at)/(ch===chapters.length-1?duration-chapters[ch].at:chapters[ch+1].at-chapters[ch].at),names=['Workspace','Login','Login','Dashboard','Tasks','Notes','Memories','Events','Daythime AI','Files','Workspace'],wc=small?240:340,hc=small?190:245,local=t/1000;ctx.save();ctx.translate(cx+Math.sin(local*.42)*15,cy+Math.sin(local*.55)*12);ctx.scale(small?.72:1,small?.72:1);ctx.beginPath();ctx.ellipse(0,0,small?150:260,small?118:195,Math.sin(local*.18)*.12,0,Math.PI*2);ctx.strokeStyle='#b5a2ff29';ctx.stroke();card(Math.sin(local*.28)*12,Math.sin(local*.4)*8,wc,hc,.72+.22*ease(phase),Math.sin(local*.28)*.025,names[ch]);if(ch===0||ch===3){card(-wc*.78,35,wc*.65,hc*.72,.38,-.08,'Tasks');card(wc*.78,-28,wc*.65,hc*.72,.3,.07,'Calendar')}else card(-wc*.75,28,wc*.62,hc*.66,.18+.18*(1-phase),-.1,names[ch-1]);ctx.restore();ctx.beginPath();ctx.arc(w*.84,h*.18,38+Math.sin(local*.8)*4,0,Math.PI*2);ctx.strokeStyle='#b8a7ff29';ctx.stroke();ctx.beginPath();ctx.arc(w*.84,h*.18,3,0,Math.PI*2);ctx.fillStyle='#b8a7ff';ctx.fill();
-if(t>duration-3600){const k=ease((t-(duration-3600))/3600);ctx.fillStyle='rgba(10,13,27,'+k*.9+')';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2);const z=Math.min(w,h)*.15;rr(-z/2,-z/2,z,z*.98,Math.max(18,z*.3));const lg=ctx.createLinearGradient(-z/2,-z/2,z/2,z/2);lg.addColorStop(0,'#b7a4ff');lg.addColorStop(1,'#7056d8');ctx.fillStyle=lg;ctx.fill();ctx.fillStyle='#fff';ctx.font='800 '+z*.62+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('D',0,1);ctx.restore()}}
-function sfx(i){if(!audio)return;const c=audio.ctx,n=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(590+i*38,n);o.frequency.exponentialRampToValueAtTime(920+i*18,n+.16);g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(.045,n+.025);g.gain.exponentialRampToValueAtTime(.0001,n+.28);o.connect(g);g.connect(audio.master);o.start(n);o.stop(n+.3)}
-function setChapter(i){if(i===lastChapter)return;lastChapter=i;const c=chapters[i];copy.classList.add('changing');setTimeout(()=>{kicker.textContent=c.k;title.textContent=c.h;desc.textContent=c.p;copy.classList.remove('changing')},reduced?0:250);sfx(i)}
-function soundOn(){try{const AC=window.AudioContext||window.webkitAudioContext,c=new AC(),master=c.createGain();master.gain.value=.32;master.connect(c.destination);const filter=c.createBiquadFilter();filter.type='lowpass';filter.frequency.value=1050;const pad=c.createGain();pad.gain.value=.042;filter.connect(pad);pad.connect(master);const osc=[];[110,164.81,220].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type=i===0?'triangle':'sine';o.frequency.value=f;g.gain.value=i===0?.22:.13;o.connect(g);g.connect(filter);o.start();osc.push(o)});const bell=c.createOscillator(),bellGain=c.createGain();bell.type='sine';bell.frequency.value=523.25;bellGain.gain.value=.0001;bell.connect(bellGain);bellGain.connect(master);bell.start();audio={ctx:c,master,osc};let step=0,notes=[261.63,329.63,392,329.63,293.66,349.23,440,349.23];musicTimer=setInterval(()=>{if(!audio)return;const n=c.currentTime;bell.frequency.setTargetAtTime(notes[step++%notes.length],n,.08);bellGain.gain.cancelScheduledValues(n);bellGain.gain.setValueAtTime(.0001,n);bellGain.gain.linearRampToValueAtTime(.018,n+.22);bellGain.gain.exponentialRampToValueAtTime(.0001,n+1.5)},1250);document.getElementById('dt-film-sound').textContent='♫ Sound on'}catch{}}
-function soundOff(){if(musicTimer)clearInterval(musicTimer);musicTimer=null;if(audio){try{audio.osc.forEach(o=>o.stop())}catch{}try{audio.ctx.close()}catch{}audio=null}document.getElementById('dt-film-sound').textContent='♫ Sound off'}
-function finish(){if(finished)return;finished=true;cancelAnimationFrame(raf);soundOff();try{localStorage.setItem('daythime_intro_seen','1')}catch{}if(typeof window.show==='function')window.show('auth');else{document.getElementById('landing')?.classList.add('hidden');document.getElementById('auth')?.classList.remove('hidden')}const brand=document.querySelector('#auth .brand');if(brand){brand.classList.add('dt-login-brand')}film.classList.add('out');setTimeout(()=>{film.style.display='none';film.classList.remove('out')},1450)}
-function frame(ts){if(finished)return;if(!start)start=ts;const t=Math.min(duration,ts-start);draw(t);setChapter(chapters.reduce((a,c,i)=>t>=c.at?i:a,0));progress.style.width=(t/duration*100)+'%';timeLabel.textContent='00:'+String(Math.floor(t/1000)).padStart(2,'0')+' / 00:'+String(Math.floor(duration/1000)).padStart(2,'0');if(t>=duration){finish();return}raf=requestAnimationFrame(frame)}
-function begin(){finished=false;start=0;lastChapter=-1;film.classList.remove('out');film.style.display='flex';requestAnimationFrame(frame)}
-document.getElementById('dt-film-sound').onclick=()=>audio?soundOff():soundOn();document.getElementById('dt-film-skip').onclick=finish;window.daythimeReplayTutorial=()=>begin();
-const auth=document.getElementById('auth'),descEl=document.getElementById('authDesc');if(auth&&descEl&&!document.getElementById('dt-tutorial-login')){const b=document.createElement('button');b.id='dt-tutorial-login';b.type='button';b.textContent='▶  Watch the Daythime tour again';b.onclick=()=>window.daythimeReplayTutorial();descEl.insertAdjacentElement('afterend',b)}
-let seen=false,hasToken=false;try{seen=localStorage.getItem('daythime_intro_seen')==='1';hasToken=!!localStorage.getItem('daythime_token')}catch{seen=true}if(!seen&&!hasToken)begin();else film.style.display='none';
+function fit(){const d=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*d);canvas.height=Math.round(innerHeight*d);ctx.setTransform(d,0,0,d,0,0)}
+fit();window.addEventListener('resize',fit,{passive:true});
+function round(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
+function text(s,x,y,size,color,weight='500',align='left'){ctx.font=weight+' '+size+'px system-ui,sans-serif';ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='alphabetic';ctx.fillText(s,x,y)}
+function line(x,y,w,color='#e9eaf1',h=1){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function drawBrand(x,y,scale=1){round(x,y,22*scale,22*scale,7*scale,'#7661e8');text('D',x+11*scale,y+16*scale,15*scale,'#fff','900','center');text('day',x+29*scale,y+15*scale,13*scale,'#22243b','850');text('thime',x+49*scale,y+15*scale,13*scale,'#7661e8','850')}
+function drawRows(x,y,w,labels,selected){labels.forEach((v,i)=>{if(i===selected)round(x,y+i*25,w,21,6,'#eeeaff');text(['⌂','✓','▤','♡','▦','✧','＋'][i]||'·',x+10,y+14+i*25,10,i===selected?'#6958dc':'#8990a2','700');text(v,x+27,y+14+i*25,9,i===selected?'#5144bb':'#6d7487',i===selected?'700':'500')})}
+function screenContent(x,y,w,h,scene,phone){
+ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.fillStyle='#f5f6fb';ctx.fillRect(x,y,w,h);
+const pad=Math.max(8,w*.035),header=Math.max(27,h*.1),small=w<210;
+ctx.fillStyle='#fff';ctx.fillRect(x,y,w,header);drawBrand(x+pad,y+header*.22,Math.max(.55,Math.min(1,w/380)));line(x,y+header,w);
+const isNarrow=phone||w<260,side=isNarrow?0:Math.max(64,w*.19),contentX=x+side+pad,contentW=w-side-pad*2,top=y+header+pad;
+if(side){ctx.fillStyle='#17152f';ctx.fillRect(x,y+header,side,h-header);drawRows(x+4,y+header+pad,side-8,['Home','Tasks','Notes','Memories','Events','AI','Files'],({home:0,tasks:1,notes:2,memories:3,events:4,ai:5,files:6,register:-1,login:-1})[scene]??0)}
+if(scene==='register'||scene==='login'){
+const boxW=Math.min(contentW*.9,small?contentW:260),bx=x+(w-boxW)/2,by=top+Math.max(4,h*.035);
+text(scene==='register'?'Create your space':'Welcome back',bx,by+12,Math.max(11,w*.043),'#25283d','800');
+text(scene==='register'?'A workspace made for you':'Sign in to Daythime',bx,by+27,Math.max(7,w*.025),'#81879a');
+let yy=by+42;const fields=scene==='register'?['Your name','Email address','Password']:['Email address','Password'];
+fields.forEach((f,i)=>{text(f,bx,yy+7,Math.max(7,w*.023),'#60677b','650');round(bx,yy+12,boxW,Math.max(23,h*.065),6,'#fff','#e1e4ed');text(f,bx+8,yy+28,Math.max(7,w*.022),'#a0a5b2');yy+=Math.max(35,h*.09)});
+round(bx,yy+3,boxW,Math.max(24,h*.07),7,'#6d5be7');text(scene==='register'?'Create account':'Sign in',bx+boxW/2,yy+20,Math.max(8,w*.026),'#fff','750','center');text(scene==='register'?'Already registered? Sign in':'New here? Create account',bx,yy+42,Math.max(7,w*.02),'#777f92')
+}else{
+const heading={home:'Your day at a glance',tasks:'Tasks',notes:'Notes',memories:'Memories',events:'Events',ai:'Daythime AI',files:'Files & camera'}[scene]||'Your day at a glance';
+text(heading,contentX,top+12,Math.max(10,Math.min(18,w*.04)),'#25283d','800');
+if(scene==='home'){
+const sy=top+23,gap=5,cw=(contentW-gap*2)/3;
+['Open tasks','Notes','Upcoming'].forEach((v,i)=>{round(contentX+i*(cw+gap),sy,cw,Math.max(35,h*.14),6,'#fff','#e8eaf1');text(['3','8','2'][i],contentX+i*(cw+gap)+7,sy+17,Math.max(10,w*.04),'#6759e8','850');text(v,contentX+i*(cw+gap)+7,sy+29,Math.max(5,w*.018),'#7d8496')});
+const yy=sy+Math.max(43,h*.17);round(contentX,yy,contentW*.58,h*.29,7,'#fff','#e8eaf1');text('Quick add',contentX+8,yy+15,Math.max(7,w*.025),'#30344a','700');round(contentX+8,yy+22,contentW*.4,20,5,'#f7f8fb','#e4e6ee');round(contentX+contentW*.43,yy+22,contentW*.13,20,5,'#6d5be7');text('Add',contentX+contentW*.495,yy+35,Math.max(5,w*.017),'#fff','700','center');round(contentX+contentW*.62,yy,contentW*.38,h*.29,7,'#fff','#e8eaf1');text('Coming up',contentX+contentW*.65,yy+15,Math.max(7,w*.024),'#30344a','700');text('Team check-in',contentX+contentW*.65,yy+31,Math.max(5,w*.017),'#6d7487')}
+if(scene==='tasks'){
+round(contentX,top+23,contentW*.75,24,6,'#fff','#e1e4ed');text('Add a task',contentX+8,top+39,Math.max(6,w*.02),'#a0a5b2');round(contentX+contentW*.78,top+23,contentW*.22,24,6,'#6d5be7');text('Add',contentX+contentW*.89,top+39,Math.max(6,w*.02),'#fff','700','center');
+['Prepare today’s priorities','Reply to important messages','Review tomorrow’s plan'].forEach((v,i)=>{const yy=top+62+i*31;line(contentX,yy-8,contentW);ctx.beginPath();ctx.arc(contentX+8,yy+3,5,0,Math.PI*2);ctx.strokeStyle=i===0?'#6d5be7':'#c7cad5';ctx.stroke();text(v,contentX+20,yy+7,Math.max(6,w*.021),'#42485b');if(i===0){ctx.beginPath();ctx.moveTo(contentX+5,yy+3);ctx.lineTo(contentX+8,yy+6);ctx.lineTo(contentX+13,yy);ctx.strokeStyle='#6d5be7';ctx.stroke()}})}
+if(scene==='notes'||scene==='memories'){
+const label=scene==='notes'?'Note title':'What should Daythime remember?';round(contentX,top+23,contentW,25,6,'#fff','#e1e4ed');text(label,contentX+8,top+39,Math.max(6,w*.02),'#9aa0ae');round(contentX,top+54,contentW,h*.19,6,'#fff','#e1e4ed');text(scene==='notes'?'Write your note…':'Add a little detail…',contentX+8,top+71,Math.max(6,w*.02),'#9aa0ae');round(contentX,top+54+h*.19+7,contentW*.3,23,6,'#6d5be7');text('Save',contentX+contentW*.15,top+54+h*.19+22,Math.max(6,w*.02),'#fff','700','center');round(contentX,top+92+h*.19,contentW,h*.12,6,'#fff','#e8eaf1');text(scene==='notes'?'Saved note · Project ideas':'Saved memory · A useful detail',contentX+8,top+108+h*.19,Math.max(6,w*.02),'#51586b','650')}
+if(scene==='events'){
+text('June 2026',contentX,top+31,Math.max(8,w*.027),'#4b5064','750');const gx=contentX,gy=top+40,cell=contentW/7;['M','T','W','T','F','S','S'].forEach((v,i)=>text(v,gx+i*cell+cell/2,gy+10,Math.max(5,w*.018),'#8b91a2','650','center'));for(let i=0;i<28;i++){const xx=gx+(i%7)*cell,yy=gy+18+Math.floor(i/7)*24;if(i===11)round(xx+2,yy-5,cell-4,20,5,'#e9e5ff');text(String(i+1),xx+cell/2,yy+9,Math.max(6,w*.02),i===11?'#5b4bc5':'#71788a','600','center')}text('Upcoming · Team check-in',contentX,gy+120,Math.max(6,w*.021),'#4c5366','650')}
+if(scene==='ai'){
+round(contentX,top+24,contentW*.8,34,9,'#e9e5ff');text('Help me plan my week',contentX+8,top+45,Math.max(6,w*.02),'#5145bd','600');round(contentX+contentW*.12,top+65,contentW*.88,61,9,'#fff','#e6e8ef');text('Absolutely. Let’s start with',contentX+contentW*.12+8,top+83,Math.max(6,w*.02),'#555d70');text('your top three priorities…',contentX+contentW*.12+8,top+98,Math.max(6,w*.02),'#555d70');text('Then we can make a simple plan.',contentX+contentW*.12+8,top+113,Math.max(5,w*.017),'#555d70');round(contentX,top+137,contentW,24,6,'#fff','#e1e4ed');text('Ask Daythime…',contentX+8,top+153,Math.max(6,w*.02),'#9aa0ae');round(contentX+contentW*.82,top+137,contentW*.18,24,6,'#6d5be7')}
+if(scene==='files'){
+round(contentX,top+25,contentW,62,8,'#fff','#d5d7e5');text('＋',contentX+contentW/2,top+51,20,'#7663e9','700','center');text('Choose a photo or document',contentX+contentW/2,top+72,Math.max(6,w*.02),'#687084','600','center');['Photo','Document'].forEach((v,i)=>{round(contentX+i*(contentW/2+4),top+99,contentW/2-4,44,6,i===0?'#eeeaff':'#eaf3f5');text(v,contentX+i*(contentW/2+4)+contentW/4-2,top+125,Math.max(6,w*.02),'#60687a','650','center')})}
+}
+if(isNarrow){const by=y+h-17;['Home','Tasks','Notes','Events','AI'].forEach((v,i)=>text(v,x+w*(i+.5)/5,by,Math.max(5,w*.026),i===0?'#6958dc':'#8b91a2','600','center'))}
+ctx.restore()
+}
+function drawDevice(type,cx,cy,w,h,scene,alpha=1,tilt=0){
+ctx.save();ctx.globalAlpha=alpha;ctx.translate(cx,cy);ctx.rotate(tilt);
+let sx,sy,sw,sh;
+if(type==='laptop'){sw=w;sh=h*.87;sx=-sw/2;sy=-h/2;round(sx-5,sy-5,sw+10,sh+10,12,'#242735','#62677a');round(sx,sy,sw,sh,7,'#f5f6fb');screenContent(sx+3,sy+3,sw-6,sh-6,scene,false);ctx.beginPath();ctx.moveTo(-w*.57,sy+sh+5);ctx.lineTo(w*.57,sy+sh+5);ctx.lineTo(w*.49,sy+sh+14);ctx.lineTo(-w*.49,sy+sh+14);ctx.closePath();ctx.fillStyle='#b8bdc9';ctx.fill();ctx.fillStyle='#7d8392';ctx.fillRect(-w*.12,sy+sh+5,w*.24,3)}
+else if(type==='tablet'){sw=w*.91;sh=h*.94;sx=-sw/2;sy=-sh/2;round(sx-8,sy-8,sw+16,sh+16,24,'#252a39','#62677a');round(sx,sy,sw,sh,17,'#f5f6fb');screenContent(sx+3,sy+3,sw-6,sh-6,scene,false);ctx.beginPath();ctx.arc(sw/2+1,0,2,0,Math.PI*2);ctx.fillStyle='#656b7a';ctx.fill()}
+else{sw=w*.84;sh=h*.96;sx=-sw/2;sy=-sh/2;round(sx-8,sy-8,sw+16,sh+16,27,'#171a24','#616778');round(sx,sy,sw,sh,19,'#f5f6fb');screenContent(sx+3,sy+3,sw-6,sh-6,scene,true);ctx.beginPath();ctx.arc(0,sy+sh-8,2,0,Math.PI*2);ctx.fillStyle='#596071';ctx.fill()}
+ctx.restore()
+}
+function draw(t){
+const w=innerWidth,h=innerHeight;ctx.clearRect(0,0,w,h);
+const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#171b35');bg.addColorStop(.55,'#10162a');bg.addColorStop(1,'#090d1b');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+const ch=chapters.reduce((a,c,i)=>t>=c.at?i:a,0),c=chapters[ch],next=chapters[Math.min(ch+1,chapters.length-1)],p=Math.max(0,Math.min(1,(t-c.at)/((next.at||duration)-c.at)));
+for(let i=0;i<55;i++){const x=(i*137.7+t*.004*(i%3+1))%w,y=(i*83.1+Math.sin(t*.00025+i)*17)%h;ctx.fillStyle='rgba(225,221,255,'+(.06+(i%4)*.025)+')';ctx.beginPath();ctx.arc(x,y,(i%3)*.3+.5,0,Math.PI*2);ctx.fill()}
+const mobile=w<650,tablet=w>=650&&w<1000;
+const cx=mobile?w*.5:tablet?w*.65:w*.68,cy=mobile?h*.39:h*.43;
+const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*.5);glow.addColorStop(0,'#7762dc55');glow.addColorStop(1,'#7762dc00');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+if(c.scene==='responsive'){
+if(mobile){drawDevice('tablet',w*.23,h*.31,Math.min(125,w*.33),Math.min(175,h*.22),'home',.74,-.12);drawDevice('laptop',w*.77,h*.29,Math.min(155,w*.42),Math.min(105,h*.14),'home',.74,.09);drawDevice('phone',w*.5,h*.48,Math.min(170,w*.45),Math.min(355,h*.46),'home',1,0)}
+else if(tablet){drawDevice('phone',w*.2,h*.44,135,280,'home',.9,-.08);drawDevice('laptop',w*.68,h*.39,Math.min(430,w*.55),Math.min(270,h*.36),'home',1,0);drawDevice('tablet',w*.88,h*.54,145,200,'home',.9,.07)}
+else{drawDevice('phone',w*.18,h*.47,150,315,'home',.96,-.07);drawDevice('laptop',w*.55,h*.43,Math.min(490,w*.43),Math.min(315,h*.45),'home',1,0);drawDevice('tablet',w*.87,h*.48,235,310,'home',.96,.06)}
+}else{
+let type=c.device,dw,dh;
+if(type==='phone'){dw=mobile?Math.min(205,w*.52):tablet?205:220;dh=Math.min(mobile?h*.45:tablet?h*.53: h*.55,430);if(mobile)dh=Math.min(dh,390)}
+else if(type==='tablet'){dw=mobile?Math.min(300,w*.75):tablet?330:365;dh=Math.min(mobile?h*.39: h*.55,440)}
+else{dw=mobile?Math.min(360,w*.91):tablet?Math.min(470,w*.62):Math.min(590,w*.51);dh=Math.min(mobile?h*.3:tablet?h*.4:h*.48,370)}
+drawDevice(type,cx,cy,dw,dh,c.scene,1,Math.sin(t*.00035)*.008);
+const tag=type==='phone'?'PHONE VIEW':type==='tablet'?'TABLET VIEW · iPAD SIZE':'LAPTOP VIEW';round(cx-68,cy+dh*.56,136,25,13,'#ffffff18','#ffffff36');text(tag,cx,cy+dh*.56+16,9,'#e7e2ff','750','center')
+}
+if(t>duration-4200){const a=Math.min(1,(t-(duration-4200))/4200);ctx.fillStyle='rgba(10,13,27,'+a*.72+')';ctx.fillRect(0,0,w,h)}
+}
+function setChapter(i){if(i===lastChapter)return;lastChapter=i;const c=chapters[i];copy.classList.add('changing');setTimeout(()=>{if(finished)return;kicker.textContent=c.k;title.textContent=c.h;desc.textContent=c.p;copy.classList.remove('changing')},reduced?0:220)}
+function formatTime(ms){const sec=Math.floor(ms/1000);return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
+function wait(ms){return new Promise(r=>setTimeout(r,reduced?0:ms))}
+function logoEl(mark,word){const el=document.createElement('div');el.className='dt-flight';el.innerHTML='<span class="dt-flight-mark"></span><span class="dt-flight-word">day<span>thime</span></span>';const m=el.querySelector('.dt-flight-mark');m.textContent='D';m.style.width=mark+'px';m.style.height=mark+'px';m.style.fontSize=(mark*.65)+'px';el.querySelector('.dt-flight-word').style.fontSize=word+'px';document.body.appendChild(el);return el}
+async function openingLogo(token){
+const source=document.querySelector('#landing:not(.hidden) .brand .dt-logo-mark')||document.querySelector('#auth:not(.hidden) .brand .dt-logo-mark')||document.querySelector('.brand .dt-logo-mark');
+let rect=source?source.getBoundingClientRect():{left:24,top:24,width:38,height:38};
+if(source)source.style.visibility='hidden';
+const el=logoEl(Math.max(36,rect.width),Math.max(30,rect.width*.78));el.style.left=rect.left+'px';el.style.top=rect.top+'px';el.style.gap='0px';
+const size=Math.min(86,Math.max(66,Math.min(innerWidth,innerHeight)*.12)),centerX=innerWidth/2-size/2,centerY=innerHeight*.42-size/2;
+const m=el.querySelector('.dt-flight-mark');
+await el.animate([{left:rect.left+'px',top:rect.top+'px',gap:'0px'},{left:centerX+'px',top:centerY+'px',gap:'0px',transform:'rotate(360deg) scale(1.12)'},{left:centerX+'px',top:centerY+'px',gap:'0px',transform:'rotate(360deg) scale(1)'}],{duration:reduced?1:1150,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}).finished.catch(()=>{});
+m.style.width=size+'px';m.style.height=size+'px';m.style.fontSize=size*.65+'px';m.style.borderRadius='24px';
+const word=el.querySelector('.dt-flight-word');el.style.gap='14px';word.style.opacity='1';word.style.transform='translateX(0)';
+await wait(850);
+await el.animate([{transform:'translate(0,0) scale(1)'},{transform:'translate(0,-12px) scale(.96)'}],{duration:reduced?1:520,easing:'ease-in-out',fill:'forwards'}).finished.catch(()=>{});
+el.remove();if(source)source.style.visibility='';
+}
+async function closingLogo(){
+const target=document.querySelector('#auth:not(.hidden) .brand .dt-logo-mark')||document.querySelector('#landing:not(.hidden) .brand .dt-logo-mark');
+let rect=target?target.getBoundingClientRect():{left:24,top:24,width:38,height:38};
+if(target)target.style.visibility='hidden';
+const el=logoEl(Math.min(78,Math.max(62,Math.min(innerWidth,innerHeight)*.1)),Math.min(62,Math.max(40,innerWidth*.055)));
+const mark=el.querySelector('.dt-flight-mark'),word=el.querySelector('.dt-flight-word');
+el.style.left=(innerWidth/2-125)+'px';el.style.top=(innerHeight*.4-37)+'px';el.style.gap='14px';mark.style.width='74px';mark.style.height='74px';mark.style.fontSize='48px';mark.style.borderRadius='22px';
+word.style.opacity='1';word.style.transform='translateX(0)';
+await wait(1150);word.style.opacity='0';word.style.transform='translateX(-16px)';await wait(520);
+el.style.gap='0px';
+await el.animate([{left:(innerWidth/2-37)+'px',top:(innerHeight*.4-37)+'px',transform:'rotate(0deg) scale(1)'},{left:rect.left+'px',top:rect.top+'px',transform:'rotate(-360deg) scale(.55)'}],{duration:reduced?1:1100,easing:'cubic-bezier(.7,0,.25,1)',fill:'forwards'}).finished.catch(()=>{});
+el.remove();if(target)target.style.visibility='';
+}
+function soundOn(){try{const AC=window.AudioContext||window.webkitAudioContext,c=new AC(),master=c.createGain();master.gain.value=.14;master.connect(c.destination);const oscs=[110,164.81,220].map((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type=i===0?'triangle':'sine';o.frequency.value=f;g.gain.value=i===0?.12:.07;o.connect(g);g.connect(master);o.start();return o});audio={ctx:c,master,oscs};document.getElementById('dt-film-sound').textContent='♫ Sound on'}catch{}}
+function soundOff(){if(musicTimer)clearInterval(musicTimer);musicTimer=null;if(audio){try{audio.oscs.forEach(o=>o.stop());audio.ctx.close()}catch{}audio=null}document.getElementById('dt-film-sound').textContent='♫ Sound off'}
+async function finish(token){
+if(finished)return;finished=true;cancelAnimationFrame(raf);soundOff();try{localStorage.setItem('daythime_intro_seen','1')}catch{}
+if(typeof window.show==='function')window.show('auth');else{document.getElementById('landing')?.classList.add('hidden');document.getElementById('auth')?.classList.remove('hidden')}
+copy.style.opacity='0';progress.style.width='100%';await closingLogo();
+if(token!==runToken)return;film.classList.add('out');await wait(700);film.style.display='none';film.classList.remove('out');copy.style.opacity='';const brand=document.querySelector('#auth .brand');if(brand)brand.classList.add('dt-login-brand');
+}
+function frame(ts,token){if(finished||token!==runToken)return;if(!start)start=ts;const t=Math.min(duration,ts-start);draw(t);const i=chapters.reduce((a,c,j)=>t>=c.at?j:a,0);setChapter(i);progress.style.width=(t/duration*100)+'%';timeLabel.textContent=formatTime(t)+' / '+formatTime(duration);if(t>=duration){finish(token);return}raf=requestAnimationFrame(v=>frame(v,token))}
+async function begin(){
+runToken++;const token=runToken;finished=false;start=0;lastChapter=-1;cancelAnimationFrame(raf);soundOff();film.classList.remove('out');film.style.display='flex';copy.style.opacity='0';progress.style.width='0%';timeLabel.textContent='00:00 / 01:32';
+await openingLogo(token);if(token!==runToken)return;copy.style.opacity='1';setChapter(0);raf=requestAnimationFrame(v=>frame(v,token))
+}
+document.getElementById('dt-film-sound').onclick=()=>audio?soundOff():soundOn();
+document.getElementById('dt-film-skip').onclick=()=>finish(runToken);
+window.daythimeReplayTutorial=()=>{window.show?.('auth');begin()};
+const auth=document.getElementById('auth'),descEl=document.getElementById('authDesc');
+if(auth&&descEl&&!document.getElementById('dt-tutorial-login')){const b=document.createElement('button');b.id='dt-tutorial-login';b.type='button';b.textContent='▶  Watch the Daythime tour again';b.onclick=()=>window.daythimeReplayTutorial();descEl.insertAdjacentElement('afterend',b)}
+let seen=false,hasToken=false;try{seen=localStorage.getItem('daythime_intro_seen')==='1';hasToken=!!localStorage.getItem('daythime_token')}catch{seen=true}
+if(!seen&&!hasToken)begin();else film.style.display='none';
 })();
 </script>
 </body></html>
